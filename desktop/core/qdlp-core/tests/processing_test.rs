@@ -1,0 +1,136 @@
+use qdlp_core::{media::slideshow_canvas, processing::*};
+use serde_json::{Value, json};
+fn vectors() -> Value {
+    serde_json::from_str(include_str!("../../../spec/vectors/processing.json")).unwrap()
+}
+#[test]
+fn kotlin_storyboard_grid_endpoints_and_safe_parser() {
+    let sb = Storyboard {
+        width: 320,
+        height: 180,
+        columns: 3,
+        rows: 3,
+        fragments: (0..12)
+            .map(|n| Fragment {
+                url: format!("https://i.example/{n}.jpg"),
+                duration: 17.75,
+            })
+            .collect(),
+    };
+    assert!((sb.interval() - 17.75 / 9.0).abs() < 1e-9);
+    for r in vectors()["frames"].as_array().unwrap() {
+        assert_eq!(
+            sb.locate(r[0].as_f64().unwrap(), 213),
+            Some((
+                r[1].as_u64().unwrap() as usize,
+                r[2].as_u64().unwrap() as u32,
+                r[3].as_u64().unwrap() as u32
+            ))
+        );
+    }
+    assert_eq!(sb.locate(213.0, 213).unwrap().0, 11);
+    assert_eq!(sb.locate(213.0, 213), sb.locate(999.0, 213));
+    assert_eq!(sb.locate(40.0, 40).unwrap().0, 2);
+    assert!(sb.locate(5.0, 0).is_none());
+    let format = |id: &str, w: u32, url: &str| json!({"format_id":id,"width":w,"height":w*9/16,"columns":3,"rows":3,"fragments":[{"url":url,"duration":17.75}]});
+    let root = json!({"formats":[format("sb1",160,"https://a/b.jpg"),format("sb0",320,"https://a/c.jpg")]});
+    assert_eq!(Storyboard::parse(&root).unwrap().width, 320);
+    assert!(Storyboard::parse(&json!({"formats":[format("sb0",320,"file:///synthetic"),format("sb1",0,"https://a/x")]})).is_none());
+    assert!(Storyboard::parse(&json!({})).is_none());
+}
+#[test]
+fn kotlin_ffmpeg_duration_progress_and_error_lines() {
+    for row in vectors()["duration"].as_array().unwrap() {
+        assert_eq!(ffmpeg_duration(row[0].as_str().unwrap()), row[1].as_i64());
+    }
+    assert_eq!(ffmpeg_done("out_time_us=1234567"), Some(1234));
+    assert_eq!(ffmpeg_done("out_time_us=N/A"), None);
+    assert_eq!(ffmpeg_done("out_time=00:00:01.23"), None);
+    for (done, total, want) in [
+        (5000, 10000, 50),
+        (10000, 10000, 99),
+        (-5, 10000, 0),
+        (5000, 0, -1),
+        (i64::MAX, 1, 99),
+    ] {
+        assert_eq!(ffmpeg_percent(done, total), want);
+    }
+    assert_eq!(
+        ffmpeg_error(&[
+            "Stream mapping:",
+            "Unknown encoder 'libfoo'",
+            "frame=0",
+            "fps=0.00",
+            "progress=end",
+            ""
+        ]),
+        "Unknown encoder 'libfoo'"
+    );
+    assert_eq!(ffmpeg_error(&["frame=0", "progress=end"]), "ffmpeg failed");
+    assert_eq!(ffmpeg_error(&[&"x".repeat(500)]).len(), 200);
+}
+#[test]
+fn kotlin_slideshow_duration_canvas_fade_arguments_and_names() {
+    for row in vectors()["seconds"].as_array().unwrap() {
+        assert!(
+            (seconds_per_image(
+                row[0].as_i64().unwrap(),
+                row[1].as_u64().unwrap() as usize,
+                row[2].as_u64().unwrap() as u32
+            ) - row[3].as_f64().unwrap())
+            .abs()
+                < 0.001
+        );
+    }
+    for r in vectors()["canvas"].as_array().unwrap() {
+        assert_eq!(
+            slideshow_canvas(r[0].as_u64().unwrap() as u32, r[1].as_u64().unwrap() as u32),
+            (r[2].as_u64().unwrap() as u32, r[3].as_u64().unwrap() as u32)
+        );
+    }
+    assert!(cuts_song(88900, 45000));
+    assert!(!cuts_song(88900, 88900));
+    assert!(!cuts_song(2000, 6000));
+    let args = slideshow_command(
+        &["a.jpg".into(), "b.png".into(), "c.webp".into()],
+        "song.m4a",
+        "out.mp4",
+        1080,
+        1350,
+        4.5,
+        true,
+    )
+    .unwrap();
+    assert_eq!(args.iter().filter(|s| s.as_str() == "-loop").count(), 3);
+    assert_eq!(args.iter().filter(|s| s.as_str() == "-i").count(), 4);
+    assert!(args.contains(&"4.500".into()));
+    assert!(args.contains(&"3:a:0".into()));
+    assert!(args.contains(&"afade=t=out:st=11.500:d=2".into()));
+    assert_eq!(args.last().unwrap(), "out.mp4");
+    assert_eq!(slideshow_name("Drawing (+4 more)"), "Drawing (video).mp4");
+    assert_eq!(slideshow_name("a/b"), "a b (video).mp4");
+    assert!(slideshow_command(&[], "a", "o", 2, 2, 3.0, false).is_err());
+}
+#[test]
+fn kotlin_convert_targets_are_unique_complete_and_ordered() {
+    let all = convert_targets();
+    let ids: std::collections::HashSet<_> = all.iter().map(|t| &t.id).collect();
+    assert_eq!(ids.len(), all.len());
+    assert_eq!(all.iter().filter(|t| t.id.starts_with("a-")).count(), 10);
+    for target in &all {
+        let a = target.command("in", "out");
+        assert!(a.contains(&"-nostdin".into()));
+        assert!(a.contains(&"-progress".into()));
+        assert_eq!(a.last().unwrap(), "out");
+        if target.id.starts_with("a-") {
+            assert!(!target.slow);
+            assert!(a.contains(&"-vn".into()));
+            assert!(a.contains(&"-map_metadata".into()));
+        }
+    }
+    let flac = all.iter().find(|t| t.id == "a-flac").unwrap();
+    assert_eq!(conversion_name("a/b:c*d", flac), "a b c d (FLAC).flac");
+    assert_eq!(conversion_name(" ?? ", flac), "Converted (FLAC).flac");
+    assert_eq!(all.iter().find(|t| t.id == "a-alac").unwrap().ext, "m4a");
+    assert!(conversion_name(&"x".repeat(500), flac).len() < 120);
+}

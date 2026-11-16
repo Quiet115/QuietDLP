@@ -133,9 +133,23 @@ impl Profile {
                     return Err(ProfileError::Invalid);
                 }
                 let mut row = row.clone();
+                let object = row.as_object_mut().ok_or(ProfileError::Invalid)?;
+                const FOLLOW_FIELDS: &[&str] = &[
+                    "id", "url", "title", "thumb", "engine", "kind", "height", "audioFmt",
+                    "audioBr", "auto", "days",
+                ];
+                object.retain(|key, _| FOLLOW_FIELDS.contains(&key.as_str()));
+                if object
+                    .get("thumb")
+                    .and_then(Value::as_str)
+                    .is_some_and(|u| super::input::web_url(u).is_none())
+                {
+                    object.remove("thumb");
+                }
                 row["pending"] = json!([]);
                 row["counter"] = json!(0);
                 row["error"] = Value::Null;
+                row["last"] = json!(0);
                 follows.push(row);
             }
         }
@@ -145,6 +159,30 @@ impl Profile {
             follows,
             omitted_history: omitted,
         })
+    }
+    pub fn fresh_follow_ids(
+        &self,
+        mut next: impl FnMut() -> String,
+    ) -> Result<Vec<Value>, ProfileError> {
+        let mut used: HashSet<String> = self
+            .follows
+            .iter()
+            .filter_map(|r| r["id"].as_str().map(str::to_owned))
+            .collect();
+        self.follows
+            .iter()
+            .map(|row| {
+                for _ in 0..32 {
+                    let id = next();
+                    if super::follow::safe_id(&id) && used.insert(id.clone()) {
+                        let mut row = row.clone();
+                        row["id"] = json!(id);
+                        return Ok(row);
+                    }
+                }
+                Err(ProfileError::Invalid)
+            })
+            .collect()
     }
     pub fn encode(
         values: &Map<String, Value>,
@@ -189,5 +227,23 @@ mod tests {
             Profile::check(r#"{"app":"QuietDLP","format":99,"settings":{}}"#),
             Err(ProfileError::Newer)
         ));
+    }
+    #[test]
+    fn followed_pages_cannot_smuggle_machine_paths_or_private_fields() {
+        let value = json!({"app":"QuietDLP","format":1,"settings":{},"follows":[{"id":"old","url":"https://example.test/page","title":"Page","engine":"YTDLP","kind":"VIDEO","thumb":"file:///synthetic/avatar","savedUris":["file:///synthetic"],"token":"synthetic-private","pending":[{"u":"https://example.test/a"}]}]});
+        let profile = Profile::check(&value.to_string()).unwrap();
+        let text = serde_json::to_string(&profile.follows).unwrap();
+        assert!(!text.contains("synthetic"));
+        assert!(!text.contains("savedUris"));
+        assert_eq!(profile.follows[0]["pending"], json!([]));
+        let mut next = 0;
+        let imported = profile
+            .fresh_follow_ids(|| {
+                next += 1;
+                format!("new-{next}")
+            })
+            .unwrap();
+        assert_eq!(imported[0]["id"], "new-1");
+        assert_eq!(imported[0]["last"], 0);
     }
 }

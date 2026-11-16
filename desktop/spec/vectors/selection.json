@@ -1,0 +1,13 @@
+{
+  "source": "Android 0.5.2: QualityLevelTest, AudioOptionsTest, DownloadModeTest, SiteRulesTest, DuplicatesTest, PlaylistProbeTest",
+  "levels": [[0,"high"],[1080,"high"],[720,"medium"],[576,"medium"],[480,"low"],[360,"low"]],
+  "audio": [["best",0,"original"],["flac",0,"lossless"],["alac",0,"lossless"],["wav",0,"lossless"],["m4a",0,"high"],["mp3",320,"high"],["opus",192,"high"],["mp3",192,"standard"],["opus",128,"standard"],["mp3",128,"small"],["opus",64,"small"]],
+  "hosts": [["https://www.Example.com/a/b?x=1#t","example.com"],["m.example.com","example.com"],[" sub.example.com:8080/path ","sub.example.com"],["",null],["localhost",null],["not an address",null]],
+  "equivalent": [
+    ["https://www.youtube.com/watch?v=AAA","https://youtube.com/watch?v=AAA&t=30&feature=share"],
+    ["https://youtu.be/AAA","https://youtu.be/AAA?si=xyz123"],
+    ["https://www.instagram.com/reel/XYZ/","https://instagram.com/reel/XYZ/?igsh=abc&utm_source=ig#top"],
+    ["https://www.instagram.com/reel/XYZ/","https://www.instagram.com/reel/XYZ/?exln=whatever"],
+    ["https://vm.tiktok.com/AbC/","https://vm.tiktok.com/AbC/?_r=1"]
+  ]
+}

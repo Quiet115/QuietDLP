@@ -57,14 +57,19 @@ impl Quality {
                 "--embed-metadata".into(),
             ]);
         } else {
-            let limit = if self.height > 0 {
-                format!("[height<={}][width<={}]", self.height, self.height * 2)
+            if self.height > 16384 {
+                return Err("invalid_video_height".into());
+            }
+            let resolution = if self.height > 0 {
+                format!("res:{}", self.height)
             } else {
-                String::new()
+                "res".into()
             };
             args.extend([
                 "-f".into(),
-                format!("bv*{limit}+ba/b{limit}/b"),
+                "bv*[format_note!*=?watermarked]+ba/b[format_note!*=?watermarked]/bv*+ba/b".into(),
+                "-S".into(),
+                format!("{resolution},vcodec:h264,acodec:m4a"),
                 "--merge-output-format".into(),
                 "mp4".into(),
             ]);
@@ -149,8 +154,12 @@ pub fn media_probe(text: &str) -> Option<serde_json::Value> {
         .collect();
     heights.sort_unstable_by(|a, b| b.cmp(a));
     heights.dedup();
+    let title = root["title"]
+        .as_str()
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| root["fulltitle"].as_str().filter(|v| !v.trim().is_empty()));
     Some(
-        serde_json::json!({"title":root["title"],"thumbnail":root["thumbnail"],"duration":root["duration"],"heights":heights,"uploader":root["uploader"]}),
+        serde_json::json!({"title":title,"thumbnail":root["thumbnail"].as_str().and_then(crate::input::web_url),"duration":root["duration"].as_f64().unwrap_or(0.0).clamp(0.0,i32::MAX as f64)as i32,"heights":heights,"uploader":root["uploader"],"subtitles":crate::options::subtitle_tracks(&root),"storyboard":crate::processing::Storyboard::parse(&root),"chapterCount":root["chapters"].as_array().map_or(0,Vec::len)}),
     )
 }
 
@@ -210,5 +219,29 @@ mod tests {
         assert_eq!(probe["heights"], serde_json::json!([1080]));
         assert_eq!(slideshow_canvas(1920, 1080), (1920, 1080));
         assert_eq!(slideshow_canvas(4000, 2000), (1920, 960));
+    }
+    #[test]
+    fn video_selection_uses_short_side_sorting_like_android_not_a_landscape_filter() {
+        let args = Quality {
+            height: 720,
+            ..Quality::default()
+        }
+        .arguments()
+        .unwrap();
+        assert!(args.contains(&"res:720,vcodec:h264,acodec:m4a".into()));
+        assert!(!args.iter().any(|s| s.contains("[height<=")));
+        assert!(
+            Quality {
+                height: u32::MAX,
+                ..Quality::default()
+            }
+            .arguments()
+            .is_err()
+        );
+        let probe=media_probe(r#"{"title":null,"fulltitle":"Full","duration":123.4,"subtitles":{"en":[{}]},"chapters":[{},{}]}"#).unwrap();
+        assert_eq!(probe["title"], "Full");
+        assert_eq!(probe["duration"], 123);
+        assert_eq!(probe["subtitles"][0]["code"], "en");
+        assert_eq!(probe["chapterCount"], 2);
     }
 }
