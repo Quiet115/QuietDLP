@@ -43,6 +43,16 @@ enum Control {
     Cancel,
 }
 type SpaceCheck = Arc<dyn Fn(&Path) -> qdlp_core::gate::Space + Send + Sync>;
+#[derive(Debug, Clone, Serialize)]
+pub struct QueueChange {
+    pub sequence: u64,
+    pub item: Download,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct QueueSnapshot {
+    pub sequence: u64,
+    pub items: Vec<Download>,
+}
 struct Inner {
     items: Mutex<Vec<Download>>,
     store: AtomicStore,
@@ -54,7 +64,8 @@ struct Inner {
     space: SpaceCheck,
     recovered: bool,
     cleanup_pending: bool,
-    events: broadcast::Sender<Vec<Download>>,
+    sequence: AtomicU64,
+    events: broadcast::Sender<QueueChange>,
 }
 #[derive(Clone)]
 pub struct Queue(Arc<Inner>);
@@ -143,10 +154,11 @@ impl Queue {
             space: Arc::new(crate::space::status),
             recovered,
             cleanup_pending,
+            sequence: AtomicU64::new(0),
             events,
         })))
     }
-    pub fn subscribe(&self) -> broadcast::Receiver<Vec<Download>> {
+    pub fn subscribe(&self) -> broadcast::Receiver<QueueChange> {
         self.0.events.subscribe()
     }
     pub fn recovered_from_backup(&self) -> bool {
@@ -162,11 +174,14 @@ impl Queue {
         self.0.slots.in_use()
     }
     pub fn items(&self) -> Vec<Download> {
-        self.0
-            .items
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.snapshot().items
+    }
+    pub fn snapshot(&self) -> QueueSnapshot {
+        let items = self.0.items.lock().unwrap_or_else(|e| e.into_inner());
+        QueueSnapshot {
+            items: items.clone(),
+            sequence: self.0.sequence.load(Ordering::Relaxed),
+        }
     }
     fn change(
         &self,
@@ -179,18 +194,27 @@ impl Queue {
             .items
             .lock()
             .map_err(|_| io::Error::other("queue unavailable"))?;
-        let mut next = items.clone();
-        let item = next
-            .iter_mut()
-            .find(|item| item.id == id)
+        let index = items
+            .iter()
+            .position(|item| item.id == id)
             .ok_or_else(|| io::Error::other("download not found"))?;
-        operation(item);
-        if persist {
+        let changed = if persist {
+            let mut next = items.clone();
+            operation(&mut next[index]);
             self.0.store.save(&next)?;
-        }
-        *items = next.clone();
+            let changed = next[index].clone();
+            *items = next;
+            changed
+        } else {
+            operation(&mut items[index]);
+            items[index].clone()
+        };
+        let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
+        let _ = self.0.events.send(QueueChange {
+            sequence,
+            item: changed,
+        });
         drop(items);
-        let _ = self.0.events.send(next);
         Ok(())
     }
     pub fn enqueue(&self, url: &str, quality: Quality) -> io::Result<String> {
@@ -227,7 +251,13 @@ impl Queue {
                 },
             );
             self.0.store.save(&next)?;
+            let added = next[0].clone();
             *items = next;
+            let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
+            let _ = self.0.events.send(QueueChange {
+                sequence,
+                item: added,
+            });
         }
         self.start(id.clone(), false)?;
         Ok(id)
@@ -524,6 +554,31 @@ mod tests {
         }
     }
     #[tokio::test]
+    async fn queued_and_progress_events_carry_only_the_changed_item() {
+        let (mut queue, _) = fixture();
+        fs::write(&queue.0.engine, b"not executed").unwrap();
+        Arc::get_mut(&mut queue.0).unwrap().space = Arc::new(|_| qdlp_core::gate::Space::Enough);
+        let held = queue.0.slots.try_acquire().unwrap();
+        let mut events = queue.subscribe();
+        let id = queue
+            .enqueue("https://example.test/a", Quality::default())
+            .unwrap();
+        let event = events.try_recv().unwrap();
+        assert_eq!(event.item.id, id);
+        assert_eq!(event.item.state, State::Queued);
+        assert_eq!(event.sequence, 1);
+        queue
+            .change(&id, |item| item.progress = 25., false)
+            .unwrap();
+        let event = events.try_recv().unwrap();
+        assert_eq!(event.item.id, id);
+        assert_eq!(event.item.progress, 25.);
+        assert_eq!(event.sequence, 2);
+        assert_eq!(queue.snapshot().sequence, event.sequence);
+        queue.shutdown().await;
+        drop(held);
+    }
+    #[tokio::test]
     async fn unknown_or_low_space_does_not_enter_the_queue_or_launch_a_process() {
         for (status, key) in [
             (qdlp_core::gate::Space::Unknown, "space_unknown"),
@@ -644,7 +699,7 @@ mod tests {
             queue.items()[0].message.as_deref(),
             Some("history_save_failed")
         );
-        assert_eq!(events.try_recv().unwrap()[0].state, State::Failed);
+        assert_eq!(events.try_recv().unwrap().item.state, State::Failed);
         drop(locked);
         assert_eq!(
             queue

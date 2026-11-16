@@ -1,4 +1,5 @@
 export default {
+  progressAnnouncement:'{title}: {percent}%',stateAnnouncement:'{title}: {state}',
   backup_recovered:'Some saved data was recovered from a backup. Review your settings and history.',
   engineWarnings:'Engine warnings',
   inspectLink:'Read media details',inspecting:'Reading media details…',mediaType:'Media type',seconds:'seconds',probe_busy:'Another link is still being checked.',probe_timeout:'Reading this link took too long. You can retry.',probe_invalid_data:'The engine could not read valid media details.',probe_cleanup_failed:'Some temporary files could not be removed. Close any program locking them and restart the app.',

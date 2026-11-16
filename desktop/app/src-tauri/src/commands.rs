@@ -18,8 +18,9 @@ fn failure(error: impl std::fmt::Display) -> String {
 }
 #[tauri::command]
 pub fn snapshot(state: tauri::State<'_, Application>) -> Result<serde_json::Value, String> {
+    let queue = state.queue.snapshot();
     Ok(
-        serde_json::json!({"items":state.queue.items(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -135,10 +136,15 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tauri::async_runtime::spawn(async move {
         loop {
             match updates.recv().await {
-                Ok(items) => {
-                    let _ = handle.emit("queue-changed", items);
+                Ok(item) => {
+                    let _ = handle.emit_to("main", "queue-item-changed", item);
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                    updates = updates.resubscribe();
+                    if let Some(state) = handle.try_state::<Application>() {
+                        let _ = handle.emit_to("main", "queue-reset", state.queue.snapshot());
+                    }
+                }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }
