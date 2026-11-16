@@ -1,4 +1,5 @@
 export default {
+  invalid_settings:'Estos ajustes contienen un valor no admitido.',settings_save_failed:'No se pudieron guardar los ajustes. Se conservan los anteriores. Libera espacio o cierra el programa que bloquee los datos y reintenta.',
   progressAnnouncement:'{title}: {percent}%',stateAnnouncement:'{title}: {state}',
   backup_recovered:'Se recuperaron datos desde una copia de seguridad. Revisa los ajustes y el historial.',
   engineWarnings:'Avisos del motor',

@@ -14,4 +14,5 @@ pub mod processing;
 pub mod profile;
 pub mod releases;
 pub mod selection;
+pub mod settings;
 pub mod sites;

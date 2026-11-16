@@ -2,6 +2,23 @@ use qdlp_engine::storage::{AtomicStore, publish};
 use serde_json::json;
 use std::{fs, path::PathBuf};
 mod common;
+#[test]
+fn a_valid_json_with_wrong_settings_structure_recovers_the_typed_backup() {
+    let root = common::directory("typed-settings");
+    let store = AtomicStore::new(&root, "settings").unwrap();
+    store
+        .save(&qdlp_core::settings::Settings::default())
+        .unwrap();
+    store
+        .save(&serde_json::json!("broken-but-valid-json"))
+        .unwrap();
+    let loaded = store
+        .load::<qdlp_core::settings::Settings>()
+        .unwrap()
+        .unwrap();
+    assert!(loaded.recovered);
+    assert_eq!(loaded.value.max_parallel(), 3);
+}
 
 fn directory() -> PathBuf {
     common::directory("store")

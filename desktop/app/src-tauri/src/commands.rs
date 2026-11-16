@@ -1,4 +1,5 @@
 use qdlp_core::media::Quality;
+use qdlp_core::settings::Settings;
 use qdlp_engine::{
     queue::Queue,
     storage::{AtomicStore, hash_file},
@@ -9,7 +10,7 @@ use tauri::{Emitter, Manager};
 pub struct Application {
     pub queue: Queue,
     probes: qdlp_engine::probe::ProbeService,
-    settings: Mutex<serde_json::Value>,
+    settings: Mutex<Settings>,
     settings_store: AtomicStore,
     recovered_settings: bool,
 }
@@ -67,30 +68,13 @@ pub fn save_settings(
     values: serde_json::Value,
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
-    let values = values.as_object().ok_or("invalid_settings")?;
     let mut current = state.settings.lock().map_err(failure)?;
-    let mut next = current.clone();
-    for (key, value) in values {
-        let valid = match key.as_str() {
-            "language" => value.as_str().is_some_and(|v| ["en", "es"].contains(&v)),
-            "palette" | "palette_dark" | "palette_light" => value.as_str().is_some_and(|v| {
-                ["obsidian", "midnight", "sunset", "neon", "paper", "sky"].contains(&v)
-            }),
-            "follow_system_mode" | "app_update_check" | "advanced" | "win_metered" => {
-                value.is_boolean()
-            }
-            "max_parallel" => value.as_u64().is_some_and(|v| (1..=8).contains(&v)),
-            _ => false,
-        };
-        if !valid {
-            return Err("invalid_settings".into());
-        }
-        next[key] = value.clone();
-    }
-    state.settings_store.save(&next).map_err(failure)?;
+    let next = current.updated(&values).map_err(failure)?;
     state
-        .queue
-        .set_parallel(next["max_parallel"].as_u64().unwrap_or(3) as usize);
+        .settings_store
+        .save(&next)
+        .map_err(|_| "settings_save_failed".to_owned())?;
+    state.queue.set_parallel(next.max_parallel());
     *current = next;
     Ok(())
 }
@@ -109,9 +93,9 @@ fn data_directory(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data = data_directory(app)?;
     let settings_store = AtomicStore::new(&data, "settings")?;
-    let loaded_settings = settings_store.load::<serde_json::Value>()?;
+    let loaded_settings = settings_store.load::<Settings>()?;
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
-    let settings=loaded_settings.map(|v|v.value).unwrap_or_else(||serde_json::json!({"language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"app_update_check":true,"advanced":false,"win_metered":true}));
+    let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
     let engine = app.path().resource_dir()?.join("engines/yt-dlp.exe");
     if engine.is_file()
         && hash_file(&engine)?.0
@@ -129,7 +113,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         data.join("data"),
         destination,
         engine,
-        settings["max_parallel"].as_u64().unwrap_or(3) as usize,
+        settings.max_parallel(),
     )?;
     let mut updates = queue.subscribe();
     let handle = app.handle().clone();

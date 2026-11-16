@@ -1,0 +1,4 @@
+{
+ "defaults":{"language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false},
+ "invalid":[null,[],"broken",{"language":"fr"},{"palette":"missing"},{"max_parallel":0},{"max_parallel":9},{"max_parallel":2.5},{"advanced":"DO-NOT-LOG-synthetic"},{"win_metered":null}]
+}

@@ -1,10 +1,11 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-16, 16:38 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-16, 16:53 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último `tools/check.ps1 -Shell`: formato, Clippy (incluida app/targets), 106 pruebas Rust, 18 del modelo/recursos UI y 4 de política de publicación correctas; sintaxis de todos los módulos JS, release e inspección del manifiesto único correctos. El actualizador firmado sigue verificado por su prueba separada.
+- Último `tools/check.ps1 -Shell`: formato, Clippy (incluida app/targets), 110 pruebas Rust, 19 del modelo/recursos UI y 4 de política de publicación correctas; sintaxis de todos los módulos JS, release e inspección del manifiesto único correctos. El actualizador firmado sigue verificado por su prueba separada.
+- Ajustes cargados mediante modelo validado: raíz/tipos/rangos de los nueve valores actuales, defaults coherentes con UI, actualización íntegra o error, extensiones almacenadas desconocidas conservadas, errores sin eco del contenido. JSON válido con estructura incorrecta recupera backup tipado y muestra indicador. Errores de escritura localizados; resto de ajustes M6 por completar.
 - Eventos de cola por elemento y con secuencia; progreso sin clonar/emitir todo el historial. Alta en espera emitida inmediatamente. Instantánea consistente y resincronización si hay atraso/hueco; pruebas de orden, duplicados y estado antiguo correctas. Eventos dirigidos solo a main. Lista con nodos estables, acciones identificadas, foco gestionado y región de anuncios por hitos (25/50/75/terminar/fallar). Modelo probado y app compilada; foco/Narrator/fluidez reales aún sin comprobar.
 - Temporales de todos los procesos nuevos registrados por identidad: se limpian al terminar/cancelar; se recuperan al volver a iniciar y al abrir una cola. Se conservan pausas y archivos parciales. Avisos de backup recuperado y limpieza pendiente conectados al estado inicial de la app. Pruebas de bloqueo y reapertura correctas. Flujo real repetido 16:16 con hash y reapertura correctos, sin UI.
 - Sondeo conectado a comando de app y control de lectura: título/duración/resoluciones, rechazo de resultados de otro enlace y una comprobación a la vez. Errores y avisos de limpieza localizados. Acciones de cola visibles también en ventana estrecha y distribución vertical flexible. Código compilado/modelo probado; recorrido nativo y teclado aún sin comprobar.
