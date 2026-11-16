@@ -297,9 +297,8 @@ impl Queue {
         let work = self.0.stage.join(id);
         let url = web_url(&item.url).ok_or_else(|| io::Error::other("invalid_url"))?;
         fs::create_dir_all(&work)?;
-        let mut args: Vec<String> = vec![
-            "--ignore-config".into(),
-            "--no-cache-dir".into(),
+        let mut args = crate::probe::media_arguments(&self.0.engine);
+        args.extend([
             "--no-playlist".into(),
             "--continue".into(),
             "--newline".into(),
@@ -307,26 +306,8 @@ impl Queue {
             "download:%(progress)j".into(),
             "-o".into(),
             "%(title).100B [%(id)s].%(ext)s".into(),
-        ];
+        ]);
         args.extend(item.quality.arguments().map_err(io::Error::other)?);
-        if let Some(dir) = self.0.engine.parent()
-            && dir.join("ffmpeg.exe").is_file()
-        {
-            args.extend([
-                "--ffmpeg-location".into(),
-                dir.to_string_lossy().into_owned(),
-            ]);
-        }
-        if let Some(dir) = self.0.engine.parent()
-            && dir.join("qjs.exe").is_file()
-        {
-            args.extend([
-                "--no-js-runtimes".into(),
-                "--js-runtimes".into(),
-                format!("quickjs:{}", dir.join("qjs.exe").display()),
-                "--no-remote-components".into(),
-            ]);
-        }
         args.extend(["--".into(), url]);
         let (lines, mut rx) = mpsc::channel(128);
         let mut child = ManagedProcess::spawn(&self.0.engine, &args, &work, lines)?;

@@ -1,0 +1,82 @@
+use qdlp_engine::probe::{ProbeMode, probe};
+use std::{path::Path, time::Duration};
+mod common;
+#[tokio::test]
+async fn single_probe_reads_large_stdout_json_separately_from_private_diagnostics() {
+    let root = common::directory("probe");
+    let result = probe(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        "https://fixture.invalid/single",
+        &root,
+        ProbeMode::Single,
+        Duration::from_secs(5),
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.media.as_ref().unwrap()["title"], "Synthetic media");
+    assert_eq!(
+        result.media.as_ref().unwrap()["heights"],
+        serde_json::json!([1080, 720])
+    );
+    assert!(result.playlist.is_none());
+    assert!(!result.warnings.contains("test-secret"));
+    assert!(!result.warnings.contains("C:\\private"));
+    assert!(result.warnings.contains("WARNING"));
+    let args: Vec<String> =
+        serde_json::from_slice(&std::fs::read(root.join("arguments.json")).unwrap()).unwrap();
+    assert!(args.contains(&"--ignore-config".into()));
+    assert!(args.contains(&"--no-js-runtimes".into()));
+    assert!(args.contains(&"--no-remote-components".into()));
+    assert_eq!(
+        &args[args.len() - 2..],
+        ["--", "https://fixture.invalid/single"]
+    );
+    assert!(args.contains(&"--no-playlist".into()));
+}
+#[tokio::test]
+async fn playlist_probe_retains_order_and_exposes_limit_instead_of_hiding_it() {
+    let root = common::directory("probe");
+    let result = probe(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        "https://fixture.invalid/playlist",
+        &root,
+        ProbeMode::Playlist,
+        Duration::from_secs(5),
+    )
+    .await
+    .unwrap();
+    let list = result.playlist.unwrap();
+    assert!(result.media.is_none());
+    assert_eq!(list.title, "Synthetic playlist");
+    assert_eq!(list.entries.len(), 1000);
+    assert!(list.overflow);
+    assert_eq!(list.entries[0].url, "https://example.test/0");
+    let args: Vec<String> =
+        serde_json::from_slice(&std::fs::read(root.join("arguments.json")).unwrap()).unwrap();
+    assert!(args.contains(&"--flat-playlist".into()));
+    assert!(args.contains(&"1001".into()));
+}
+#[tokio::test]
+async fn invalid_links_broken_json_failure_and_timeout_never_become_empty_success() {
+    for (address, key) in [
+        ("file:///synthetic", "invalid_url"),
+        ("https://fixture.invalid/broken", "probe_invalid_data"),
+        ("https://fixture.invalid/fail", "errNetwork"),
+        ("https://fixture.invalid/wait", "probe_timeout"),
+    ] {
+        let root = common::directory("probe");
+        let error = probe(
+            Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+            address,
+            &root,
+            ProbeMode::Single,
+            Duration::from_millis(150),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.to_string(), key);
+        if key == "invalid_url" {
+            assert!(!root.join("arguments.json").exists());
+        }
+    }
+}

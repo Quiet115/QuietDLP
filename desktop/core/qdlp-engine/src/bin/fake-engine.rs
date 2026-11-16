@@ -7,6 +7,31 @@ use std::{
 };
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--dump-single-json") {
+        std::fs::write("arguments.json", serde_json::to_vec(&args).unwrap()).unwrap();
+        match args.last().map(String::as_str) {
+            Some("https://fixture.invalid/wait") => thread::sleep(Duration::from_secs(60)),
+            Some("https://fixture.invalid/fail") => {
+                eprintln!("ERROR: Connection timed out");
+                std::process::exit(2);
+            }
+            Some("https://fixture.invalid/broken") => println!("not json"),
+            Some("https://fixture.invalid/playlist") => println!(
+                "{}",
+                serde_json::json!({"_type":"playlist","title":"Synthetic playlist","entries":(0..1001).map(|n|serde_json::json!({"url":format!("https://example.test/{n}"),"title":format!("Item {n}")})).collect::<Vec<_>>()})
+            ),
+            _ => {
+                eprintln!("{{\"title\":\"stderr poison\"}}");
+                eprintln!("WARNING: fetch https://example.test/x?token=test-secret");
+                eprintln!("WARNING: cache C:\\private\\sample");
+                println!(
+                    "{}",
+                    serde_json::json!({"id":"synthetic","title":"Synthetic media","padding":"x".repeat(200000),"formats":[{"vcodec":"h264","width":1080,"height":1920},{"vcodec":"h264","width":1280,"height":720}]})
+                );
+            }
+        }
+        return;
+    }
     if args.first().is_some_and(|s| s == "tree") {
         let mut child = Command::new(env::current_exe().unwrap())
             .arg("hold")
