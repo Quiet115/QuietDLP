@@ -9,6 +9,20 @@ pub fn web_url(text: &str) -> Option<String> {
     }
     Some(value.into())
 }
+pub fn extract_all(text: &str) -> Vec<String> {
+    use std::{collections::HashSet, sync::LazyLock};
+    static R: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r#"(?i)https?://[^\s<>"']+"#).unwrap());
+    let mut seen = HashSet::new();
+    R.find_iter(text)
+        .map(|m| {
+            m.as_str()
+                .trim_end_matches(['.', ',', ')', ']', '!', ';'])
+                .to_owned()
+        })
+        .filter(|s| web_url(s).is_some() && seen.insert(s.clone()))
+        .collect()
+}
 
 #[cfg(test)]
 mod tests {

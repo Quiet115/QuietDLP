@@ -1,0 +1,26 @@
+{
+ "source":"Android ReleaseNotesTest: twenty named cases, with extra variants in notes_test.rs",
+ "cases":[
+  {"name":"bold","input":"**Feedback**","expected":[{"type":"paragraph","spans":[{"text":"Feedback","style":"bold"}]}]},
+  {"name":"headings","input":"# Uno\n## Novedades\n### Tres\n#### Cuatro ##","expected":[{"type":"heading","level":1,"spans":[{"text":"Uno"}]},{"type":"heading","level":2,"spans":[{"text":"Novedades"}]},{"type":"heading","level":3,"spans":[{"text":"Tres"}]},{"type":"heading","level":3,"spans":[{"text":"Cuatro"}]}]},
+  {"name":"issue","input":"Fixes #12 and #34","expected":[{"type":"paragraph","spans":[{"text":"Fixes #12 and #34"}]}]},
+  {"name":"items","input":"- one\n* two\n+ three\n1. first\n2) second","expected":[{"type":"item","marker":"•","depth":0,"spans":[{"text":"one"}]},{"type":"item","marker":"•","depth":0,"spans":[{"text":"two"}]},{"type":"item","marker":"•","depth":0,"spans":[{"text":"three"}]},{"type":"item","marker":"1.","depth":0,"spans":[{"text":"first"}]},{"type":"item","marker":"2.","depth":0,"spans":[{"text":"second"}]}]},
+  {"name":"wrapped","input":"- first line\n  and the rest\n- next","expected":[{"type":"item","marker":"•","depth":0,"spans":[{"text":"first line and the rest"}]},{"type":"item","marker":"•","depth":0,"spans":[{"text":"next"}]}]},
+  {"name":"tasks","input":"- [x] done\n- [ ] todo","expected":[{"type":"item","marker":"•","depth":0,"spans":[{"text":"☑ done"}]},{"type":"item","marker":"•","depth":0,"spans":[{"text":"☐ todo"}]}]},
+  {"name":"styles","input":"*a* and _b_ and **c** and ***d***","expected":[{"type":"paragraph","spans":[{"text":"a","style":"italic"},{"text":" and "},{"text":"b","style":"italic"},{"text":" and "},{"text":"c","style":"bold"},{"text":" and "},{"text":"d","style":"bold_italic"}]}]},
+  {"name":"underscore","input":"uses snake_case_names and a_b","expected":[{"type":"paragraph","spans":[{"text":"uses snake_case_names and a_b"}]}]},
+  {"name":"link","input":"See [the page](https://example.com/x) now","expected":[{"type":"paragraph","spans":[{"text":"See "},{"text":"the page","url":"https://example.com/x"},{"text":" now"}]}]},
+  {"name":"unsafe","input":"[click](javascript:alert(1))","expected":[{"type":"paragraph","spans":[{"text":"click"}]}]},
+  {"name":"autolink","input":"<https://example.com>","expected":[{"type":"paragraph","spans":[{"text":"https://example.com","url":"https://example.com"}]}]},
+  {"name":"bold_link","input":"[**big**](https://example.com)","expected":[{"type":"paragraph","spans":[{"text":"big","style":"bold","url":"https://example.com"}]}]},
+  {"name":"html_images","input":"Look ![a cat](https://x/y.png) <b>here</b><br>and<img src=\"z\"> there","expected":[{"type":"paragraph","spans":[{"text":"Look a cat here and there"}]}]},
+  {"name":"comments","input":"before\n<!-- hidden\nmore -->\nafter","expected":[{"type":"paragraph","spans":[{"text":"before"}]},{"type":"paragraph","spans":[{"text":"after"}]}]},
+  {"name":"inline_code","input":"Run `a * b` now","expected":[{"type":"paragraph","spans":[{"text":"Run "},{"text":"a * b","style":"code"},{"text":" now"}]}]},
+  {"name":"fenced","input":"Before\n```kotlin\nval x = **y** <tag>\n  indented\n```\nAfter","expected":[{"type":"paragraph","spans":[{"text":"Before"}]},{"type":"code","text":"val x = **y** <tag>\n  indented"},{"type":"paragraph","spans":[{"text":"After"}]}]},
+  {"name":"unclosed_fence","input":"```\ntext","expected":[{"type":"code","text":"text"}]},
+  {"name":"rules","input":"---\n***\n* * *","expected":[{"type":"rule"},{"type":"rule"},{"type":"rule"}]},
+  {"name":"table","input":"| Name | Size |\n| --- | :-: |\n| app | 2 MB |","expected":[{"type":"paragraph","spans":[{"text":"Name · Size"}]},{"type":"paragraph","spans":[{"text":"app · 2 MB"}]}]},
+  {"name":"quotes","input":"> quoted\n> text\n\nsecond\nline","expected":[{"type":"paragraph","spans":[{"text":"quoted text"}]},{"type":"paragraph","spans":[{"text":"second line"}]}]},
+  {"name":"empty","input":"  \n\n \r\n","expected":[]}
+ ]
+}

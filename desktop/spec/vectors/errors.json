@@ -1,0 +1,10 @@
+{
+ "friendlyKeys":["errUnsupported","errLogin","errNetwork","errRateLimit","errUnavailable","errBlocked","errExtractor","errPageMissing","errSpace","errCover","download_failed"],
+ "source":"Android 0.5.2 ErrorsRateLimitTest, ErrorsNetworkTest, ErrorsCoverTest, ErrorsFriendlyTest, ErrorLogTextTest",
+ "rateTrue":["ERROR: unable to download video data: HTTP Error 429: Too Many Requests","ERROR: [site] abc: The current session has been rate-limited for up to an hour.","ERROR: Unable to download JSON metadata: HTTP Error 429","[site] Too many requests, please wait","ERROR: 429 Client Error: Too Many Requests for url","ERROR: rate limit reached"],
+ "rateFalse":["ERROR: [site] abc429xyz: Video unavailable","ERROR: Unsupported URL: https://example.com/429","ERROR: Sign in to confirm your age","ERROR: Unable to resolve host"],
+ "networkTrue":["ERROR: Unable to download webpage: <urlopen error [Errno 7] Unable to resolve host>","ERROR: [site] AAA: Unable to download API page: ('Connection aborted.', ...)","ERROR: unable to download video data: HTTPSConnectionPool(host='x', port=443): Read timed out.","ERROR: Network is unreachable","ERROR: Temporary failure in name resolution","ERROR: ... IncompleteRead(100 bytes read, 20 more expected)"],
+ "networkFalse":["ERROR: Unsupported URL: https://example.com/","ERROR: Sign in to confirm your age","ERROR: Video unavailable","Not enough free space (50 MB left). Free some up and retry."],
+ "coverTrue":["ERROR: Postprocessing: Supported filetypes for thumbnail embedding are: mp3, mkv/mka","[EmbedThumbnail] x\nERROR: Postprocessing: Unable to embed thumbnail"],
+ "coverFalse":["ERROR: unable to download video data: HTTP Error 403: Forbidden","ERROR: [site] abc: Video unavailable","ERROR: Postprocessing: Conversion failed!"]
+}
