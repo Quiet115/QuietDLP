@@ -1,10 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-16, 15:32 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-16, 15:45 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último `tools/check.ps1 -Shell`: formato, Clippy y 91 pruebas Rust, 10 del modelo/recursos UI y 4 de política de publicación correctas; Clippy de aplicación, release e inspección del manifiesto único correctos. El actualizador firmado sigue verificado por su prueba separada.
+- Último `tools/check.ps1`: formato, Clippy y 97 pruebas Rust, 10 del modelo/recursos UI y 4 de política de publicación correctas. Último `-Shell` con 91 Rust: Clippy de aplicación, release e inspección del manifiesto único correctos. El actualizador firmado sigue verificado por su prueba separada.
+- Sondeo real + cola con clip sintético local comprobados a las 15:38: metadatos, descarga, publicación, huella idéntica y reapertura (`spikes/evidence/queue.json`); no UI. Sondeo sintético de lista de 1001 elementos conserva 1000 y expone indicador de límite; errores de datos/red/tiempo no se convierten en lista vacía.
+- Espacio: consulta nativa en volumen de destino y temporales, antes de encolar y otra vez tras esperar turno. Desconocido y menos de 300 MiB bloquean con claves localizadas, sin iniciar proceso. Pruebas de ambos volúmenes y cambio de espacio durante espera correctas. Presupuesto básico; estimación completa de tamaño de medios aún pendiente.
 - Paletas en Rust: colores, contraste, HSV, hex, sugerencias, pares del sistema y formatos propios antiguo/actual comprobados. Conversión: categorías por tipo, calidad y avisos portados. Búsqueda Unicode en Rust pendiente de aprobación de dependencia por Claude (informe 15:19); NFD ya funciona en el modelo de la interfaz.
 - Ejecutor: presupuesto distinto para metadatos grandes (8 MiB stdout / 512 KiB stderr), canales separados, errores explícitos por límite/UTF-8, espera de lectores y cancelación sin tareas lectoras desprendidas. Pruebas con JSON de 200 KB y rechazo de 9 MB. Cola: reintentar reconcilia una publicación pendiente antes de descargar otra vez; fallo de guardado del error visible sin destruir el diario comprometido. Ambas regresiones ejecutadas.
 - Historial compatible: JSON antiguo y actual, grupos, filtros y duplicados con comprobación de existencia; referencias importadas descriptivas, sin permiso de archivo. Perfil: tipos y tamaño UTF-16 de exportación validados, elementos activos importados como interrumpidos. Seguimiento: URL, títulos, intervalos, vencimiento, JSON y más de 500 pendientes conservados con indicador. Reglas de fotos de perfil/claves portadas; la conexión con sesiones aún falta. Informes de errores/sugerencias preparados sin abrir ni enviar nada.

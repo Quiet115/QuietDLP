@@ -4,4 +4,5 @@ pub mod probe;
 pub mod process;
 pub mod queue;
 pub mod secrets;
+pub mod space;
 pub mod storage;

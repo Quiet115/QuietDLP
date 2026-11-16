@@ -1,4 +1,5 @@
 export default {
+  space_unknown:"Couldn't check free space in the download folders. Check the drive and try again.",
   history_save_failed:"Couldn't save the history. The last saved state is preserved. Free space or close any program locking the data, then retry.",engine_output_too_large:'The engine returned more data than this operation supports.',engine_output_invalid_utf8:'The engine returned unreadable text. Check the engine and retry.',
   errUnsupported:"This link isn't supported.",errLogin:'This content requires signing in.',errNetwork:'The connection was interrupted. Check your network and retry.',errRateLimit:'The site is receiving requests too quickly. Wait and retry.',errUnavailable:"The media isn't available.",errBlocked:'The site blocked the download. Update the engine, then retry.',errExtractor:"Couldn't read this page. Update the engine, then retry.",errPageMissing:"The page wasn't found.",errSpace:'Not enough free space. Free some up and retry.',errCover:"Couldn't embed the cover. Retry without it.",
   app:'QuietDLP',queue:'Queue',history:'History',following:'Following',settings:'Settings',simple:'Simple',advanced:'Advanced',

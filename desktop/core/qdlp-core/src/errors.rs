@@ -76,7 +76,12 @@ pub fn no_video(raw: &str) -> bool {
         .any(|p| s.contains(p))
 }
 pub fn friendly_key(raw: &str) -> &'static str {
-    for key in ["engine_output_too_large", "engine_output_invalid_utf8"] {
+    for key in [
+        "engine_output_too_large",
+        "engine_output_invalid_utf8",
+        "space_unknown",
+        "errSpace",
+    ] {
         if raw == key {
             return key;
         }

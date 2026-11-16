@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs, io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -42,6 +42,7 @@ enum Control {
     Pause,
     Cancel,
 }
+type SpaceCheck = Arc<dyn Fn(&Path) -> qdlp_core::gate::Space + Send + Sync>;
 struct Inner {
     items: Mutex<Vec<Download>>,
     store: AtomicStore,
@@ -50,6 +51,7 @@ struct Inner {
     engine: PathBuf,
     running: Mutex<HashMap<String, mpsc::Sender<Control>>>,
     slots: Gate,
+    space: SpaceCheck,
     events: broadcast::Sender<Vec<Download>>,
 }
 #[derive(Clone)]
@@ -113,6 +115,7 @@ impl Queue {
             engine,
             running: Mutex::new(HashMap::new()),
             slots: Gate::new(parallel),
+            space: Arc::new(crate::space::status),
             events,
         })))
     }
@@ -163,6 +166,7 @@ impl Queue {
         if !self.0.engine.is_file() {
             return Err(io::Error::other("engine_missing"));
         }
+        self.check_space()?;
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(io::Error::other)?
@@ -289,6 +293,7 @@ impl Queue {
             slot=async {loop {if let Some(permit)=self.0.slots.try_acquire(){break permit;}tokio::time::sleep(std::time::Duration::from_millis(50)).await;}}=>slot,
             request=control.recv()=>{self.stop_state(id,request)?;return Ok(());}
         };
+        self.check_space()?;
         let item = self
             .items()
             .into_iter()
@@ -394,6 +399,16 @@ impl Queue {
             true,
         )
     }
+    fn check_space(&self) -> io::Result<()> {
+        for path in [&self.0.destination, &self.0.stage] {
+            match (self.0.space)(path) {
+                qdlp_core::gate::Space::Unknown => return Err(io::Error::other("space_unknown")),
+                qdlp_core::gate::Space::Low => return Err(io::Error::other("errSpace")),
+                qdlp_core::gate::Space::Enough => {}
+            }
+        }
+        Ok(())
+    }
     pub async fn pause(&self, id: &str) -> io::Result<()> {
         self.control(id, Control::Pause).await
     }
@@ -476,6 +491,27 @@ mod tests {
         }
     }
     #[tokio::test]
+    async fn unknown_or_low_space_does_not_enter_the_queue_or_launch_a_process() {
+        for (status, key) in [
+            (qdlp_core::gate::Space::Unknown, "space_unknown"),
+            (qdlp_core::gate::Space::Low, "errSpace"),
+        ] {
+            let (mut queue, _) = fixture();
+            fs::write(&queue.0.engine, b"not executed").unwrap();
+            Arc::get_mut(&mut queue.0).unwrap().space = Arc::new(move |_| status);
+            assert_eq!(
+                queue
+                    .enqueue("https://example.test/a", Quality::default())
+                    .unwrap_err()
+                    .to_string(),
+                key
+            );
+            assert!(queue.items().is_empty());
+            assert!(queue.0.store.load::<Vec<Download>>().unwrap().is_none());
+            assert!(queue.0.running.lock().unwrap().is_empty());
+        }
+    }
+    #[tokio::test]
     async fn retry_recovers_a_published_file_before_starting_another_download() {
         let (queue, root) = fixture();
         let source = root.join("source.mp4");
@@ -507,6 +543,54 @@ mod tests {
                 .state,
             State::Done
         );
+    }
+    #[tokio::test]
+    async fn space_is_checked_again_after_waiting_and_both_volumes_must_be_known() {
+        use qdlp_core::gate::Space;
+        let (mut queue, _) = fixture();
+        fs::write(&queue.0.engine, b"not executed").unwrap();
+        let low = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = low.clone();
+        Arc::get_mut(&mut queue.0).unwrap().space = Arc::new(move |_| {
+            if flag.load(Ordering::Relaxed) {
+                Space::Low
+            } else {
+                Space::Enough
+            }
+        });
+        let held = queue.0.slots.try_acquire().unwrap();
+        let id = queue
+            .enqueue("https://example.test/a", Quality::default())
+            .unwrap();
+        low.store(true, Ordering::Relaxed);
+        drop(held);
+        for _ in 0..100 {
+            if queue.items()[0].state == State::Failed {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert_eq!(queue.items()[0].id, id);
+        assert_eq!(queue.items()[0].state, State::Failed);
+        assert_eq!(queue.items()[0].message.as_deref(), Some("errSpace"));
+        queue.shutdown().await;
+        let (mut queue, _) = fixture();
+        fs::write(&queue.0.engine, b"not executed").unwrap();
+        Arc::get_mut(&mut queue.0).unwrap().space = Arc::new(|path| {
+            if path.ends_with("work") {
+                Space::Unknown
+            } else {
+                Space::Enough
+            }
+        });
+        assert_eq!(
+            queue
+                .enqueue("https://example.test/a", Quality::default())
+                .unwrap_err()
+                .to_string(),
+            "space_unknown"
+        );
+        assert!(queue.items().is_empty());
     }
     #[cfg(windows)]
     #[test]

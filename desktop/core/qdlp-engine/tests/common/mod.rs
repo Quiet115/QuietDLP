@@ -5,7 +5,7 @@ use std::{
 };
 static NEXT: AtomicU64 = AtomicU64::new(1);
 pub fn directory(prefix: &str) -> PathBuf {
-    let base = std::env::current_dir().unwrap().join("../../test-data");
+    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test-data");
     fs::create_dir_all(&base).unwrap();
     let name = format!(
         "{prefix}-{}-{}-{}",
