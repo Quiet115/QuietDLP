@@ -17,3 +17,6 @@ qdlp-engine = { path = "../../core/qdlp-engine" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+tauri = { version = "=2.12.5", features = ["test"] }

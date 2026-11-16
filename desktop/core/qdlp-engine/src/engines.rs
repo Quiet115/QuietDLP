@@ -8,6 +8,16 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub fn verify_sha256(bytes: &[u8], expected: &str) -> io::Result<()> {
+    if expected.len() != 64
+        || !expected.bytes().all(|c| c.is_ascii_hexdigit())
+        || !format!("{:x}", Sha256::digest(bytes)).eq_ignore_ascii_case(expected)
+    {
+        return Err(io::Error::other("checksum mismatch"));
+    }
+    Ok(())
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EnginePointer {
     pub current: String,
@@ -67,10 +77,7 @@ impl EngineManager {
         if *active > 0 {
             return Err(io::Error::other("engine in use; update deferred"));
         }
-        let actual = format!("{:x}", Sha256::digest(bytes));
-        if !actual.eq_ignore_ascii_case(expected_sha256) {
-            return Err(io::Error::other("engine checksum mismatch"));
-        }
+        verify_sha256(bytes, expected_sha256)?;
         let directory = self.root.join(version);
         fs::create_dir(&directory)?;
         let candidate = directory.join("engine.exe");
