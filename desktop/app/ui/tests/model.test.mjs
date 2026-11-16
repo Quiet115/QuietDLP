@@ -1,5 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {availableVideoHeights,currentInspection} from '../js/model.js';
+test('inspected heights are bounded unique and descending',()=>{assert.deepEqual(availableVideoHeights({media:{heights:[720,1080,720,0,-1,Infinity,'2160',999999]}}),[1080,720]);assert.deepEqual(availableVideoHeights(null),[]);});
+test('editing the link cannot reuse an old inspection result',()=>{const inspected={url:'https://example.test/one',info:{media:{title:'One'}}};assert.equal(currentInspection(inspected,' https://example.test/one '),inspected.info);assert.equal(currentInspection(inspected,'https://example.test/two'),null);assert.equal(currentInspection(null,''),null);});
 test('backend error keys are understandable in both languages',()=>{const {friendlyKeys}=JSON.parse(readFileSync(new URL('../../../spec/vectors/errors.json',import.meta.url),'utf8'));for(const key of friendlyKeys){assert.ok(languages.en[key]);assert.ok(languages.es[key]);}});
 import {languages,REGISTRY,defaults,searchSettings,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes} from '../js/model.js';
 test('every visible resource key exists in both languages',()=>{assert.deepEqual(Object.keys(languages.en).sort(),Object.keys(languages.es).sort());});

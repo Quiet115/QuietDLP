@@ -1,6 +1,8 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function availableVideoHeights(info){const heights=info?.media?.heights;return Array.isArray(heights)?[...new Set(heights.filter(n=>Number.isSafeInteger(n)&&n>=144&&n<=16384))].sort((a,b)=>b-a):[];}
+export function currentInspection(inspected,address){return inspected?.url===address.trim()?inspected.info:null;}
 export const defaults={language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false};
 export const palettes={
   midnight:{dark:true,bg:'#0B0F14',surface:'#141A22',accent:'#4FD1C5',text:'#E7EBF1'},

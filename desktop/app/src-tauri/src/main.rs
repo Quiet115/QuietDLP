@@ -7,6 +7,7 @@ fn main() {
         .setup(commands::setup)
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
+            commands::probe_link,
             commands::enqueue,
             commands::pause,
             commands::cancel,

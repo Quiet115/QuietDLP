@@ -8,6 +8,7 @@ use tauri::{Emitter, Manager};
 
 pub struct Application {
     pub queue: Queue,
+    probes: qdlp_engine::probe::ProbeService,
     settings: Mutex<serde_json::Value>,
     settings_store: AtomicStore,
 }
@@ -17,8 +18,27 @@ fn failure(error: impl std::fmt::Display) -> String {
 #[tauri::command]
 pub fn snapshot(state: tauri::State<'_, Application>) -> Result<serde_json::Value, String> {
     Ok(
-        serde_json::json!({"items":state.queue.items(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0"}),
+        serde_json::json!({"items":state.queue.items(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()}),
     )
+}
+#[tauri::command]
+pub async fn probe_link(
+    url: String,
+    playlist: bool,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::probe::ProbeInfo, String> {
+    state
+        .probes
+        .inspect(
+            &url,
+            if playlist {
+                qdlp_engine::probe::ProbeMode::Playlist
+            } else {
+                qdlp_engine::probe::ProbeMode::Single
+            },
+        )
+        .await
+        .map_err(failure)
 }
 #[tauri::command]
 pub async fn enqueue(
@@ -100,6 +120,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     } else {
         app.path().video_dir()?.join("QuietDLP")
     };
+    let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), data.join("probe-work"))?;
     let queue = Queue::open(
         data.join("data"),
         destination,
@@ -121,6 +142,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     app.manage(Application {
         queue,
+        probes,
         settings: Mutex::new(settings),
         settings_store,
     });

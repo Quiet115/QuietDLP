@@ -1,10 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-16, 15:45 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-16, 16:05 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último `tools/check.ps1`: formato, Clippy y 97 pruebas Rust, 10 del modelo/recursos UI y 4 de política de publicación correctas. Último `-Shell` con 91 Rust: Clippy de aplicación, release e inspección del manifiesto único correctos. El actualizador firmado sigue verificado por su prueba separada.
+- Último `tools/check.ps1 -Shell`: formato, Clippy (incluida app/targets), 102 pruebas Rust, 12 del modelo/recursos UI y 4 de política de publicación correctas; release e inspección del manifiesto único correctos. El actualizador firmado sigue verificado por su prueba separada.
+- Sondeo conectado a comando de app y control de lectura: título/duración/resoluciones, rechazo de resultados de otro enlace y una comprobación a la vez. Errores y avisos de limpieza localizados. Acciones de cola visibles también en ventana estrecha y distribución vertical flexible. Código compilado/modelo probado; recorrido nativo y teclado aún sin comprobar.
+- Temporales de sondeo registrados fuera de su carpeta, con identidad de directorio de Windows y bloqueo mientras están activos. Limpieza parcial conserva registro y reintenta al abrir; no toca vecino sin registro ni carpeta sustituta con otro ID. Regresiones rojas/verde ejecutadas. Flujo real repetido 16:02 confirma limpieza privada, descarga, huella y reapertura; evidencia en `spikes/evidence/queue.json`. Temporales antiguos de otros ejecutores aún requieren trabajo.
 - Sondeo real + cola con clip sintético local comprobados a las 15:38: metadatos, descarga, publicación, huella idéntica y reapertura (`spikes/evidence/queue.json`); no UI. Sondeo sintético de lista de 1001 elementos conserva 1000 y expone indicador de límite; errores de datos/red/tiempo no se convierten en lista vacía.
 - Espacio: consulta nativa en volumen de destino y temporales, antes de encolar y otra vez tras esperar turno. Desconocido y menos de 300 MiB bloquean con claves localizadas, sin iniciar proceso. Pruebas de ambos volúmenes y cambio de espacio durante espera correctas. Presupuesto básico; estimación completa de tamaño de medios aún pendiente.
 - Paletas en Rust: colores, contraste, HSV, hex, sugerencias, pares del sistema y formatos propios antiguo/actual comprobados. Conversión: categorías por tipo, calidad y avisos portados. Búsqueda Unicode en Rust pendiente de aprobación de dependencia por Claude (informe 15:19); NFD ya funciona en el modelo de la interfaz.

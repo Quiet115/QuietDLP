@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-16, 15:45 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-16, 16:05 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -74,6 +74,8 @@ Tipo: A = Aclaración, P = Pausa. En el modo continuo (ver `docs/ENCARGO-CODEX.m
 M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larga, 3 pruebas del ejecutor pasan; Tauri release e instalador NSIS se construyen. La apertura visual caducó por autorización. Completar las pruebas independientes, núcleo y adaptadores; no cerrar V2/M2/M5/M7 sin el recorrido real.
 
 ## Inferencias y cobertura actual (2026-11-16)
+
+- Control 16:05 Bogotá: `tools/check.ps1 -Shell`, 102 Rust + 12 UI + 4 política, release/manifiesto correctos. Sondeo conectado a la app; temporales registrados por identidad con recuperación. Prueba real sin UI volvió a confirmar limpieza, descarga y huella. Siguen pendientes recorrido nativo, resto de funciones M4–M6 y aprobaciones indicadas. No se cierra ningún hito.
 
 - Control 15:45 Bogotá: `tools/check.ps1`, 97 Rust + 10 UI + 4 política correctos. Sondeo real del clip sintético y cola con huella/reapertura comprobados sin UI. Espacio de destino/temporales comprobado antes de encolar y tras esperar, desconocido distinto de suficiente. Próximo bloque: conectar sondeo y completar interfaz/almacenes. Hitos abiertos.
 
