@@ -1,2 +1,6 @@
 //! Process and persistence adapters; never depend on the UI shell.
+pub mod engines;
 pub mod process;
+pub mod queue;
+pub mod secrets;
+pub mod storage;

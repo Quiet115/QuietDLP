@@ -106,7 +106,7 @@ impl Job {
             },
             core::PCWSTR,
         };
-        let result = unsafe {
+        unsafe {
             let job = Self(CreateJobObjectW(None, PCWSTR::null()).map_err(io::Error::other)?);
             let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
             limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -132,14 +132,13 @@ impl Job {
             let mut valid = Thread32First(snapshot, &mut entry).is_ok();
             let mut resumed = false;
             while valid {
-                if Some(entry.th32OwnerProcessID) == child.id() {
-                    if let Ok(thread) = OpenThread(THREAD_SUSPEND_RESUME, false, entry.th32ThreadID)
-                    {
-                        resumed = ResumeThread(thread) != u32::MAX;
-                        let _ = CloseHandle(thread);
-                        if resumed {
-                            break;
-                        }
+                if Some(entry.th32OwnerProcessID) == child.id()
+                    && let Ok(thread) = OpenThread(THREAD_SUSPEND_RESUME, false, entry.th32ThreadID)
+                {
+                    resumed = ResumeThread(thread) != u32::MAX;
+                    let _ = CloseHandle(thread);
+                    if resumed {
+                        break;
                     }
                 }
                 valid = Thread32Next(snapshot, &mut entry).is_ok();
@@ -149,8 +148,7 @@ impl Job {
                 return Err(io::Error::other("cannot resume attached process"));
             }
             Ok(job)
-        };
-        result
+        }
     }
     fn terminate(&self) -> io::Result<()> {
         unsafe {

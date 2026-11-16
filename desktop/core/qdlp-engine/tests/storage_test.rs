@@ -1,0 +1,74 @@
+use qdlp_engine::storage::{AtomicStore, publish};
+use serde_json::json;
+use std::{fs, path::PathBuf};
+
+fn directory() -> PathBuf {
+    let root = std::env::current_dir()
+        .unwrap()
+        .join("../../test-data")
+        .join(format!(
+            "store-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+    fs::create_dir_all(&root).unwrap();
+    root
+}
+
+#[test]
+fn failed_second_write_preserves_the_previous_committed_value() {
+    let root = directory();
+    let store = AtomicStore::new(&root, "history").unwrap();
+    store.save(&json!({"value":1})).unwrap();
+    let injected = std::cell::Cell::new(false);
+    assert!(
+        store
+            .save_with(&json!({"value":2}), || {
+                injected.set(true);
+                Err(std::io::Error::other("injected second-write failure"))
+            })
+            .is_err()
+    );
+    assert!(injected.get());
+    assert_eq!(
+        store.load::<serde_json::Value>().unwrap().unwrap().value,
+        json!({"value":1})
+    );
+}
+
+#[test]
+fn corrupt_primary_recovers_the_last_valid_backup_with_an_explicit_flag() {
+    let root = directory();
+    let store = AtomicStore::new(&root, "history").unwrap();
+    store.save(&json!({"value":1})).unwrap();
+    store.save(&json!({"value":2})).unwrap();
+    fs::write(root.join("history.json"), "damaged").unwrap();
+    let result = store.load::<serde_json::Value>().unwrap().unwrap();
+    assert!(result.recovered);
+    assert_eq!(result.value, json!({"value":1}));
+}
+
+#[test]
+fn publishing_never_overwrites_an_existing_output_and_records_identity() {
+    let root = directory();
+    fs::create_dir(root.join("outputs")).unwrap();
+    fs::write(root.join("source"), b"new bytes").unwrap();
+    fs::write(root.join("outputs/song.mp4"), b"original").unwrap();
+    let output = publish(&root.join("source"), &root.join("outputs"), "song.mp4").unwrap();
+    assert_eq!(
+        fs::read(root.join("outputs/song.mp4")).unwrap(),
+        b"original"
+    );
+    assert_eq!(output.path.file_name().unwrap(), "song (2).mp4");
+    assert!(output.matches().unwrap());
+    fs::write(&output.path, b"other bytes").unwrap();
+    assert!(!output.matches().unwrap());
+}
+
+#[test]
+fn a_store_name_cannot_escape_its_application_directory() {
+    assert!(AtomicStore::new(&directory(), "../elsewhere").is_err());
+}

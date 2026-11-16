@@ -2,6 +2,53 @@ use qdlp_engine::process::ManagedProcess;
 use std::{path::Path, time::Duration};
 use tokio::sync::mpsc;
 
+#[cfg(windows)]
+#[test]
+fn killing_the_owner_also_kills_its_engine_and_grandchild() {
+    use std::{
+        io::{BufRead, BufReader},
+        os::windows::process::CommandExt,
+        process::{Command, Stdio},
+    };
+    let mut owner = Command::new(env!("CARGO_BIN_EXE_process-owner"))
+        .arg(env!("CARGO_BIN_EXE_fake-engine"))
+        .creation_flags(0x08000000)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(owner.stdout.take().unwrap()).lines();
+    let engine: u32 = lines
+        .next()
+        .unwrap()
+        .unwrap()
+        .strip_prefix("ENGINE:")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let child: u32 = lines
+        .next()
+        .unwrap()
+        .unwrap()
+        .strip_prefix("CHILD:")
+        .unwrap()
+        .parse()
+        .unwrap();
+    owner.kill().unwrap();
+    owner.wait().unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    for id in [engine, child] {
+        use windows::Win32::{Foundation::CloseHandle, System::Threading::*};
+        unsafe {
+            if let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) {
+                let mut code = 259;
+                GetExitCodeProcess(handle, &mut code).unwrap();
+                let _ = CloseHandle(handle);
+                assert_ne!(code, 259, "orphan process {id}");
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn arguments_are_passed_without_shell_interpretation() {
     let (tx, mut rx) = mpsc::channel(16);
