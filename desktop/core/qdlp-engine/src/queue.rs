@@ -1,8 +1,8 @@
 use crate::{
     process::ManagedProcess,
-    storage::{AtomicStore, OwnedOutput, publish},
+    storage::{AtomicStore, OwnedOutput, Publication, publish_recorded, recover_publication},
 };
-use qdlp_core::{input::web_url, media::Quality};
+use qdlp_core::{gate::Gate, input::web_url, media::Quality};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -13,7 +13,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
 };
-use tokio::sync::{Semaphore, broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -35,6 +35,8 @@ pub struct Download {
     pub progress: f64,
     pub message: Option<String>,
     pub output: Option<OwnedOutput>,
+    #[serde(default)]
+    pub pending_publication: Option<Publication>,
 }
 enum Control {
     Pause,
@@ -47,7 +49,7 @@ struct Inner {
     destination: PathBuf,
     engine: PathBuf,
     running: Mutex<HashMap<String, mpsc::Sender<Control>>>,
-    slots: Arc<Semaphore>,
+    slots: Gate,
     events: broadcast::Sender<Vec<Download>>,
 }
 #[derive(Clone)]
@@ -67,11 +69,38 @@ impl Queue {
             .load::<Vec<Download>>()?
             .map(|v| v.value)
             .unwrap_or_default();
+        let mut changed = false;
+        let mut known = std::collections::HashSet::new();
         for item in &mut items {
+            if !qdlp_core::follow::safe_id(&item.id) || !known.insert(item.id.clone()) {
+                return Err(io::Error::other("invalid queue identity"));
+            }
+            if let Some(publication) = item.pending_publication.take() {
+                changed = true;
+                if let Some(output) = recover_publication(&publication, &destination)? {
+                    item.state = State::Done;
+                    item.progress = 100.0;
+                    item.title = output
+                        .path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned();
+                    item.output = Some(output);
+                    item.message = None;
+                } else {
+                    item.state = State::Paused;
+                    item.message = Some("interrupted".into());
+                }
+            }
             if matches!(item.state, State::Queued | State::Downloading) {
+                changed = true;
                 item.state = State::Paused;
                 item.message = Some("interrupted".into());
             }
+        }
+        if changed {
+            store.save(&items)?;
         }
         let stage = data.join("work");
         fs::create_dir_all(&stage)?;
@@ -83,12 +112,18 @@ impl Queue {
             destination,
             engine,
             running: Mutex::new(HashMap::new()),
-            slots: Arc::new(Semaphore::new(parallel.clamp(1, 8))),
+            slots: Gate::new(parallel),
             events,
         })))
     }
     pub fn subscribe(&self) -> broadcast::Receiver<Vec<Download>> {
         self.0.events.subscribe()
+    }
+    pub fn set_parallel(&self, parallel: usize) {
+        self.0.slots.set_limit(parallel);
+    }
+    pub fn in_use(&self) -> usize {
+        self.0.slots.in_use()
     }
     pub fn items(&self) -> Vec<Download> {
         self.0
@@ -151,15 +186,16 @@ impl Queue {
                     progress: 0.0,
                     message: None,
                     output: None,
+                    pending_publication: None,
                 },
             );
             self.0.store.save(&next)?;
             *items = next;
         }
-        self.start(id.clone())?;
+        self.start(id.clone(), false)?;
         Ok(id)
     }
-    fn start(&self, id: String) -> io::Result<()> {
+    fn start(&self, id: String, resuming: bool) -> io::Result<()> {
         let (control_tx, control_rx) = mpsc::channel(2);
         {
             let mut running = self
@@ -169,6 +205,16 @@ impl Queue {
                 .map_err(|_| io::Error::other("queue unavailable"))?;
             if running.contains_key(&id) {
                 return Err(io::Error::other("already_running"));
+            }
+            if resuming {
+                self.change(
+                    &id,
+                    |item| {
+                        item.state = State::Queued;
+                        item.message = None;
+                    },
+                    true,
+                )?;
             }
             running.insert(id.clone(), control_tx);
         }
@@ -191,8 +237,8 @@ impl Queue {
         Ok(())
     }
     async fn run(&self, id: &str, mut control: mpsc::Receiver<Control>) -> io::Result<()> {
-        let permit = tokio::select! {
-            slot=self.0.slots.clone().acquire_owned()=>slot.map_err(io::Error::other)?,
+        let _permit = tokio::select! {
+            slot=async {loop {if let Some(permit)=self.0.slots.try_acquire(){break permit;}tokio::time::sleep(std::time::Duration::from_millis(50)).await;}}=>slot,
             request=control.recv()=>{self.stop_state(id,request)?;return Ok(());}
         };
         let item = self
@@ -201,6 +247,7 @@ impl Queue {
             .find(|v| v.id == id)
             .ok_or_else(|| io::Error::other("download not found"))?;
         let work = self.0.stage.join(id);
+        let url = web_url(&item.url).ok_or_else(|| io::Error::other("invalid_url"))?;
         fs::create_dir_all(&work)?;
         let mut args: Vec<String> = vec![
             "--ignore-config".into(),
@@ -214,7 +261,15 @@ impl Queue {
             "%(title).100B [%(id)s].%(ext)s".into(),
         ];
         args.extend(item.quality.arguments().map_err(io::Error::other)?);
-        args.extend(["--".into(), item.url]);
+        if let Some(dir) = self.0.engine.parent()
+            && dir.join("ffmpeg.exe").is_file()
+        {
+            args.extend([
+                "--ffmpeg-location".into(),
+                dir.to_string_lossy().into_owned(),
+            ]);
+        }
+        args.extend(["--".into(), url]);
         let (lines, mut rx) = mpsc::channel(128);
         let mut child = ManagedProcess::spawn(&self.0.engine, &args, &work, lines)?;
         self.change(
@@ -245,7 +300,6 @@ impl Queue {
                 result=child.wait()=>break result?,
             }
         };
-        drop(permit);
         if !status.success() {
             return Err(io::Error::other(if failure.is_empty() {
                 "download_failed".into()
@@ -269,7 +323,13 @@ impl Queue {
         }
         let source = files.remove(0);
         let name = source.file_name().to_string_lossy().into_owned();
-        let output = publish(&source.path(), &self.0.destination, &name)?;
+        let output = publish_recorded(&source.path(), &self.0.destination, &name, |publication| {
+            self.change(
+                id,
+                |item| item.pending_publication = Some(publication.clone()),
+                true,
+            )
+        })?;
         self.change(
             id,
             |item| {
@@ -277,6 +337,7 @@ impl Queue {
                 item.state = State::Done;
                 item.progress = 100.0;
                 item.output = Some(output);
+                item.pending_publication = None;
             },
             true,
         )
@@ -320,15 +381,7 @@ impl Queue {
         if !matches!(item.state, State::Paused | State::Canceled | State::Failed) {
             return Err(io::Error::other("not_resumable"));
         }
-        self.change(
-            id,
-            |item| {
-                item.state = State::Queued;
-                item.message = None;
-            },
-            true,
-        )?;
-        self.start(id.into())
+        self.start(id.into(), true)
     }
     pub async fn shutdown(&self) {
         let controls = self

@@ -66,6 +66,9 @@ pub fn save_settings(
         next[key] = value.clone();
     }
     state.settings_store.save(&next).map_err(failure)?;
+    state
+        .queue
+        .set_parallel(next["max_parallel"].as_u64().unwrap_or(3) as usize);
     *current = next;
     Ok(())
 }

@@ -19,6 +19,29 @@ fn directory() -> PathBuf {
 }
 
 #[test]
+fn a_newer_store_version_is_not_mistaken_for_corruption_or_downgraded_to_backup() {
+    let root = directory();
+    let store = AtomicStore::new(&root, "history").unwrap();
+    store.save(&json!(["old"])).unwrap();
+    store.save(&json!(["current"])).unwrap();
+    let future = json!({"version":2,"value":["future data"]}).to_string();
+    fs::write(root.join("history.json"), &future).unwrap();
+    let result = store.load::<serde_json::Value>();
+    assert!(matches!(result,Err(ref e) if e.kind()==std::io::ErrorKind::Unsupported));
+    assert_eq!(
+        store
+            .save(&json!(["overwrite attempt"]))
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::Unsupported
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("history.json")).unwrap(),
+        future
+    );
+}
+
+#[test]
 fn failed_second_write_preserves_the_previous_committed_value() {
     let root = directory();
     let store = AtomicStore::new(&root, "history").unwrap();

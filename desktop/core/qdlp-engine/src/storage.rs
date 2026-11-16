@@ -77,8 +77,14 @@ impl AtomicStore {
         }
         let envelope: serde_json::Value =
             serde_json::from_reader(file).map_err(io::Error::other)?;
-        if envelope["version"] != 1 {
-            return Err(io::Error::other("unsupported store version"));
+        let version = envelope["version"]
+            .as_u64()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid store envelope"))?;
+        if version != 1 {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "unsupported store version",
+            ));
         }
         serde_json::from_value(envelope["value"].clone()).map_err(io::Error::other)
     }
@@ -88,6 +94,7 @@ impl AtomicStore {
                 value,
                 recovered: false,
             })),
+            Err(primary) if primary.kind() == io::ErrorKind::Unsupported => Err(primary),
             Err(primary) => match self.read(&self.path("bak")) {
                 Ok(value) => Ok(Some(Loaded {
                     value,
@@ -131,6 +138,11 @@ impl AtomicStore {
             drop(file);
             let primary = self.path("json");
             if primary.exists() {
+                if let Err(error) = self.read::<serde_json::Value>(&primary)
+                    && error.kind() == io::ErrorKind::Unsupported
+                {
+                    return Err(error);
+                }
                 // Never promote a damaged primary over the last valid backup.
                 if self.read::<serde_json::Value>(&primary).is_ok() {
                     let backup = temporary(&self.root, "backup");
@@ -153,6 +165,43 @@ pub struct OwnedOutput {
     pub path: PathBuf,
     pub sha256: String,
     pub bytes: u64,
+    #[serde(default)]
+    pub identity: Option<FileIdentity>,
+}
+#[derive(Debug, Clone, Copy, Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct FileIdentity {
+    pub volume: u32,
+    pub index: u64,
+}
+fn identity(path: &Path) -> io::Result<Option<FileIdentity>> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::{
+            Foundation::HANDLE,
+            Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle},
+        };
+        let file = File::open(path)?;
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        unsafe {
+            GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info)
+                .map_err(io::Error::other)?;
+        }
+        Ok(Some(FileIdentity {
+            volume: info.dwVolumeSerialNumber,
+            index: ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64,
+        }))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Ok(None)
+    }
+}
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+pub struct Publication {
+    pub output: OwnedOutput,
+    pub staging: PathBuf,
 }
 pub fn hash_file(path: &Path) -> io::Result<(String, u64)> {
     if fs::symlink_metadata(path)?.file_type().is_symlink() {
@@ -175,10 +224,29 @@ pub fn hash_file(path: &Path) -> io::Result<(String, u64)> {
 impl OwnedOutput {
     pub fn matches(&self) -> io::Result<bool> {
         let (hash, size) = hash_file(&self.path)?;
-        Ok(hash == self.sha256 && size == self.bytes)
+        Ok(hash == self.sha256
+            && size == self.bytes
+            && (self.identity.is_none() || identity(&self.path)? == self.identity))
+    }
+    pub fn strong_matches(&self) -> io::Result<bool> {
+        if self.identity.is_none() {
+            return Ok(false);
+        }
+        match self.matches() {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+            result => result,
+        }
     }
 }
 pub fn publish(source: &Path, destination: &Path, name: &str) -> io::Result<OwnedOutput> {
+    publish_recorded(source, destination, name, |_| Ok(()))
+}
+pub fn publish_recorded(
+    source: &Path,
+    destination: &Path,
+    name: &str,
+    mut before_move: impl FnMut(&Publication) -> io::Result<()>,
+) -> io::Result<OwnedOutput> {
     fs::create_dir_all(destination)?;
     if fs::symlink_metadata(destination)?.file_type().is_symlink() {
         return Err(io::Error::other("destination is a link"));
@@ -191,10 +259,13 @@ pub fn publish(source: &Path, destination: &Path, name: &str) -> io::Result<Owne
         .and_then(|s| s.to_str())
         .unwrap_or("untitled");
     let extension = original.extension().and_then(|s| s.to_str()).unwrap_or("");
-    let _ = hash_file(source)?;
+    if !fs::symlink_metadata(source)?.file_type().is_file() {
+        return Err(io::Error::other("source is not a regular file"));
+    }
     let staging = temporary(&destination, "publish");
     copy_new(source, &staging)?;
     let (hash, size) = hash_file(&staging)?;
+    let identity = identity(&staging)?;
     for index in 1..=1000 {
         let candidate = destination.join(if index == 1 {
             name.clone()
@@ -203,14 +274,24 @@ pub fn publish(source: &Path, destination: &Path, name: &str) -> io::Result<Owne
         } else {
             format!("{stem} ({index}).{extension}")
         });
-        // Windows move without REPLACE_EXISTING atomically refuses occupied output names.
+        let output = OwnedOutput {
+            path: candidate.clone(),
+            sha256: hash.clone(),
+            bytes: size,
+            identity,
+        };
+        if let Err(error) = before_move(&Publication {
+            output: output.clone(),
+            staging: staging.clone(),
+        }) {
+            let _ = fs::remove_file(&staging);
+            return Err(error);
+        }
+        // Ownership is recorded before the no-replace move. File identity disambiguates a
+        // pre-existing file with identical content if the process stops before the move.
         match move_new(&staging, &candidate) {
             Ok(()) => {
-                return Ok(OwnedOutput {
-                    path: candidate,
-                    sha256: hash,
-                    bytes: size,
-                });
+                return Ok(output);
             }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists || candidate.exists() => {
                 continue;
@@ -223,6 +304,42 @@ pub fn publish(source: &Path, destination: &Path, name: &str) -> io::Result<Owne
     }
     let _ = fs::remove_file(staging);
     Err(io::Error::other("too many output name collisions"))
+}
+
+pub fn recover_publication(
+    publication: &Publication,
+    destination: &Path,
+) -> io::Result<Option<OwnedOutput>> {
+    let root = destination.canonicalize()?;
+    for path in [&publication.staging, &publication.output.path] {
+        if path
+            .parent()
+            .ok_or_else(|| io::Error::other("invalid publication path"))?
+            .canonicalize()?
+            != root
+        {
+            return Err(io::Error::other("publication outside its destination"));
+        }
+    }
+    if !publication
+        .staging
+        .file_name()
+        .and_then(|s| s.to_str())
+        .is_some_and(|n| n.starts_with(".publish-") && n.ends_with(".new"))
+    {
+        return Err(io::Error::other("invalid publication staging name"));
+    }
+    if publication.output.strong_matches()? {
+        return Ok(Some(publication.output.clone()));
+    }
+    let staged = OwnedOutput {
+        path: publication.staging.clone(),
+        ..publication.output.clone()
+    };
+    if staged.strong_matches()? {
+        fs::remove_file(staged.path)?;
+    }
+    Ok(None)
 }
 
 fn copy_new(source: &Path, destination: &Path) -> io::Result<()> {
