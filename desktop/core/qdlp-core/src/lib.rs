@@ -9,6 +9,7 @@ pub mod media;
 pub mod names;
 pub mod notes;
 pub mod options;
+pub mod palettes;
 pub mod processing;
 pub mod profile;
 pub mod releases;
