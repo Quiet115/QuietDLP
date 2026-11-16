@@ -134,3 +134,57 @@ fn kotlin_convert_targets_are_unique_complete_and_ordered() {
     assert_eq!(all.iter().find(|t| t.id == "a-alac").unwrap().ext, "m4a");
     assert!(conversion_name(&"x".repeat(500), flac).len() < 120);
 }
+#[test]
+fn kotlin_conversion_menu_source_types_and_warnings() {
+    assert!(!can_convert(Some("image/png")));
+    assert!(!can_convert(None));
+    assert!(can_convert(Some("video/mp4")));
+    assert!(can_convert(Some("audio/mp4")));
+    assert!(conversion_sections(Some("image/jpeg")).is_empty());
+    let audio = conversion_sections(Some("audio/mp4"));
+    assert_eq!(
+        audio.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(),
+        ["lossless", "high", "standard", "small"]
+    );
+    assert_eq!(
+        audio[0]
+            .targets
+            .iter()
+            .map(|t| t.label.as_str())
+            .collect::<Vec<_>>(),
+        ["FLAC", "ALAC", "WAV"]
+    );
+    let video = conversion_sections(Some("video/mp4"));
+    assert_eq!(video[0].key, "keep_quality");
+    assert_eq!(video.len(), 8);
+    let all = convert_targets();
+    let flac = all.iter().find(|t| t.id == "a-flac").unwrap();
+    let mp3 = all.iter().find(|t| t.id == "a-mp3-320").unwrap();
+    assert_eq!(
+        conversion_warning(flac, Some("audio/mp4")),
+        Some(ConversionWarning::BiggerWithoutImprovement)
+    );
+    assert_eq!(conversion_warning(flac, Some("audio/flac")), None);
+    assert_eq!(
+        conversion_warning(mp3, Some("audio/mpeg")),
+        Some(ConversionWarning::LossyGeneration)
+    );
+    assert_eq!(conversion_warning(mp3, Some("audio/wav")), None);
+    assert_eq!(
+        conversion_warning(&all[2], Some("video/mp4")),
+        Some(ConversionWarning::Slow)
+    );
+    assert_eq!(conversion_warning(&all[0], Some("video/mp4")), None);
+    assert_eq!(
+        all.iter().find(|t| t.id == "a-opus-192").unwrap().label,
+        "Opus 192k"
+    );
+    assert_eq!(
+        all.iter().find(|t| t.id == "v-gif").unwrap().quality.kind,
+        qdlp_core::media::Kind::Photo
+    );
+    assert_eq!(
+        all.iter().find(|t| t.id == "v-720").unwrap().quality.height,
+        720
+    );
+}

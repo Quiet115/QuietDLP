@@ -1,4 +1,8 @@
-use crate::{input::web_url, selection::audio_options};
+use crate::{
+    input::web_url,
+    media::{Kind, Quality},
+    selection::audio_options,
+};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -247,6 +251,7 @@ pub struct ConvertTarget {
     pub ext: String,
     pub slow: bool,
     pub lossless: bool,
+    pub quality: Quality,
     pub arguments: Vec<String>,
 }
 impl ConvertTarget {
@@ -277,6 +282,19 @@ pub fn convert_targets() -> Vec<ConvertTarget> {
         ext: ext.into(),
         slow,
         lossless: false,
+        quality: Quality {
+            kind: if id == "v-gif" {
+                Kind::Photo
+            } else {
+                Kind::Video
+            },
+            height: match id {
+                "v-720" => 720,
+                "v-480" => 480,
+                _ => 0,
+            },
+            ..Quality::default()
+        },
         arguments: args,
     };
     let strings = |s: &[&str]| s.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
@@ -392,7 +410,11 @@ pub fn convert_targets() -> Vec<ConvertTarget> {
         );
         let label = format!(
             "{}{}",
-            o.format.to_uppercase(),
+            if o.format == "opus" {
+                "Opus".into()
+            } else {
+                o.format.to_uppercase()
+            },
             if o.bitrate > 0 {
                 format!(" {}k", o.bitrate)
             } else {
@@ -409,10 +431,107 @@ pub fn convert_targets() -> Vec<ConvertTarget> {
             ext: if o.format == "alac" { "m4a" } else { o.format }.into(),
             slow: false,
             lossless: o.tier == "lossless",
+            quality: Quality {
+                kind: Kind::Audio,
+                audio_format: o.format.into(),
+                audio_bitrate: o.bitrate,
+                ..Quality::default()
+            },
             arguments,
         });
     }
     out
+}
+pub fn can_convert(mime: Option<&str>) -> bool {
+    mime.is_some_and(|m| m.starts_with("audio/") || m.starts_with("video/"))
+}
+pub fn is_lossless_source(mime: Option<&str>) -> bool {
+    mime.is_some_and(|m| {
+        matches!(
+            m.to_ascii_lowercase().as_str(),
+            "audio/flac"
+                | "audio/x-flac"
+                | "audio/wav"
+                | "audio/x-wav"
+                | "audio/wave"
+                | "audio/vnd.wave"
+        )
+    })
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConversionWarning {
+    Slow,
+    BiggerWithoutImprovement,
+    LossyGeneration,
+}
+pub fn conversion_warning(target: &ConvertTarget, mime: Option<&str>) -> Option<ConversionWarning> {
+    if target.slow {
+        return Some(ConversionWarning::Slow);
+    }
+    if target.quality.kind != Kind::Audio || is_lossless_source(mime) {
+        return None;
+    }
+    Some(if target.lossless {
+        ConversionWarning::BiggerWithoutImprovement
+    } else {
+        ConversionWarning::LossyGeneration
+    })
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct ConvertSection {
+    pub key: String,
+    pub audio_only: bool,
+    pub targets: Vec<ConvertTarget>,
+}
+pub fn conversion_sections(mime: Option<&str>) -> Vec<ConvertSection> {
+    if !can_convert(mime) {
+        return vec![];
+    }
+    let video = mime.is_some_and(|m| m.starts_with("video/"));
+    let targets = convert_targets();
+    let mut sections = Vec::new();
+    if video {
+        for (key, ids) in [
+            ("keep_quality", vec!["v-mkv", "v-mp4-copy"]),
+            ("reencode", vec!["v-mp4", "v-webm"]),
+            ("smaller", vec!["v-720", "v-480"]),
+            ("animated", vec!["v-gif"]),
+        ] {
+            sections.push(ConvertSection {
+                key: key.into(),
+                audio_only: false,
+                targets: targets
+                    .iter()
+                    .filter(|t| ids.contains(&t.id.as_str()))
+                    .cloned()
+                    .collect(),
+            });
+        }
+    }
+    for tier in ["lossless", "high", "standard", "small"] {
+        let group = targets
+            .iter()
+            .filter(|t| {
+                t.quality.kind == Kind::Audio
+                    && crate::selection::audio_find(
+                        Some(&t.quality.audio_format),
+                        t.quality.audio_bitrate,
+                    )
+                    .tier
+                        == tier
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        if !group.is_empty() {
+            sections.push(ConvertSection {
+                key: tier.into(),
+                audio_only: video,
+                targets: group,
+            });
+        }
+    }
+    sections
 }
 fn safe_title(title: &str) -> String {
     let clean: String = title
