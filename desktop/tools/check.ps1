@@ -7,7 +7,7 @@ try {
     $env:Path="$($tools.Toolchain)/bin;$($tools.GccDirectory);$(Split-Path $tools.Cargo);$env:Path"
     Push-Location (Split-Path -Parent $PSScriptRoot)
     if(!$tools.Rustfmt -or !$tools.Clippy){throw 'Missing GNU quality tools; see tools/bootstrap-quality.ps1'}
-    foreach($file in (Get-ChildItem core,app/src-tauri/src -Recurse -Filter '*.rs' -File) + (Get-Item app/src-tauri/build.rs)){
+    foreach($file in (Get-ChildItem core,app/src-tauri -Recurse -Filter '*.rs' -File)){
         & $tools.Rustfmt --edition 2024 --check $file.FullName
         if($LASTEXITCODE){throw "Formatting check failed: $($file.Name)"}
     }
@@ -15,14 +15,20 @@ try {
     if($LASTEXITCODE){throw 'Clippy failed'}
     & $tools.Cargo test --offline --locked
     if($LASTEXITCODE){throw 'Rust tests failed'}
-    if(Test-Path app/ui/tests){
-        foreach($test in (Get-ChildItem app/ui/tests -Filter '*.test.mjs')){
+    foreach($testDirectory in @('app/ui/tests','tools/tests')){
+      if(Test-Path $testDirectory){
+        foreach($test in (Get-ChildItem $testDirectory -Filter '*.test.mjs')){
             & $tools.Node --test $test.FullName
             if($LASTEXITCODE){throw 'UI tests failed'}
         }
+      }
     }
     if($Shell){
+        & $tools.Clippy clippy --offline --locked -p quietdlp-desktop --all-targets -- -D warnings
+        if($LASTEXITCODE){throw 'Native shell Clippy failed'}
         & $tools.Cargo build --offline --locked --release -p quietdlp-desktop
         if($LASTEXITCODE){throw 'Native shell build failed'}
+        & $tools.Node tools/inspect-exe.mjs target/release/quietdlp-desktop.exe
+        if($LASTEXITCODE){throw 'Native executable resource check failed'}
     }
 } finally { Pop-Location; $env:Path=$oldPath }

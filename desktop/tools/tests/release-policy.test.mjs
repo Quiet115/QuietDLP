@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {releasePlan} from '../release-policy.mjs';
+const base={version:'0.1.0',tag:'desktop-v0.1.0',artifact:{version:'0.1.0',installer:'QuietDLP_0.1.0_x64-setup.exe',sha256:'a'.repeat(64)}};
+test('dry run cannot publish or mark a desktop release latest',()=>{const p=releasePlan(base);assert.equal(p.published,false);assert.equal(p.readyForPublication,false);assert.ok(p.proposedArguments.includes('--latest=false'));assert.throws(()=>releasePlan({...base,mode:'publish'}));});
+test('Android and mismatched tags are rejected',()=>{for(const tag of ['v0.1.0','desktop-v0.2.0','desktop-v0.1.0 --latest=true'])assert.throws(()=>releasePlan({...base,tag}));});
+test('a different version installer cannot be proposed under this tag',()=>assert.throws(()=>releasePlan({...base,artifact:{...base.artifact,installer:'QuietDLP_0.2.0_x64-setup.exe'}})));
+test('nine explicit acceptance results are required',()=>{const milestones=Array.from({length:9},(_,i)=>({id:'M'+(i+1),complete:true}));assert.equal(releasePlan({...base,milestones}).readyForPublication,true);milestones[6].complete=false;assert.deepEqual(releasePlan({...base,milestones}).blockedBy,['M7']);});

@@ -1,0 +1,7 @@
+{
+  "qjs.exe":{"version":"0.18.0","source":"https://github.com/quickjs-ng/quickjs/releases/tag/v0.18.0","sha256":"ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7","fixture":"spikes/bin/qjs.exe"},
+  "gallery-dl.exe":{"version":"1.32.20","source":"https://codeberg.org/mikf/gallery-dl/releases/tag/v1.32.20","sha256":"e14e498e0d95a216b3019b4f899d813ebb322868052f4f0ecfa3a0600deb84b0","fixture":"spikes/bin/gallery-dl.exe"},
+  "yt-dlp.exe":{"version":"2026.10.26","source":"https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26","sha256":"f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d","fixture":"spikes/bin/yt-dlp.exe"},
+  "ffmpeg.exe":{"version":"9.0.2-essentials","source":"https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2","archiveSha256":"4705843ccaaf54257c16ad90f3e952ece33c17df964ecf7bfdbb0f49c7171077","sha256":"3256173f3f8bffd7df12227c68adf68025edb1832273a9530688a7bb1ed8edec","fixture":"spikes/bin/ffmpeg/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe"},
+  "ffprobe.exe":{"version":"9.0.2-essentials","source":"https://github.com/GyanD/codexffmpeg/releases/tag/9.0.2","archiveSha256":"4705843ccaaf54257c16ad90f3e952ece33c17df964ecf7bfdbb0f49c7171077","sha256":"f0d36ecbbdd3bcfac3efa078c96c7271c2e68b3810595552ac3b7f17e9a65c52","fixture":"spikes/bin/ffmpeg/ffmpeg-9.0.2-essentials_build/bin/ffprobe.exe"}
+}
