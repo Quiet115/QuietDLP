@@ -1,4 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+test('backend error keys are understandable in both languages',()=>{const {friendlyKeys}=JSON.parse(readFileSync(new URL('../../../spec/vectors/errors.json',import.meta.url),'utf8'));for(const key of friendlyKeys){assert.ok(languages.en[key]);assert.ok(languages.es[key]);}});
 import {languages,REGISTRY,defaults,searchSettings,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes} from '../js/model.js';
 test('every visible resource key exists in both languages',()=>{assert.deepEqual(Object.keys(languages.en).sort(),Object.keys(languages.es).sort());});
 test('one registry has unique ids, valid tabs and translated labels',()=>{assert.equal(new Set(REGISTRY.map(x=>x.id)).size,REGISTRY.length);for(const x of REGISTRY){assert.ok(languages.en[x.title]);assert.ok(languages.es[x.page]);}});

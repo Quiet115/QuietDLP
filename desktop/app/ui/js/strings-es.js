@@ -1,4 +1,5 @@
 export default {
+  errUnsupported:'Este enlace no es compatible.',errLogin:'Este contenido requiere iniciar sesión.',errNetwork:'La conexión se interrumpió. Comprueba la red y reintenta.',errRateLimit:'El sitio está recibiendo solicitudes demasiado rápido. Espera y reintenta.',errUnavailable:'El contenido no está disponible.',errBlocked:'El sitio bloqueó la descarga. Actualiza el motor y reintenta.',errExtractor:'No se pudo leer esta página. Actualiza el motor y reintenta.',errPageMissing:'No se encontró la página.',errSpace:'No hay suficiente espacio libre. Libera espacio y reintenta.',errCover:'No se pudo incrustar la portada. Reintenta sin ella.',
   app:'QuietDLP',queue:'Cola',history:'Historial',following:'Siguiendo',settings:'Ajustes',simple:'Simple',advanced:'Avanzado',
   link:'Enlace multimedia',linkHint:'Pega un enlace web',download:'Descargar',video:'Vídeo',audio:'Audio',photo:'Fotos',quality:'Calidad',best:'Mejor disponible',
   emptyQueue:'La cola está libre',emptyQueueHelp:'Pega un enlace arriba para guardar un vídeo o una canción.',emptyHistory:'Aún no hay descargas terminadas',emptyHistoryHelp:'Las descargas terminadas aparecen aquí.',

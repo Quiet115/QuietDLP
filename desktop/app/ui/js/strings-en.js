@@ -1,4 +1,5 @@
 export default {
+  errUnsupported:"This link isn't supported.",errLogin:'This content requires signing in.',errNetwork:'The connection was interrupted. Check your network and retry.',errRateLimit:'The site is receiving requests too quickly. Wait and retry.',errUnavailable:"The media isn't available.",errBlocked:'The site blocked the download. Update the engine, then retry.',errExtractor:"Couldn't read this page. Update the engine, then retry.",errPageMissing:"The page wasn't found.",errSpace:'Not enough free space. Free some up and retry.',errCover:"Couldn't embed the cover. Retry without it.",
   app:'QuietDLP',queue:'Queue',history:'History',following:'Following',settings:'Settings',simple:'Simple',advanced:'Advanced',
   link:'Media link',linkHint:'Paste a web link',download:'Download',video:'Video',audio:'Audio',photo:'Photos',quality:'Quality',best:'Best available',
   emptyQueue:'Your queue is clear',emptyQueueHelp:'Paste a link above to save a video or song.',emptyHistory:'No completed downloads yet',emptyHistoryHelp:'Finished downloads appear here.',
