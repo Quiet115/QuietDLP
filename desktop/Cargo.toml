@@ -1,0 +1,22 @@
+[workspace]
+members = ["core/qdlp-core", "core/qdlp-engine", "app/src-tauri"]
+default-members = ["core/qdlp-core", "core/qdlp-engine"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[workspace.dependencies]
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time", "net", "fs"] }
+sha2 = "=0.10.9"
+url = "=2.5.8"
+regex = "=1.13.1"
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_Storage_FileSystem", "Win32_UI_Shell", "Win32_System_Com"] }
+
+[profile.release]
+opt-level = 2
+strip = true

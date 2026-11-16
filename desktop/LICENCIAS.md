@@ -1,0 +1,32 @@
+# Dependencies and distribution gate
+
+Inspected 2026-11-16. The application inherits GPL-3.0 from the repository. Independent engines are separate programs; this does not remove their distribution obligations. No production release is authorized here.
+
+| Component | Version / origin | License evidence | Usage and status |
+|---|---|---|---|
+| Rust domain/application | 0.1.0 | repository LICENSE | Original desktop implementation based on the same application's Android behavior |
+| Tauri / build / CLI | 2.12.5 / 2.7.4 / 2.12.4 | [official MIT license](https://github.com/tauri-apps/tauri/blob/dev/LICENSE-MIT), published Cargo manifests | Local WebView shell; direct versions match the existing family setup |
+| Tauri dialog / updater | 2.8.4 / 2.14.1 | MIT OR Apache-2.0 in fetched published manifests | Local dialogs; signed updater mechanism. No real signing key loaded |
+| serde / serde_json | 1.0.229 / 1.0.154 | MIT OR Apache-2.0, published manifests | Versioned domain data |
+| tokio | 1.54.1 | MIT, published manifest | Process, channels, I/O, scheduling |
+| windows | 0.62.2 | MIT OR Apache-2.0, published manifest | Job Objects, DPAPI, shell integration |
+| sha2 | 0.10.9 | MIT OR Apache-2.0, published manifest | Published checksum verification; no homemade cryptography |
+| url / regex | 2.5.8 / 1.13.1 | MIT OR Apache-2.0, published manifests | Validated web inputs, portable pattern rules |
+| media download engine | official 2026.10.26 release | [source Unlicense](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE); binary includes other libraries | Executed only after published SHA2-256SUMS verification. Binary obligations require bundled notices, not just the source license |
+| media processing/probe | official GyanD/codexffmpeg 9.0.2 essentials release | GPL build, included LICENSE/build configuration/source link | Archive SHA-256 checked against official release asset digest; distribution review still pending |
+| gallery engine | official release v1.32.20 metadata | [GPL source license](https://github.com/mikf/gallery-dl/blob/master/LICENSE) | No Windows binary asset in the fetched latest release; packaging investigation open, no third-party binary fabricated |
+| JavaScript runtime | Node 26.13.0 installed; selection provisional | [MIT and bundled notices](https://github.com/nodejs/node/blob/main/LICENSE); [official engine requirements](https://github.com/yt-dlp/yt-dlp/wiki/EJS) | Available runtime satisfies documented minimum; redistribution version/checksum and live challenge comparison remain open |
+
+## Verified binary archive hashes
+
+- Download engine executable: `f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d`, 23,575,744 bytes, matched the release's SHA2-256SUMS before running.
+- Processing essentials 7z: `4705843ccaaf54257c16ad90f3e952ece33c17df964ecf7bfdbb0f49c7171077`, 35,430,500 bytes, matched the official asset's sha256 digest before extraction.
+- Original generated clip is test data authored for the verification, not redistributed third-party media. The generator and hash are recorded in V1 evidence.
+
+## Transitives
+
+`docs/evidence/crate-licenses.json` and `AVISOS-DE-TERCEROS.md` are generated from the lockfile and fetched manifests, with archive checksums. Metadata for non-fetched platform packages remains explicitly unverified. Their presence in a lockfile is not evidence that the Windows executable distributes them. M8 must review the actual Windows dependency graph and include full applicable license texts before distribution.
+
+## Open gates
+
+V3/V5, exact gallery packaging, runtime redistribution and full binary license texts are not complete. No installer from this stage is a public distributable candidate. New direct dependencies beyond those planned require a proposal to Claude; retrieving transitives of the planned process/packaging features is recorded in the lockfile.

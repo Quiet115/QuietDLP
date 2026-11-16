@@ -1,0 +1,214 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Video,
+    Audio,
+    Photo,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Quality {
+    pub kind: Kind,
+    pub height: u32,
+    pub audio_format: String,
+    pub audio_bitrate: u32,
+}
+impl Default for Quality {
+    fn default() -> Self {
+        Self {
+            kind: Kind::Video,
+            height: 0,
+            audio_format: "m4a".into(),
+            audio_bitrate: 0,
+        }
+    }
+}
+impl Quality {
+    pub fn arguments(&self) -> Result<Vec<String>, String> {
+        let mut args: Vec<String> = Vec::new();
+        if self.kind == Kind::Photo {
+            return Err("photo_engine_required".into());
+        }
+        if self.kind == Kind::Audio {
+            if !["best", "m4a", "mp3", "opus", "flac", "alac", "wav"]
+                .contains(&self.audio_format.as_str())
+            {
+                return Err("invalid_audio_format".into());
+            }
+            args.extend([
+                "-f".into(),
+                if self.audio_format == "m4a" {
+                    "ba[ext=m4a]/ba/b".into()
+                } else {
+                    "ba/b".into()
+                },
+                "-x".into(),
+                "--audio-format".into(),
+                self.audio_format.clone(),
+                "--audio-quality".into(),
+                if self.audio_bitrate == 0 {
+                    "0".into()
+                } else {
+                    format!("{}K", self.audio_bitrate)
+                },
+                "--embed-metadata".into(),
+            ]);
+        } else {
+            let limit = if self.height > 0 {
+                format!("[height<={}][width<={}]", self.height, self.height * 2)
+            } else {
+                String::new()
+            };
+            args.extend([
+                "-f".into(),
+                format!("bv*{limit}+ba/b{limit}/b"),
+                "--merge-output-format".into(),
+                "mp4".into(),
+            ]);
+        }
+        Ok(args)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrimRange {
+    pub start: i32,
+    pub end: i32,
+}
+impl TrimRange {
+    pub fn parse_time(text: &str) -> Option<i32> {
+        let parts: Vec<&str> = text.trim().split(':').collect();
+        if !(1..=3).contains(&parts.len())
+            || parts
+                .iter()
+                .any(|p| p.is_empty() || p.len() > 6 || !p.bytes().all(|c| c.is_ascii_digit()))
+        {
+            return None;
+        }
+        let mut total = 0_i64;
+        for (i, part) in parts.iter().enumerate() {
+            let n: i64 = part.parse().ok()?;
+            if i > 0 && n > 59 {
+                return None;
+            }
+            total = total.checked_mul(60)?.checked_add(n)?;
+        }
+        i32::try_from(total).ok()
+    }
+    pub fn choose(start: i32, end: i32, duration: i32) -> Option<Self> {
+        if duration <= 0
+            || start < 0
+            || end > duration
+            || end <= start
+            || (start == 0 && end == duration)
+        {
+            None
+        } else {
+            Some(Self { start, end })
+        }
+    }
+    pub fn section(&self) -> String {
+        format!("*{}-{}", self.start, self.end)
+    }
+    pub fn format_time(seconds: i32) -> String {
+        let seconds = seconds.max(0);
+        if seconds >= 3600 {
+            format!(
+                "{}:{:02}:{:02}",
+                seconds / 3600,
+                seconds % 3600 / 60,
+                seconds % 60
+            )
+        } else {
+            format!("{}:{:02}", seconds / 60, seconds % 60)
+        }
+    }
+}
+
+pub fn media_probe(text: &str) -> Option<serde_json::Value> {
+    let root: serde_json::Value = serde_json::from_str(text).ok().or_else(|| {
+        text.lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .find(|v: &serde_json::Value| v.is_object())
+    })?;
+    root.as_object()?;
+    let mut heights: Vec<u64> = root["formats"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|format| format["vcodec"].as_str().is_some_and(|c| c != "none"))
+        .filter_map(|f| {
+            let height = f["height"].as_u64()?;
+            let width = f["width"].as_u64().unwrap_or(height);
+            Some(height.min(width))
+        })
+        .filter(|h| *h >= 144)
+        .collect();
+    heights.sort_unstable_by(|a, b| b.cmp(a));
+    heights.dedup();
+    Some(
+        serde_json::json!({"title":root["title"],"thumbnail":root["thumbnail"],"duration":root["duration"],"heights":heights,"uploader":root["uploader"]}),
+    )
+}
+
+pub fn slideshow_canvas(width: u32, height: u32) -> (u32, u32) {
+    if width == 0 || height == 0 {
+        return (1080, 1080);
+    }
+    let scale = 1_f64
+        .min(1080.0 / width.min(height) as f64)
+        .min(1920.0 / width.max(height) as f64);
+    let even = |v: f64| (((v * scale).round() as u32 / 2) * 2).max(2);
+    (even(width as f64), even(height as f64))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn trim_kotlin_cases_and_overflow_regression() {
+        for (input, expected) in [
+            ("90", 90),
+            ("1:30", 90),
+            (" 01:30 ", 90),
+            ("1:02:03", 3723),
+            ("596523:14:07", i32::MAX),
+        ] {
+            assert_eq!(TrimRange::parse_time(input), Some(expected));
+        }
+        for input in ["", "1:60", "1::3", "-5", "999999:59:59", "596523:14:08"] {
+            assert_eq!(TrimRange::parse_time(input), None);
+        }
+        assert_eq!(TrimRange::choose(30, 40, 200).unwrap().section(), "*30-40");
+        assert_eq!(TrimRange::choose(0, 200, 200), None);
+        assert_eq!(TrimRange::format_time(3725), "1:02:05");
+    }
+    #[test]
+    fn audio_quality_is_a_validated_argument_array() {
+        let quality = Quality {
+            kind: Kind::Audio,
+            audio_format: "mp3".into(),
+            audio_bitrate: 192,
+            ..Quality::default()
+        };
+        assert!(quality.arguments().unwrap().contains(&"192K".into()));
+        assert!(
+            Quality {
+                audio_format: "--exec".into(),
+                ..quality
+            }
+            .arguments()
+            .is_err()
+        );
+    }
+    #[test]
+    fn rotated_formats_use_short_side_and_unique_heights() {
+        let probe = media_probe(r#"{"title":"x","formats":[{"vcodec":"h264","width":1080,"height":1920},{"vcodec":"h264","width":1920,"height":1080},{"vcodec":"none","height":2000}]}"#).unwrap();
+        assert_eq!(probe["heights"], serde_json::json!([1080]));
+        assert_eq!(slideshow_canvas(1920, 1080), (1920, 1080));
+        assert_eq!(slideshow_canvas(4000, 2000), (1920, 960));
+    }
+}

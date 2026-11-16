@@ -1,0 +1,77 @@
+use qdlp_engine::process::ManagedProcess;
+use std::{path::Path, time::Duration};
+use tokio::sync::mpsc;
+
+#[tokio::test]
+async fn arguments_are_passed_without_shell_interpretation() {
+    let (tx, mut rx) = mpsc::channel(16);
+    let args = vec![
+        "args".into(),
+        "one & two".into(),
+        "雪 🎵".into(),
+        "$(not-a-command)".into(),
+    ];
+    let mut child = ManagedProcess::spawn(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        &args,
+        &std::env::current_dir().unwrap(),
+        tx,
+    )
+    .unwrap();
+    assert!(child.wait().await.unwrap().success());
+    assert_eq!(
+        serde_json::from_str::<Vec<String>>(&rx.recv().await.unwrap()).unwrap(),
+        args[1..]
+    );
+}
+
+#[tokio::test]
+async fn stdout_progress_is_delivered_and_process_exits_cleanly() {
+    let (tx, mut rx) = mpsc::channel(128);
+    let mut child = ManagedProcess::spawn(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        &[],
+        &std::env::current_dir().unwrap(),
+        tx,
+    )
+    .unwrap();
+    assert!(child.wait().await.unwrap().success());
+    let mut progress = Vec::new();
+    while let Some(line) = rx.recv().await {
+        progress.push(serde_json::from_str::<serde_json::Value>(&line).unwrap());
+    }
+    assert_eq!(progress.len(), 101);
+    assert_eq!(progress.last().unwrap()["percent"], 100);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn cancellation_terminates_both_engine_and_descendant() {
+    let (tx, mut rx) = mpsc::channel(16);
+    let mut child = ManagedProcess::spawn(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        &["tree".into()],
+        &std::env::current_dir().unwrap(),
+        tx,
+    )
+    .unwrap();
+    let pid = child.id().unwrap();
+    let line = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let descendant: u32 = line.trim_start_matches("CHILD:").parse().unwrap();
+    child.cancel().await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    for id in [pid, descendant] {
+        use windows::Win32::{Foundation::CloseHandle, System::Threading::*};
+        unsafe {
+            if let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) {
+                let mut exit = 259;
+                GetExitCodeProcess(handle, &mut exit).unwrap();
+                let _ = CloseHandle(handle);
+                assert_ne!(exit, 259, "process {id} remained alive");
+            }
+        }
+    }
+}

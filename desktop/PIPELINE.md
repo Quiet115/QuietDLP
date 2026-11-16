@@ -1,0 +1,83 @@
+# PIPELINE · QuietDLP para Windows
+
+Creado: 2026-11-16 · Última actualización: 2026-11-16 (Claude, antes de empezar)
+
+Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+## Brief (Fase 1)
+- Idea / referencias: versión de escritorio de QuietDLP. La app Android (`C:\AI\QuietDLP`, 0.5.2) es la especificación funcional y la «app de referencia»; no hay otra. Competidores ya analizados en `C:\AI\QuietDLP\replica\downloaders\fixes.md` (no hace falta repetir la fase 3).
+- Plataforma: Windows 10 21H2 o posterior y Windows 11, solo x64. Mismo repositorio que Android (`desktop/`).
+- Mejoras buscadas: (1) sin anuncios, sin cuentas ni telemetría; (2) cola y grupos fiables con reanudación; (3) «seguir una página» que funciona en segundo plano de verdad; (4) interfaz accesible y rápida; (5) perfil de ajustes compartible con Android.
+- Modos: Simple (pegar, calidad, descargar) / Avanzado (subtítulos, recorte, plantillas de nombre, SponsorBlock, capítulos, reglas por sitio).
+- Idiomas: inglés por defecto y español opcional, igual que Android.
+- Distribución: gratis y código abierto, GPL-3.0, GitHub Releases (etiqueta `desktop-vX.Y.Z`, siempre `--latest=false`).
+- Recursos de marca existentes: la marca QuietDLP y su icono (Android). Se conservan.
+- Ruta del sistema de diseño: `C:\AI\QuietDLP\docs\design-system.md` y paletas de `ui/Palettes.kt`.
+- Requisitos base: `C:\AI\REQUISITOS-BASE-APPS.md` y `C:\AI\ESTANDAR-COMUN-APPS.md`. No aplican: pestaña Permisos y primer arranque de permisos (Windows no los tiene), paleta «Wallpaper», orientación de pantalla, «Enviar a QuietRingtones», exclusión de batería, `allowBackup`.
+- Objetivo de paridad de funciones obligatorias: 100 % del alcance (lo parcial, con nota).
+- Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
+
+## Progreso
+Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior la afecta. Fases del pipeline y su hito:
+
+### Hito M1 · Fundamentos
+- [x] 1 Brief confirmado contra el encargo y Android 0.5.2 (2026-11-16)
+- [ ] 1b Licencias y panorama abierto (`LICENCIAS.md`)
+- [x] 2 Matriz inicial actualizada desde Features: 30 filas, 28 aplicables (2026-11-16); paridad de implementación aún pendiente
+- [x] 3 Mejoras (ya hecho: `C:\AI\QuietDLP\replica\downloaders\fixes.md`)
+- [x] 4 SPEC de alcance completo, glosario y tres ADR añadidos (2026-11-16); validación ligada a hitos aún abierta
+- [ ] 5 Arquitectura (parte de `docs/DESIGN.md`; falta lo que digan V1–V6)
+- [x] 6 Marca y logo: no aplica, se conserva QuietDLP
+- [x] 7 Diseño: se usa el sistema de diseño de Android; ver Brief
+- [ ] V1 a V6 Verificaciones de riesgo (S1 a S6 de `docs/PLAN.md`)
+
+### Hitos M2 a M6 · Construcción (fase 8)
+- [ ] M2 Rebanada vertical
+- [ ] M3 Núcleo puro completo
+- [ ] M4 Motor y cola completos
+- [ ] M5 Interfaz principal completa
+- [ ] M6 Ajustes y piezas comunes
+
+### Hito M7 · Calidad (fases 9 y 10)
+- [ ] 9 Pruebas
+- [ ] 10 Paridad (bucle a M4–M6 hasta el objetivo)
+
+### Hitos M8 y M9 · Publicación (fases 11 a 14)
+- [ ] 11 Revisión final y seguridad
+- [ ] 12 Barrido de licencias y avisos
+- [ ] 13 Lanzamiento (solo README y notas de versión)
+- [ ] 14 Despliegue: **solo Sebas y Claude**. Codex llega hasta la lista previa (M9)
+
+## Decisiones
+| Fecha | Decisión | Por qué |
+| --- | --- | --- |
+| 2026-11-16 | Tauri 2 + Rust, interfaz HTML, motores como programas aparte | `AGENTS.md`; accesibilidad de WebView2; misma pila que QuietCloud |
+| 2026-11-16 | Mismo repositorio que Android, carpeta `desktop/`, etiquetas `desktop-v*` y `--latest=false` | Decisión de Sebas; la app Android lee `releases/latest` |
+| 2026-11-16 | Inglés por defecto + español opcional | Decisión de Sebas, igual que Android |
+| 2026-11-16 | Alcance: producto completo, por hitos y sin horas; trabajo continuo hasta completarlos si Sebas lo ordena | Decisión de Sebas |
+
+## Huecos (de la Revisión de huecos de cada fase)
+| Fase | Hueco | Estado (abierto/cerrado) | Qué se hizo o decidió |
+| --- | --- | --- | --- |
+
+## Pendientes (se rellenan al pausar)
+- Dudas abiertas:
+- A medias:
+- Por probar o revisar:
+
+## Registro de controles
+Tipo: A = Aclaración, P = Pausa. En el modo continuo (ver `docs/ENCARGO-CODEX.md`) no hay pausas: cada hito deja un informe y se sigue, salvo parada dura.
+| Fecha | Fase | Tipo | Motivo | Respuesta |
+| --- | --- | --- | --- | --- |
+
+## Siguiente paso
+M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larga, 3 pruebas del ejecutor pasan; Tauri release e instalador NSIS se construyen. La apertura visual caducó por autorización. Completar las pruebas independientes, núcleo y adaptadores; no cerrar V2/M2/M5/M7 sin el recorrido real.
+
+## Inferencias y cobertura actual (2026-11-16)
+
+- La orden directa de Sebas autoriza continuidad M1–M9 y sustituye pausas rutinarias. No autoriza publicar ni usar datos reales.
+- Cwd corto y destinos largos con rutas extendidas: comprobado con el motor real, sin cambio de D1–D7.
+- V1: faltan muerte forzada del propietario y observación de ausencia de consola. V2: instalación y recorrido visual/rendimiento abiertos.
+- V3/V5 y firma del V4 siguen abiertos. V6 tiene hashes verificados del motor principal y procesador; la release de galería consultada no ofrece asset Windows.
+- LICENCIAS/avisos son inventario inicial, no revisión final de distribución. No se ha completado ningún hito M1–M9.
+- Informes intermedios en la carpeta de intercambio. Siguiente paso ejecutable: datos/procesos/ports y pruebas aisladas, mientras se aplazan las verificaciones que necesitan control de aplicaciones.

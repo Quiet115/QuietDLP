@@ -1,0 +1,10 @@
+/target/
+/spikes/
+/app/node_modules/
+/app/src-tauri/target/
+/dist/
+/test-data/
+*.key
+*.key.pub
+*.sig
+*.log
