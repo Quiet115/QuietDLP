@@ -81,6 +81,7 @@ pub fn friendly_key(raw: &str) -> &'static str {
         "engine_output_invalid_utf8",
         "space_unknown",
         "errSpace",
+        "probe_cleanup_failed",
     ] {
         if raw == key {
             return key;

@@ -1,4 +1,5 @@
 export default {
+  backup_recovered:'Se recuperaron datos desde una copia de seguridad. Revisa los ajustes y el historial.',
   engineWarnings:'Avisos del motor',
   inspectLink:'Leer detalles del contenido',inspecting:'Leyendo los detalles del contenido…',mediaType:'Tipo de contenido',seconds:'segundos',probe_busy:'Todavía se está comprobando otro enlace.',probe_timeout:'La lectura del enlace tardó demasiado. Puedes reintentar.',probe_invalid_data:'El motor no pudo leer detalles válidos del contenido.',probe_cleanup_failed:'No se pudieron eliminar algunos temporales. Cierra el programa que los bloquee y reinicia la app.',
   space_unknown:'No se pudo comprobar el espacio libre en las carpetas de descarga. Comprueba la unidad y reintenta.',

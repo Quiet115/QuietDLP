@@ -11,6 +11,7 @@ pub struct Application {
     probes: qdlp_engine::probe::ProbeService,
     settings: Mutex<serde_json::Value>,
     settings_store: AtomicStore,
+    recovered_settings: bool,
 }
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -18,7 +19,7 @@ fn failure(error: impl std::fmt::Display) -> String {
 #[tauri::command]
 pub fn snapshot(state: tauri::State<'_, Application>) -> Result<serde_json::Value, String> {
     Ok(
-        serde_json::json!({"items":state.queue.items(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()}),
+        serde_json::json!({"items":state.queue.items(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -107,7 +108,9 @@ fn data_directory(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data = data_directory(app)?;
     let settings_store = AtomicStore::new(&data, "settings")?;
-    let settings=settings_store.load::<serde_json::Value>()?.map(|v|v.value).unwrap_or_else(||serde_json::json!({"language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"app_update_check":true,"advanced":false,"win_metered":true}));
+    let loaded_settings = settings_store.load::<serde_json::Value>()?;
+    let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
+    let settings=loaded_settings.map(|v|v.value).unwrap_or_else(||serde_json::json!({"language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"app_update_check":true,"advanced":false,"win_metered":true}));
     let engine = app.path().resource_dir()?.join("engines/yt-dlp.exe");
     if engine.is_file()
         && hash_file(&engine)?.0
@@ -145,6 +148,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         probes,
         settings: Mutex::new(settings),
         settings_store,
+        recovered_settings,
     });
     Ok(())
 }

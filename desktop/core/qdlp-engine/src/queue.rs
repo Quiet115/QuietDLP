@@ -52,6 +52,8 @@ struct Inner {
     running: Mutex<HashMap<String, mpsc::Sender<Control>>>,
     slots: Gate,
     space: SpaceCheck,
+    recovered: bool,
+    cleanup_pending: bool,
     events: broadcast::Sender<Vec<Download>>,
 }
 #[derive(Clone)]
@@ -67,15 +69,40 @@ impl Queue {
         fs::create_dir_all(&data)?;
         fs::create_dir_all(&destination)?;
         let store = AtomicStore::new(&data, "queue")?;
-        let mut items = store
-            .load::<Vec<Download>>()?
-            .map(|v| v.value)
-            .unwrap_or_default();
+        let loaded = store.load::<Vec<Download>>()?;
+        let recovered = loaded.as_ref().is_some_and(|v| v.recovered);
+        let mut items = loaded.map(|v| v.value).unwrap_or_default();
+        let stage = data.join("work");
+        fs::create_dir_all(&stage)?;
+        let canonical_stage = stage.canonicalize()?;
+        let mut cleanup_pending = false;
         let mut changed = false;
         let mut known = std::collections::HashSet::new();
         for item in &mut items {
             if !qdlp_core::follow::safe_id(&item.id) || !known.insert(item.id.clone()) {
                 return Err(io::Error::other("invalid queue identity"));
+            }
+            let work = stage.join(&item.id);
+            match fs::symlink_metadata(&work) {
+                Ok(metadata) => {
+                    if !metadata.is_dir()
+                        || metadata.file_type().is_symlink()
+                        || work.canonicalize()?.parent() != Some(canonical_stage.as_path())
+                    {
+                        return Err(io::Error::other("invalid queue work directory"));
+                    }
+                    let cache = work.join(".engine-temp");
+                    match fs::symlink_metadata(&cache) {
+                        Ok(_) => {
+                            cleanup_pending |= crate::scratch::ScratchPool::open(cache)
+                                .map_or(true, |pool| pool.cleanup_pending())
+                        }
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                        Err(_) => cleanup_pending = true,
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(_) => cleanup_pending = true,
             }
             if let Some(publication) = item.pending_publication.take() {
                 changed = true;
@@ -104,8 +131,6 @@ impl Queue {
         if changed {
             store.save(&items)?;
         }
-        let stage = data.join("work");
-        fs::create_dir_all(&stage)?;
         let (events, _) = broadcast::channel(64);
         Ok(Self(Arc::new(Inner {
             items: Mutex::new(items),
@@ -116,11 +141,19 @@ impl Queue {
             running: Mutex::new(HashMap::new()),
             slots: Gate::new(parallel),
             space: Arc::new(crate::space::status),
+            recovered,
+            cleanup_pending,
             events,
         })))
     }
     pub fn subscribe(&self) -> broadcast::Receiver<Vec<Download>> {
         self.0.events.subscribe()
+    }
+    pub fn recovered_from_backup(&self) -> bool {
+        self.0.recovered
+    }
+    pub fn cleanup_pending(&self) -> bool {
+        self.0.cleanup_pending
     }
     pub fn set_parallel(&self, parallel: usize) {
         self.0.slots.set_limit(parallel);

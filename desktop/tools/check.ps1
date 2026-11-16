@@ -15,6 +15,10 @@ try {
     if($LASTEXITCODE){throw 'Clippy failed'}
     & $tools.Cargo test --offline --locked
     if($LASTEXITCODE){throw 'Rust tests failed'}
+    foreach($source in (Get-ChildItem app/ui/js -Recurse -Filter '*.js' -File)){
+        & $tools.Node --check $source.FullName
+        if($LASTEXITCODE){throw "JavaScript syntax check failed: $($source.Name)"}
+    }
     foreach($testDirectory in @('app/ui/tests','tools/tests')){
       if(Test-Path $testDirectory){
         foreach($test in (Get-ChildItem $testDirectory -Filter '*.test.mjs')){

@@ -1,10 +1,11 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-16, 16:05 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-16, 16:20 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último `tools/check.ps1 -Shell`: formato, Clippy (incluida app/targets), 102 pruebas Rust, 12 del modelo/recursos UI y 4 de política de publicación correctas; release e inspección del manifiesto único correctos. El actualizador firmado sigue verificado por su prueba separada.
+- Último `tools/check.ps1 -Shell`: formato, Clippy (incluida app/targets), 105 pruebas Rust, 12 del modelo/recursos UI y 4 de política de publicación correctas; release e inspección del manifiesto único correctos. Se añadió comprobación sintáctica de todos los módulos JS y se ejecutó también de forma directa. El actualizador firmado sigue verificado por su prueba separada.
+- Temporales de todos los procesos nuevos registrados por identidad: se limpian al terminar/cancelar; se recuperan al volver a iniciar y al abrir una cola. Se conservan pausas y archivos parciales. Avisos de backup recuperado y limpieza pendiente conectados al estado inicial de la app. Pruebas de bloqueo y reapertura correctas. Flujo real repetido 16:16 con hash y reapertura correctos, sin UI.
 - Sondeo conectado a comando de app y control de lectura: título/duración/resoluciones, rechazo de resultados de otro enlace y una comprobación a la vez. Errores y avisos de limpieza localizados. Acciones de cola visibles también en ventana estrecha y distribución vertical flexible. Código compilado/modelo probado; recorrido nativo y teclado aún sin comprobar.
 - Temporales de sondeo registrados fuera de su carpeta, con identidad de directorio de Windows y bloqueo mientras están activos. Limpieza parcial conserva registro y reintenta al abrir; no toca vecino sin registro ni carpeta sustituta con otro ID. Regresiones rojas/verde ejecutadas. Flujo real repetido 16:02 confirma limpieza privada, descarga, huella y reapertura; evidencia en `spikes/evidence/queue.json`. Temporales antiguos de otros ejecutores aún requieren trabajo.
 - Sondeo real + cola con clip sintético local comprobados a las 15:38: metadatos, descarga, publicación, huella idéntica y reapertura (`spikes/evidence/queue.json`); no UI. Sondeo sintético de lista de 1001 elementos conserva 1000 y expone indicador de límite; errores de datos/red/tiempo no se convierten en lista vacía.

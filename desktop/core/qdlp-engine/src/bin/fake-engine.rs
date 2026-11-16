@@ -48,11 +48,23 @@ fn main() {
         let length = args[1].parse::<usize>().unwrap();
         println!("{}", serde_json::json!({"payload":"x".repeat(length)}));
         println!("END");
-    } else if args.first().is_some_and(|s| s == "temp") {
+    } else if args
+        .first()
+        .is_some_and(|s| s == "temp" || s == "temp-hold")
+    {
+        std::fs::write(
+            std::path::PathBuf::from(env::var_os("TEMP").unwrap()).join("engine-synthetic.tmp"),
+            b"synthetic",
+        )
+        .unwrap();
         println!(
             "{}",
             serde_json::json!({"temp":env::var("TEMP").unwrap_or_default(),"tmp":env::var("TMP").unwrap_or_default()})
         );
+        io::stdout().flush().unwrap();
+        if args[0] == "temp-hold" {
+            thread::sleep(Duration::from_secs(60));
+        }
     } else {
         for n in 0..=100 {
             println!("{{\"percent\":{n}}}");

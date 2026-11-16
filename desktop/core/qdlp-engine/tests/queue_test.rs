@@ -5,6 +5,70 @@ mod common;
 fn root() -> PathBuf {
     common::directory("queue")
 }
+fn paused_row() -> serde_json::Value {
+    serde_json::json!([{"id":"safe-test","url":"https://example.test/a","title":"T","quality":Quality::default(),"state":"paused","progress":0.,"message":null,"output":null}])
+}
+#[test]
+fn backup_recovery_is_exposed_to_the_application() {
+    let root = root();
+    let data = root.join("data");
+    let store = qdlp_engine::storage::AtomicStore::new(&data, "queue").unwrap();
+    store.save(&paused_row()).unwrap();
+    store.save(&paused_row()).unwrap();
+    fs::write(data.join("queue.json"), b"broken").unwrap();
+    let queue = Queue::open(
+        data,
+        root.join("out"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        1,
+    )
+    .unwrap();
+    assert!(queue.recovered_from_backup());
+    assert_eq!(queue.items()[0].id, "safe-test");
+}
+#[cfg(windows)]
+#[test]
+fn startup_cleans_registered_engine_scratch_and_exposes_cleanup_blockage() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let root = root();
+    let data = root.join("data");
+    qdlp_engine::storage::AtomicStore::new(&data, "queue")
+        .unwrap()
+        .save(&paused_row())
+        .unwrap();
+    let pool =
+        qdlp_engine::scratch::ScratchPool::open(data.join("work/safe-test/.engine-temp")).unwrap();
+    let work = pool.create().unwrap();
+    let path = work.path().to_owned();
+    let file = path.join("synthetic");
+    fs::write(&file, b"synthetic").unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(file)
+        .unwrap();
+    assert!(work.finish().is_err());
+    let queue = Queue::open(
+        data.clone(),
+        root.join("out"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        1,
+    )
+    .unwrap();
+    assert!(queue.cleanup_pending());
+    assert!(path.exists());
+    drop(held);
+    let queue = Queue::open(
+        data,
+        root.join("out"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        1,
+    )
+    .unwrap();
+    assert!(!queue.cleanup_pending());
+    assert!(!path.exists());
+    assert_eq!(queue.items()[0].state, State::Paused);
+}
 #[tokio::test]
 async fn pause_and_resume_preserve_quality_and_identity_without_real_network() {
     let root = root();

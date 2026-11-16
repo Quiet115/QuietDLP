@@ -11,6 +11,7 @@ pub struct ManagedProcess {
     failures: mpsc::UnboundedReceiver<()>,
     #[cfg(windows)]
     _job: Job,
+    temporary: Option<crate::scratch::ScratchDirectory>,
 }
 
 impl ManagedProcess {
@@ -54,11 +55,16 @@ impl ManagedProcess {
                 "invalid private engine temporary directory",
             ));
         }
+        let pool = crate::scratch::ScratchPool::open(temporary)?;
+        if pool.cleanup_pending() {
+            return Err(io::Error::other("probe_cleanup_failed"));
+        }
+        let temporary = pool.create()?;
         command
             .args(args)
             .current_dir(&cwd)
-            .env("TEMP", &temporary)
-            .env("TMP", &temporary)
+            .env("TEMP", temporary.path())
+            .env("TMP", temporary.path())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -99,6 +105,7 @@ impl ManagedProcess {
             failures,
             #[cfg(windows)]
             _job: job,
+            temporary: Some(temporary),
         })
     }
     pub fn id(&self) -> Option<u32> {
@@ -121,7 +128,16 @@ impl ManagedProcess {
                 result?;
             }
         }
+        self.clean_temporary()?;
         Ok(status)
+    }
+    fn clean_temporary(&mut self) -> io::Result<()> {
+        if let Some(temporary) = self.temporary.take() {
+            temporary
+                .finish()
+                .map_err(|_| io::Error::other("probe_cleanup_failed"))?;
+        }
+        Ok(())
     }
     fn terminate_tree(&mut self) -> io::Result<()> {
         #[cfg(windows)]
@@ -135,11 +151,13 @@ impl ManagedProcess {
         for handle in self.readers.iter_mut().filter_map(Option::take) {
             handle.abort();
         }
-        self.child.wait().await.map(|_| ())
+        self.child.wait().await?;
+        self.clean_temporary()
     }
 }
 impl Drop for ManagedProcess {
     fn drop(&mut self) {
+        let _ = self.terminate_tree();
         for handle in self.readers.iter().flatten() {
             handle.abort();
         }

@@ -75,8 +75,52 @@ async fn child_temporary_scripts_stay_in_its_isolated_work_directory() {
     let value: serde_json::Value = serde_json::from_str(&rx.recv().await.unwrap()).unwrap();
     for key in ["temp", "tmp"] {
         assert!(Path::new(value[key].as_str().unwrap()).starts_with(root.canonicalize().unwrap()));
+        assert!(
+            !Path::new(value[key].as_str().unwrap()).exists(),
+            "finished process scratch must be removed"
+        );
     }
     assert_eq!(std::env::var_os("TEMP"), before);
+}
+#[tokio::test]
+async fn dropping_a_process_recovers_registered_scratch_and_cancel_cleans_its_own_scratch() {
+    let root = work();
+    let (tx, mut rx) = mpsc::channel(8);
+    let child = ManagedProcess::spawn(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        &["temp-hold".into()],
+        &root,
+        tx,
+    )
+    .unwrap();
+    let value: serde_json::Value = serde_json::from_str(
+        &tokio::time::timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    let previous = std::path::PathBuf::from(value["temp"].as_str().unwrap());
+    drop(child);
+    let (tx, mut rx) = mpsc::channel(8);
+    let mut child = ManagedProcess::spawn(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        &["temp-hold".into()],
+        &root,
+        tx,
+    )
+    .unwrap();
+    let value: serde_json::Value = serde_json::from_str(
+        &tokio::time::timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    let current = std::path::PathBuf::from(value["temp"].as_str().unwrap());
+    assert!(!previous.exists());
+    child.cancel().await.unwrap();
+    assert!(!current.exists());
 }
 
 #[cfg(windows)]
