@@ -19,6 +19,10 @@ fn main() {
         thread::sleep(Duration::from_secs(60));
     } else if args.first().is_some_and(|s| s == "args") {
         println!("{}", serde_json::to_string(&args[1..]).unwrap());
+    } else if args.first().is_some_and(|s| s == "large-line") {
+        let length = args[1].parse::<usize>().unwrap();
+        println!("{}", serde_json::json!({"payload":"x".repeat(length)}));
+        println!("END");
     } else if args.first().is_some_and(|s| s == "temp") {
         println!(
             "{}",

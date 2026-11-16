@@ -4,6 +4,17 @@ fn vectors() -> Value {
     serde_json::from_str(include_str!("../../../spec/vectors/errors.json")).unwrap()
 }
 #[test]
+fn engine_output_limits_and_encoding_have_specific_localizable_errors() {
+    assert_eq!(
+        friendly_key("engine_output_too_large"),
+        "engine_output_too_large"
+    );
+    assert_eq!(
+        friendly_key("engine_output_invalid_utf8"),
+        "engine_output_invalid_utf8"
+    );
+}
+#[test]
 fn kotlin_rate_network_and_cover_classification() {
     let v = vectors();
     for (name, predicate) in [

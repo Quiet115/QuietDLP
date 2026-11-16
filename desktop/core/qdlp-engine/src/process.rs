@@ -7,6 +7,8 @@ use tokio::{
 
 pub struct ManagedProcess {
     child: Child,
+    readers: [Option<tokio::task::JoinHandle<io::Result<()>>>; 2],
+    failures: mpsc::UnboundedReceiver<()>,
     #[cfg(windows)]
     _job: Job,
 }
@@ -17,6 +19,27 @@ impl ManagedProcess {
         args: &[String],
         cwd: &Path,
         lines: mpsc::Sender<String>,
+    ) -> io::Result<Self> {
+        Self::spawn_mode(exe, args, cwd, lines.clone(), lines, false)
+    }
+    /// Metadata may be one large JSON record. The caller must drain both channels
+    /// concurrently with wait. Budgets: stdout 8 MiB total, stderr 512 KiB total.
+    pub fn spawn_metadata(
+        exe: &Path,
+        args: &[String],
+        cwd: &Path,
+        lines: mpsc::Sender<String>,
+        diagnostics: mpsc::Sender<String>,
+    ) -> io::Result<Self> {
+        Self::spawn_mode(exe, args, cwd, lines, diagnostics, true)
+    }
+    fn spawn_mode(
+        exe: &Path,
+        args: &[String],
+        cwd: &Path,
+        lines: mpsc::Sender<String>,
+        diagnostics: mpsc::Sender<String>,
+        metadata: bool,
     ) -> io::Result<Self> {
         let mut command = Command::new(exe);
         let cwd = cwd.canonicalize()?;
@@ -51,14 +74,29 @@ impl ManagedProcess {
                 return Err(error);
             }
         };
-        if let Some(stdout) = child.stdout.take() {
-            pipe(stdout, lines.clone());
-        }
-        if let Some(stderr) = child.stderr.take() {
-            pipe(stderr, lines);
-        }
+        let (errors, failures) = mpsc::unbounded_channel();
+        let stdout = child.stdout.take().map(|stream| {
+            pipe(
+                stream,
+                lines,
+                errors.clone(),
+                if metadata { 8 * 1024 * 1024 } else { 65536 },
+                metadata.then_some(8 * 1024 * 1024),
+            )
+        });
+        let stderr = child.stderr.take().map(|stream| {
+            pipe(
+                stream,
+                diagnostics,
+                errors,
+                65536,
+                metadata.then_some(512 * 1024),
+            )
+        });
         Ok(Self {
             child,
+            readers: [stdout, stderr],
+            failures,
             #[cfg(windows)]
             _job: job,
         })
@@ -67,43 +105,93 @@ impl ManagedProcess {
         self.child.id()
     }
     pub async fn wait(&mut self) -> io::Result<std::process::ExitStatus> {
-        self.child.wait().await
+        let status = tokio::select! {
+            status=self.child.wait()=>status?,
+            signal=self.failures.recv()=>{
+                if signal.is_some(){self.terminate_tree()?;}
+                self.child.wait().await?
+            }
+        };
+        for reader in &mut self.readers {
+            if let Some(handle) = reader {
+                // Await by reference: a canceled select must not detach a reader
+                // or lose its error when wait is polled again.
+                let result = handle.await.map_err(io::Error::other)?;
+                *reader = None;
+                result?;
+            }
+        }
+        Ok(status)
     }
-    pub async fn cancel(&mut self) -> io::Result<()> {
+    fn terminate_tree(&mut self) -> io::Result<()> {
         #[cfg(windows)]
         self._job.terminate()?;
         #[cfg(not(windows))]
         self.child.start_kill()?;
+        Ok(())
+    }
+    pub async fn cancel(&mut self) -> io::Result<()> {
+        self.terminate_tree()?;
+        for handle in self.readers.iter_mut().filter_map(Option::take) {
+            handle.abort();
+        }
         self.child.wait().await.map(|_| ())
     }
 }
-
-fn pipe<T: tokio::io::AsyncRead + Unpin + Send + 'static>(stream: T, sender: mpsc::Sender<String>) {
-    tokio::spawn(async move {
-        let mut stream = BufReader::new(stream);
-        loop {
-            let mut line = Vec::new();
-            // Drain overlong lines without allowing a child to grow memory without bound.
-            let read = tokio::io::AsyncReadExt::take(&mut stream, 65537)
-                .read_until(b'\n', &mut line)
-                .await;
-            match read {
-                Ok(0) | Err(_) => break,
-                Ok(_) => {
-                    if line.len() > 65536 {
-                        break;
-                    }
-                }
-            }
-            if sender
-                .send(String::from_utf8_lossy(&line).trim_end().to_owned())
-                .await
-                .is_err()
-            {
-                break;
-            }
+impl Drop for ManagedProcess {
+    fn drop(&mut self) {
+        for handle in self.readers.iter().flatten() {
+            handle.abort();
         }
-    });
+    }
+}
+fn pipe<T: tokio::io::AsyncRead + Unpin + Send + 'static>(
+    stream: T,
+    sender: mpsc::Sender<String>,
+    errors: mpsc::UnboundedSender<()>,
+    line_limit: usize,
+    total_limit: Option<usize>,
+) -> tokio::task::JoinHandle<io::Result<()>> {
+    tokio::spawn(async move {
+        let result = forward(stream, sender, line_limit, total_limit).await;
+        if result.is_err() {
+            let _ = errors.send(());
+        }
+        result
+    })
+}
+async fn forward<T: tokio::io::AsyncRead + Unpin>(
+    stream: T,
+    sender: mpsc::Sender<String>,
+    line_limit: usize,
+    total_limit: Option<usize>,
+) -> io::Result<()> {
+    let mut stream = BufReader::new(stream);
+    let mut total = 0_usize;
+    loop {
+        let mut line = Vec::new();
+        let read = tokio::io::AsyncReadExt::take(&mut stream, (line_limit + 1) as u64)
+            .read_until(b'\n', &mut line)
+            .await?;
+        if read == 0 {
+            return Ok(());
+        }
+        total = total
+            .checked_add(read)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "engine_output_too_large"))?;
+        if line.len() > line_limit || total_limit.is_some_and(|limit| total > limit) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "engine_output_too_large",
+            ));
+        }
+        let text = String::from_utf8(line).map_err(|_| {
+            io::Error::new(io::ErrorKind::InvalidData, "engine_output_invalid_utf8")
+        })?;
+        if sender.send(text.trim_end().into()).await.is_err() {
+            return Ok(());
+        }
+    }
 }
 
 #[cfg(windows)]

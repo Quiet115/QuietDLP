@@ -207,6 +207,37 @@ impl Queue {
                 return Err(io::Error::other("already_running"));
             }
             if resuming {
+                let item = self
+                    .items()
+                    .into_iter()
+                    .find(|item| item.id == id)
+                    .ok_or_else(|| io::Error::other("download not found"))?;
+                if !matches!(item.state, State::Paused | State::Canceled | State::Failed) {
+                    return Err(io::Error::other("not_resumable"));
+                }
+                if let Some(publication) = item.pending_publication {
+                    if let Some(output) = recover_publication(&publication, &self.0.destination)? {
+                        self.change(
+                            &id,
+                            |item| {
+                                item.state = State::Done;
+                                item.progress = 100.;
+                                item.title = output
+                                    .path
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .into_owned();
+                                item.output = Some(output);
+                                item.pending_publication = None;
+                                item.message = None;
+                            },
+                            true,
+                        )?;
+                        return Ok(());
+                    }
+                    self.change(&id, |item| item.pending_publication = None, true)?;
+                }
                 self.change(
                     &id,
                     |item| {
@@ -221,21 +252,37 @@ impl Queue {
         let queue = self.clone();
         tokio::spawn(async move {
             if let Err(error) = queue.run(&id, control_rx).await {
-                let _ = queue.change(
-                    &id,
-                    |item| {
-                        item.state = State::Failed;
-                        item.message =
-                            Some(qdlp_core::errors::friendly_key(&error.to_string()).into());
-                    },
-                    true,
-                );
+                queue.report_failure(&id, &error);
             }
             if let Ok(mut running) = queue.0.running.lock() {
                 running.remove(&id);
             }
         });
         Ok(())
+    }
+    fn report_failure(&self, id: &str, error: &io::Error) {
+        if self
+            .change(
+                id,
+                |item| {
+                    item.state = State::Failed;
+                    item.message = Some(qdlp_core::errors::friendly_key(&error.to_string()).into());
+                },
+                true,
+            )
+            .is_err()
+        {
+            // Keep the committed journal on disk for recovery, but never leave
+            // the interface showing a running task after its worker has stopped.
+            let _ = self.change(
+                id,
+                |item| {
+                    item.state = State::Failed;
+                    item.message = Some("history_save_failed".into());
+                },
+                false,
+            );
+        }
     }
     async fn run(&self, id: &str, mut control: mpsc::Receiver<Control>) -> io::Result<()> {
         let _permit = tokio::select! {
@@ -384,14 +431,6 @@ impl Queue {
         sender.send(request).await.map_err(io::Error::other)
     }
     pub fn resume(&self, id: &str) -> io::Result<()> {
-        let item = self
-            .items()
-            .into_iter()
-            .find(|item| item.id == id)
-            .ok_or_else(|| io::Error::other("download not found"))?;
-        if !matches!(item.state, State::Paused | State::Canceled | State::Failed) {
-            return Err(io::Error::other("not_resumable"));
-        }
         self.start(id.into(), true)
     }
     pub async fn shutdown(&self) {
@@ -410,5 +449,123 @@ impl Queue {
             }
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn fixture() -> (Queue, PathBuf) {
+        let parent = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
+        fs::create_dir_all(&parent).unwrap();
+        let root = loop {
+            let root = parent.join(format!(
+                "queue-unit-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            match fs::create_dir(&root) {
+                Ok(()) => break root,
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("{e}"),
+            }
+        };
+        (
+            Queue::open(
+                root.join("data"),
+                root.join("output"),
+                root.join("never-executed.exe"),
+                1,
+            )
+            .unwrap(),
+            root,
+        )
+    }
+    fn sample() -> Download {
+        Download {
+            id: "test-id".into(),
+            url: "https://example.test/a".into(),
+            title: "T".into(),
+            quality: Quality::default(),
+            state: State::Downloading,
+            progress: 99.,
+            message: None,
+            output: None,
+            pending_publication: None,
+        }
+    }
+    #[tokio::test]
+    async fn retry_recovers_a_published_file_before_starting_another_download() {
+        let (queue, root) = fixture();
+        let source = root.join("source.mp4");
+        fs::write(&source, b"synthetic media").unwrap();
+        let output = publish_recorded(&source, &root.join("output"), "clip.mp4", |publication| {
+            let mut row = sample();
+            row.pending_publication = Some(publication.clone());
+            let mut rows = queue.0.items.lock().unwrap();
+            rows.push(row);
+            queue.0.store.save(&*rows)
+        })
+        .unwrap();
+        queue.0.items.lock().unwrap()[0].state = State::Failed;
+        queue.resume("test-id").unwrap();
+        let rows = queue.items();
+        assert_eq!(rows[0].state, State::Done);
+        assert_eq!(rows[0].output.as_ref().unwrap().path, output.path);
+        assert!(rows[0].pending_publication.is_none());
+        assert!(queue.0.running.lock().unwrap().is_empty());
+        assert_eq!(fs::read_dir(root.join("output")).unwrap().count(), 1);
+        assert_eq!(
+            queue
+                .0
+                .store
+                .load::<Vec<Download>>()
+                .unwrap()
+                .unwrap()
+                .value[0]
+                .state,
+            State::Done
+        );
+    }
+    #[cfg(windows)]
+    #[test]
+    fn failure_to_save_failure_is_visible_while_preserving_the_last_committed_journal() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (queue, root) = fixture();
+        queue.0.items.lock().unwrap().push(sample());
+        queue.0.store.save(&queue.items()).unwrap();
+        let mut events = queue.subscribe();
+        let locked = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(root.join("data/queue.json"))
+            .unwrap();
+        queue.report_failure("test-id", &io::Error::other("synthetic failure"));
+        assert_eq!(queue.items()[0].state, State::Failed);
+        assert_eq!(
+            queue.items()[0].message.as_deref(),
+            Some("history_save_failed")
+        );
+        assert_eq!(events.try_recv().unwrap()[0].state, State::Failed);
+        drop(locked);
+        assert_eq!(
+            queue
+                .0
+                .store
+                .load::<Vec<Download>>()
+                .unwrap()
+                .unwrap()
+                .value[0]
+                .state,
+            State::Downloading
+        );
+        let reopened = Queue::open(
+            root.join("data"),
+            root.join("output"),
+            root.join("never-executed.exe"),
+            1,
+        )
+        .unwrap();
+        assert_eq!(reopened.items()[0].state, State::Paused);
     }
 }

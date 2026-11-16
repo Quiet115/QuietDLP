@@ -7,6 +7,59 @@ fn work() -> std::path::PathBuf {
     common::directory("process")
 }
 #[tokio::test]
+async fn metadata_accepts_large_json_and_delivers_the_final_line_before_wait_returns() {
+    let (tx, mut rx) = mpsc::channel(8);
+    let mut child = ManagedProcess::spawn_metadata(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        &["large-line".into(), "200000".into()],
+        &work(),
+        tx.clone(),
+        tx,
+    )
+    .unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_secs(5), child.wait())
+            .await
+            .unwrap()
+            .unwrap()
+            .success()
+    );
+    let value: serde_json::Value = serde_json::from_str(&rx.recv().await.unwrap()).unwrap();
+    assert_eq!(value["payload"].as_str().unwrap().len(), 200000);
+    assert_eq!(rx.recv().await.as_deref(), Some("END"));
+    assert!(rx.recv().await.is_none());
+}
+#[tokio::test]
+async fn oversized_output_is_an_explicit_failure_instead_of_a_silent_empty_result() {
+    for (metadata, size) in [(false, 100000), (true, 9_000_000)] {
+        let (tx, mut rx) = mpsc::channel(8);
+        let args = ["large-line".into(), size.to_string()];
+        let mut child = if metadata {
+            ManagedProcess::spawn_metadata(
+                Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+                &args,
+                &work(),
+                tx.clone(),
+                tx,
+            )
+        } else {
+            ManagedProcess::spawn(
+                Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+                &args,
+                &work(),
+                tx,
+            )
+        }
+        .unwrap();
+        let error = tokio::time::timeout(Duration::from_secs(5), child.wait())
+            .await
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+        assert!(rx.recv().await.is_none());
+    }
+}
+#[tokio::test]
 async fn child_temporary_scripts_stay_in_its_isolated_work_directory() {
     let root = work();
     let (tx, mut rx) = mpsc::channel(16);
