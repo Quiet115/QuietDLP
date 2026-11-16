@@ -15,7 +15,7 @@ Inspected 2026-11-16. The application inherits GPL-3.0 from the repository. Inde
 | media download engine | official 2026.10.26 release | [source Unlicense](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE); binary includes other libraries | Executed only after published SHA2-256SUMS verification. Binary obligations require bundled notices, not just the source license |
 | media processing/probe | official GyanD/codexffmpeg 9.0.2 essentials release | GPL build, included LICENSE/build configuration/source link | Archive SHA-256 checked against official release asset digest; distribution review still pending |
 | gallery engine | official Codeberg release v1.32.20, linked from GitHub | [GPL-2.0 source license](https://codeberg.org/mikf/gallery-dl/src/tag/v1.32.20/LICENSE), fetched LICENSE | Published SHA256SUMS verified before `--version`; standalone x64 binary included in the test installer. Full embedded-library notices still need review |
-| JavaScript runtime | Node 26.13.0 installed; selection provisional | [MIT and bundled notices](https://github.com/nodejs/node/blob/main/LICENSE); [official engine requirements](https://github.com/yt-dlp/yt-dlp/wiki/EJS) | Available runtime satisfies documented minimum; redistribution version/checksum and live challenge comparison remain open |
+| JavaScript runtime | QuickJS-NG 0.18.0 official x64 release | [MIT license at the pinned tag](https://github.com/quickjs-ng/quickjs/blob/v0.18.0/LICENSE), fetched and inspected | Published hash verified before execution. Live challenge solve observed, small standalone executable recommended; see V3 evidence. Installed Node compared, not redistributed |
 
 ## Verified binary archive hashes
 
@@ -23,6 +23,7 @@ Inspected 2026-11-16. The application inherits GPL-3.0 from the repository. Inde
 - Processing essentials 7z: `4705843ccaaf54257c16ad90f3e952ece33c17df964ecf7bfdbb0f49c7171077`, 35,430,500 bytes, matched the official asset's sha256 digest before extraction.
 - Original generated clip is test data authored for the verification, not redistributed third-party media. The generator and hash are recorded in V1 evidence.
 - Gallery executable: `e14e498e0d95a216b3019b4f899d813ebb322868052f4f0ecfa3a0600deb84b0`, 22,639,307 bytes, matched the official Codeberg release's SHA256SUMS before execution. GitHub's release explicitly links to this new official distribution site.
+- QuickJS-NG executable: `ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7`, 1,873,152 bytes, matched the official GitHub release asset digest. Synthetic calculation and live engine challenge path executed.
 
 ## Transitives
 
@@ -30,4 +31,4 @@ Inspected 2026-11-16. The application inherits GPL-3.0 from the repository. Inde
 
 ## Open gates
 
-V3/V5, runtime selection/redistribution and full binary license texts are not complete. Gallery standalone packaging is now verified; its notices are not complete. No installer from this stage is a public distributable candidate. New direct dependencies beyond those planned require a proposal to Claude; retrieving transitives of planned features is recorded in the lockfile.
+V5 and full binary notices are not complete. V3 recommends a verified runtime with explicit limits; broader site coverage is still a QA gate. Gallery standalone packaging is verified; its embedded-library notices are not complete. No installer from this stage is a public distributable candidate. New direct dependencies beyond those planned require a proposal to Claude; retrieving transitives of planned features is recorded in the lockfile.

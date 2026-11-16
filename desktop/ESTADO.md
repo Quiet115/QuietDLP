@@ -1,10 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-16, 11:00 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-16, 14:43 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último `tools/check.ps1`: formato y Clippy correctos; 52 pruebas Rust, 9 pruebas del modelo/recursos UI y 3 de política de publicación correctas. Aplicación release compilada e inspeccionada antes del último cambio de diario de archivos; recompilación pendiente de ese cambio.
+- Último `tools/check.ps1 -Shell`: formato y Clippy (núcleo, motor y aplicación con todos sus targets), 62 pruebas Rust, 10 del modelo/recursos UI y 4 de política de publicación correctas. Aplicación release compilada tras el diario de archivos e inspeccionada: manifiesto único correcto. El actualizador firmado sigue verificado por su prueba separada.
 - Proceso suspendido asignado a Job Object antes de ejecutarlo. Pruebas de argumentos literales, progreso, cancelación del árbol y muerte forzada del propietario: correctas, sin descendientes vivos.
 - Motor oficial con SHA-256 publicado comprobado antes de ejecutar. Descarga/pausa/reanudación de clip original: destino de 320 caracteres con Unicode/emoji; Range utilizado; hash idéntico al original y descarga limpia (`spikes/evidence/v1.json`).
 - Cola real independiente: descarga, publicación sin sobrescritura e historial reabierto correctos (`spikes/evidence/queue.json`). La prueba no usa la ventana de la app.
@@ -15,6 +15,9 @@ Actualizado el 2026-11-16, 11:00 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 - Interfaz local con EN/ES, cola/historial virtualizados, acciones de pausa/reanudar/cancelar, seis paletas, registro/buscador inicial de ajustes. Compilada; no recorrido visual. Siguiendo, perfil y actualizaciones todavía incompletos.
 - `build-windows.ps1` generó instalador NSIS de prueba con cuatro motores: 106 433 023 bytes (101,50 MiB), SHA-256 `3263adc81dbfae9437b941d704f6bb715421b69eeebc02c4b784febdd1f848d6`. Sin el último cambio del diario, no instalado ni publicado; no candidata completa.
 - Galería 1.32.20 encontrada en Codeberg, sede oficial enlazada desde GitHub. SHA256SUMS coincidente antes de ejecutar `--version`: `e14e498e0d95a216b3019b4f899d813ebb322868052f4f0ecfa3a0600deb84b0`, 22 639 307 bytes. La ausencia de assets en GitHub no era bloqueo de empaquetado.
+- V3: QuickJS-NG 0.18.0 MIT verificado, 1 873 152 bytes. Caso real de metadatos: 33 formatos sin intérprete, 39 con QuickJS y resolución JS confirmada en el log; Node detectado pero agotó el presupuesto de 40 s durante peticiones API. La primera prueba con cliente web forzado solo devolvió imágenes y no cuenta como extracción multimedia. Ver `docs/evidence/V3.md`.
+- El ejecutor limita TEMP/TMP a una carpeta comprobada dentro del trabajo privado, con prueba roja y luego verde; no cambia el entorno de Windows. Cola configura QuickJS explícito cuando está presente y desactiva componentes remotos. La configuración de recursos incluye los cinco motores; instalador anterior de cuatro aún pendiente de regenerar.
+- Notas de versión: los veinte casos Kotlin, incluidos 21 vectores de variantes, anidado, texto sin marcas sueltas y límites explícitos. Errores de red/sesión/portada/límite de solicitudes, saneado de logs (rutas, credenciales y consultas) y tamaño UTF-8 comprobados. Mensajes del backend disponibles en EN/ES.
 - `tools/verify-updater.mjs`: prueba con el actualizador oficial 2.14.1 y runtime simulado de Tauri correcta: firma buena aceptada; firma mala, hash malo, descarga cortada y sustitución de versión firmada rechazados. Clave solo de prueba; cero ventanas e instalaciones. Evidencia `spikes/evidence/updater.json`.
 - Diario de publicación comprobado: propiedad registrada antes de mover el archivo final, recuperación tras perder el último guardado del historial, identidad de archivo de Windows más hash completo. No se adopta un archivo preexistente de contenido idéntico. Datos de versión futura rechazados sin degradarlos a backup. Regresiones primero rojas y después verdes.
 
@@ -22,7 +25,7 @@ Actualizado el 2026-11-16, 11:00 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 | Hito | Estado y criterio todavía pendiente |
 | --- | --- |
-| M1 | Parcial: V1 visual, V2 ventana/instalación/rendimiento, elección/comparación V3, vías de sesión V5 y avisos/licencias V6. Firma de prueba V4 comprobada; conexión del actualizador a la app pendiente. |
+| M1 | Parcial: V1 visual; V2 integración de instancia/protocolo/bandeja/avisos y ventana/instalación/rendimiento; vías de sesión V5 y avisos/licencias V6. V3 recomendado con evidencia y límites; firma de prueba V4 comprobada. |
 | M2 | Parcial: motor/cola/historial probados sin UI; falta recorrido real, cierre forzado sobre app y prueba del instalador. |
 | M3 | Parcial: completar todos los módulos/vectores Kotlin y registrar omisiones. |
 | M4 | Parcial: grupos, duplicados, espacio, Papelera, cadena multimedia, galería, seguimiento y pruebas de fallo integradas. |
@@ -40,6 +43,7 @@ Actualizado el 2026-11-16, 11:00 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 - Los componentes oficiales GNU de formato/Clippy están en `spikes/rust-tools`, ignorados; verificación de hashes y preparación reproducibles. No se instaló software global.
 - Los informes intermedios distinguen código implementado, pruebas ejecutadas y requisitos sin comprobar. Los documentos protegidos de diseño/plan no se modifican.
 - NSIS 3.13 y plugin oficial 0.5.3 preparados dentro de `target/.tauri`, con SHA-256 de sus releases. `useLocalToolsDir` evita cambiar herramientas globales. La preparación local verificada resolvió el fallo de acceso de red del primer ensayo de empaquetado.
+- Una pasada detectó colisión entre carpetas de pruebas basadas solo en hora: tres pruebas habían creado dos carpetas. Se añadió contador atómico y creación exclusiva a todos los fixtures afectados. La pasada completa posterior, incluida compilación release, pasó. No fue una sobrescritura de archivos del usuario por la cola.
 
 ## Siguiente trabajo ejecutable
 
