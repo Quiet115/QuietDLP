@@ -27,6 +27,34 @@ impl Default for Quality {
     }
 }
 impl Quality {
+    /// English compatibility text for legacy data. The UI uses its language resources.
+    pub fn label(&self) -> String {
+        match self.kind {
+            Kind::Photo => "Photos".into(),
+            Kind::Video => {
+                if self.height == 0 {
+                    "Video (best quality)".into()
+                } else {
+                    format!("Video {}p", self.height)
+                }
+            }
+            Kind::Audio => {
+                if self.audio_format == "best" {
+                    "Audio (original)".into()
+                } else {
+                    format!(
+                        "Audio {}{}",
+                        self.audio_format.to_uppercase(),
+                        if self.audio_bitrate > 0 {
+                            format!(" {}k", self.audio_bitrate)
+                        } else {
+                            String::new()
+                        }
+                    )
+                }
+            }
+        }
+    }
     pub fn arguments(&self) -> Result<Vec<String>, String> {
         let mut args: Vec<String> = Vec::new();
         if self.kind == Kind::Photo {
@@ -78,6 +106,19 @@ impl Quality {
     }
 }
 
+pub fn resolution_name(height: u32) -> String {
+    format!(
+        "{height}p{}",
+        match height {
+            4320 => " · 8K",
+            2160 => " · 4K",
+            1440 => " · 2K",
+            1080 => " · Full HD",
+            720 => " · HD",
+            _ => "",
+        }
+    )
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrimRange {
     pub start: i32,

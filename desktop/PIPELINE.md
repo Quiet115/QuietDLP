@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-16, 16:53 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-16, 17:03 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -74,6 +74,8 @@ Tipo: A = Aclaración, P = Pausa. En el modo continuo (ver `docs/ENCARGO-CODEX.m
 M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larga, 3 pruebas del ejecutor pasan; Tauri release e instalador NSIS se construyen. La apertura visual caducó por autorización. Completar las pruebas independientes, núcleo y adaptadores; no cerrar V2/M2/M5/M7 sin el recorrido real.
 
 ## Inferencias y cobertura actual (2026-11-16)
+
+- Control 17:03 Bogotá: `tools/check.ps1 -Shell`, 114 Rust + 19 UI + 4 política correctos, release/manifiesto. Plantillas/previews y etiquetas compatibles portadas. Corregidas extensión perdida con título largo, alias Windows Unicode y límites UTF-16. Se continúa ejecución local de conversiones; dependencias propuestas pendientes y todos los hitos abiertos.
 
 - Control 16:53 Bogotá: `tools/check.ps1 -Shell`, 110 Rust + 19 UI + 4 política correctos, release/manifiesto. Ajustes con validación al cargar y guardar; backup tipado recuperado ante JSON de estructura incorrecta. Propuestas de dependencias adicionales en intercambio 16:50, sin incorporar hasta aprobación. Se continúa núcleo y funciones locales, hitos abiertos.
 
