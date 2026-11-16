@@ -84,6 +84,25 @@ pub struct TrimRange {
     pub end: i32,
 }
 impl TrimRange {
+    pub fn decode(text: &str) -> Option<Self> {
+        let (a, b) = text.split_once('-')?;
+        let start = a.parse::<i32>().ok()?;
+        let end = b.parse::<i32>().ok()?;
+        (start >= 0 && end > start).then_some(Self { start, end })
+    }
+    pub fn encode(&self) -> String {
+        format!("{}-{}", self.start, self.end)
+    }
+    pub fn file_label(&self) -> String {
+        fn part(sec: i32) -> String {
+            if sec >= 3600 {
+                format!("{}h{:02}m{:02}s", sec / 3600, sec % 3600 / 60, sec % 60)
+            } else {
+                format!("{}m{:02}s", sec / 60, sec % 60)
+            }
+        }
+        format!(" ({}-{})", part(self.start), part(self.end))
+    }
     pub fn parse_time(text: &str) -> Option<i32> {
         let parts: Vec<&str> = text.trim().split(':').collect();
         if !(1..=3).contains(&parts.len())
@@ -147,7 +166,7 @@ pub fn media_probe(text: &str) -> Option<serde_json::Value> {
         .filter(|format| format["vcodec"].as_str().is_some_and(|c| c != "none"))
         .filter_map(|f| {
             let height = f["height"].as_u64()?;
-            let width = f["width"].as_u64().unwrap_or(height);
+            let width = f["width"].as_u64().filter(|w| *w > 0).unwrap_or(height);
             Some(height.min(width))
         })
         .filter(|h| *h >= 144)
@@ -215,6 +234,10 @@ mod tests {
     }
     #[test]
     fn rotated_formats_use_short_side_and_unique_heights() {
+        let missing_width =
+            media_probe(r#"{"title":"x","formats":[{"vcodec":"h264","width":0,"height":720}]}"#)
+                .unwrap();
+        assert_eq!(missing_width["heights"], serde_json::json!([720]));
         let probe = media_probe(r#"{"title":"x","formats":[{"vcodec":"h264","width":1080,"height":1920},{"vcodec":"h264","width":1920,"height":1080},{"vcodec":"none","height":2000}]}"#).unwrap();
         assert_eq!(probe["heights"], serde_json::json!([1080]));
         assert_eq!(slideshow_canvas(1920, 1080), (1920, 1080));

@@ -1,0 +1,20 @@
+{
+  "normalize": [
+    ["https://www.youtube.com/@AlJazeeraEnglish", "https://www.youtube.com/@AlJazeeraEnglish/videos"],
+    ["https://m.youtube.com/@x/", "https://www.youtube.com/@x/videos"],
+    ["https://youtube.com/channel/UC123", "https://www.youtube.com/channel/UC123/videos"],
+    ["https://www.youtube.com/@x/shorts", "https://www.youtube.com/@x/shorts"],
+    ["https://www.youtube.com/playlist?list=PL1", "https://www.youtube.com/playlist?list=PL1"],
+    ["https://www.youtube.com/watch?v=abc", "https://www.youtube.com/watch?v=abc"],
+    ["https://vimeo.com/user123", "https://vimeo.com/user123"],
+    ["https://notyoutube.com/@x", "https://notyoutube.com/@x"]
+  ],
+  "gallery": [
+    ["https://commons.wikimedia.org/wiki/Category:Featured_pictures_on_Wikimedia_Commons", "commons.wikimedia.org - Category:Featured pictures on Wikimedia Commons"],
+    ["https://booru.example/index.php?page=post&s=list&tags=cat_ears", "booru.example - cat ears"],
+    ["https://www.tumblr.com/someblog", "tumblr.com - someblog"],
+    ["https://example.com/", "example.com"],
+    ["https://gallery.example/post/list/ai_generated/1", "gallery.example - ai generated"]
+  ],
+  "rich": [{"id":"ab12","url":"https://www.youtube.com/@x","title":"X","thumb":"https://i.test/t.jpg","engine":"GALLERY","kind":"AUDIO","height":0,"audioFmt":"mp3","audioBr":192,"auto":false,"days":0.25,"last":123,"error":"boom","counter":4,"pending":[{"u":"https://x.test/v/9","t":"Nine","i":"https://i.test/9.jpg"}]}]
+}

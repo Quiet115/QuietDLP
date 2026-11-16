@@ -282,7 +282,7 @@ pub fn duplicate_key(url: &str) -> String {
 pub fn duplicate_hash(url: &str) -> String {
     format!("{:x}", Sha256::digest(duplicate_key(url).as_bytes()))
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PlaylistEntry {
     pub url: String,
     pub title: String,

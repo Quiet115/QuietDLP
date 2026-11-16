@@ -15,11 +15,15 @@ pub fn folder_name(value: &str) -> String {
 }
 
 pub fn windows_name(value: &str) -> String {
+    let mut units = 0;
     let clean: String = value
         .chars()
         .filter(|c| !c.is_control())
         .map(|c| if "\\/:*?\"<>|".contains(c) { '_' } else { c })
-        .take(160)
+        .take_while(|c| {
+            units += c.len_utf16();
+            units <= 160
+        })
         .collect();
     let clean = clean.trim().trim_end_matches(['.', ' ']);
     if clean.is_empty() {
@@ -81,6 +85,13 @@ pub fn filename_template(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn windows_components_are_bounded_in_utf16_without_splitting_emoji() {
+        let actual = windows_name(&"🎵".repeat(160));
+        assert!(actual.encode_utf16().count() <= 160);
+        assert!(actual.chars().all(|c| c == '🎵'));
+        assert_eq!(windows_name(&"a".repeat(300)).len(), 160);
+    }
     #[test]
     fn android_names_are_preserved_and_windows_device_names_are_guarded() {
         assert_eq!(folder_name("a:b*c?"), "abc");

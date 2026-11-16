@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-16 (Claude, antes de empezar)
+Creado: 2026-11-16 · Última actualización: 2026-11-16, 15:12 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -75,10 +75,12 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 
 ## Inferencias y cobertura actual (2026-11-16)
 
+- Control 15:12 Bogotá: `tools/check.ps1` correcto, 80 Rust + 10 UI + 4 política. Historial, grupos, filtros, seguimiento JSON y tiempo, sitios y preparación de comentarios portados con vectores; conexión al producto pendiente. El último `-Shell` también pasó. Se continúa M3 sin declarar el hito completo.
+
 - La orden directa de Sebas autoriza continuidad M1–M9 y sustituye pausas rutinarias. No autoriza publicar ni usar datos reales.
 - Cwd corto y destinos largos con rutas extendidas: comprobado con el motor real, sin cambio de D1–D7.
 - V1: muerte forzada del propietario y descendientes comprobada; falta observación visual de ausencia de consola. V2: instalación y recorrido visual/rendimiento abiertos.
-- V3/V5 y firma del V4 siguen abiertos. V6 tiene hashes verificados del motor principal y procesador; la release de galería consultada no ofrece asset Windows.
+- V3 recomienda QuickJS con evidencia y límites; firma V4 comprobada con clave de prueba. V5 y la conexión al producto de V4 siguen abiertas. V6 tiene los cinco binarios con hash y versión comprobados; galería se publica en Codeberg. Los avisos de terceros siguen incompletos.
 - LICENCIAS/avisos son inventario inicial, no revisión final de distribución. No se ha completado ningún hito M1–M9.
 - Informes intermedios en la carpeta de intercambio. Siguiente paso ejecutable: datos/procesos/ports y pruebas aisladas, mientras se aplazan las verificaciones que necesitan control de aplicaciones.
 - Control ejecutado a las 10:07 Bogotá: `tools/check.ps1 -Shell`, 28 pruebas Rust y 9 Node correctas, compilación release correcta. Cola real con clip original, publicación y reapertura del historial comprobadas sin UI. Versionado de motores y DPAPI sintético probados; conexión al producto pendiente.

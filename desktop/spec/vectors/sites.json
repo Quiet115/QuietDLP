@@ -1,0 +1,15 @@
+{
+ "source":"Android ProfilePhotoTest and SiteKeysTest; no network calls or real credentials",
+ "profiles":[
+ ["https://www.instagram.com/some.user/?hl=en","Instagram","some.user","https://www.instagram.com/some.user/avatar/",null],
+ ["https://twitter.com/NASA","X","NASA","https://x.com/NASA/photo","https://x.com/NASA/header_photo"],
+ ["https://bsky.app/profile/bsky.app","Bluesky","bsky.app","https://bsky.app/profile/bsky.app/avatar","https://bsky.app/profile/bsky.app/banner"],
+ ["https://www.tiktok.com/@tiktok","TikTok","tiktok","https://www.tiktok.com/@tiktok/avatar",null],
+ ["https://vsco.co/vsco/","VSCO","vsco","https://vsco.co/vsco/avatar",null],
+ ["https://www.snapchat.com/@nasa","Snapchat","nasa","https://www.snapchat.com/@nasa/avatar",null],
+ ["https://m.facebook.com/nasa","Facebook","nasa","https://www.facebook.com/nasa/avatar",null],
+ ["https://www.deviantart.com/spyed","DeviantArt","spyed","https://www.deviantart.com/spyed/avatar/","https://www.deviantart.com/spyed/banner/"],
+ ["https://spyed.deviantart.com/","DeviantArt","spyed","https://www.deviantart.com/spyed/avatar/","https://www.deviantart.com/spyed/banner/"]
+ ],
+ "notProfiles":["https://www.instagram.com/reel/synthetic/","https://www.instagram.com/p/abc123/","https://www.instagram.com/explore/","https://x.com/NASA/status/123","https://x.com/home","https://www.tiktok.com/@tiktok/video/123","https://bsky.app/profile/bsky.app/post/abc","https://www.facebook.com/watch/?v=1","https://www.facebook.com/profile.php?id=1","https://www.youtube.com/@canal","https://example.com/user","not a link","https://notinstagram.com/user","https://instagram.com.evil.example/user"]
+}

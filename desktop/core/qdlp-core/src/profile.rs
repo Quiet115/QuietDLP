@@ -29,7 +29,9 @@ fn settings(values: &Map<String, Value>) -> Map<String, Value> {
             let valid = match kind.as_str()? {
                 "b" => value.is_boolean(),
                 "i" => value.as_i64().is_some_and(|n| i32::try_from(n).is_ok()),
-                "s" => value.as_str().is_some_and(|v| v.chars().count() <= 200_000),
+                "s" => value
+                    .as_str()
+                    .is_some_and(|v| v.encode_utf16().take(200001).count() <= 200_000),
                 _ => false,
             };
             (valid
@@ -64,19 +66,19 @@ impl Profile {
         let mut omitted = root["historyOmitted"].as_u64().unwrap_or(0);
         if let Some(rows) = root.get("history") {
             for row in rows.as_array().ok_or(ProfileError::Invalid)? {
-                let id = row["id"].as_str().filter(|v| !v.is_empty());
-                let url = row["url"].as_str();
-                let valid = id.is_some()
-                    && url.is_some_and(|u| {
-                        super::input::web_url(u).is_some() || u.starts_with("quietdlp-convert:")
-                    })
-                    && row["title"].is_string()
-                    && matches!(row["state"].as_str(), Some("DONE" | "FAILED" | "CANCELED"));
-                if !valid || !known.insert(id.unwrap_or("").to_owned()) {
+                let Some(parsed) = crate::history::HistoryItem::parse(row) else {
+                    omitted = omitted.saturating_add(1);
+                    continue;
+                };
+                let url = parsed.url.clone();
+                let valid = !parsed.id.is_empty()
+                    && (super::input::web_url(&url).is_some()
+                        || url.starts_with("quietdlp-convert:"));
+                if !valid || !known.insert(parsed.id.clone()) {
                     omitted = omitted.saturating_add(1);
                     continue;
                 }
-                let mut item = row.clone();
+                let mut item = parsed.value();
                 let object = item.as_object_mut().ok_or(ProfileError::Invalid)?;
                 const PORTABLE_FIELDS: &[&str] = &[
                     "id",
@@ -104,9 +106,8 @@ impl Profile {
                     "photoLimit",
                 ];
                 object.retain(|key, _| PORTABLE_FIELDS.contains(&key.as_str()));
-                object.entry("kind").or_insert(json!("VIDEO"));
                 object.insert("savedUris".into(), json!([]));
-                if url.is_some_and(|u| u.starts_with("quietdlp-convert:")) {
+                if url.starts_with("quietdlp-convert:") {
                     object.insert("url".into(), json!("quietdlp-convert:"));
                 }
                 if object
@@ -189,6 +190,36 @@ impl Profile {
         history: Vec<Value>,
         follows: Vec<Value>,
     ) -> Result<String, ProfileError> {
+        for (key, kind) in schema() {
+            let Some(value) = values.get(&key).filter(|v| !v.is_null()) else {
+                continue;
+            };
+            if kind == "s"
+                && value
+                    .as_str()
+                    .is_some_and(|v| v.encode_utf16().take(200001).count() > 200000)
+            {
+                return Err(ProfileError::TooLarge);
+            }
+            let valid = match kind.as_str() {
+                Some("b") => value.is_boolean(),
+                Some("i") => value.as_i64().is_some_and(|n| i32::try_from(n).is_ok()),
+                Some("s") => value.is_string(),
+                _ => false,
+            };
+            if !valid {
+                return Err(ProfileError::Invalid);
+            }
+        }
+        let history: Vec<_> = history
+            .into_iter()
+            .filter(|r| {
+                !matches!(
+                    r["state"].as_str(),
+                    Some("QUEUED" | "PREPARING" | "DOWNLOADING" | "PROCESSING" | "PAUSED")
+                )
+            })
+            .collect();
         let initial=json!({"app":"QuietDLP","format":1,"platform":"windows","settings":settings(values),"history":history,"follows":follows}).to_string();
         let clean = Self::check(&initial)?;
         let result=json!({"app":"QuietDLP","format":1,"platform":"windows","settings":clean.settings,"history":clean.history,"follows":clean.follows,"historyOmitted":clean.omitted_history}).to_string();
@@ -203,6 +234,36 @@ impl Profile {
 mod tests {
     use super::*;
     #[test]
+    fn malformed_history_kind_is_omitted_and_foreign_active_history_is_interrupted() {
+        let value = json!({"app":"QuietDLP","format":1,"settings":{},"history":[{"id":"bad","url":"https://example.test/a","title":"Bad kind","kind":"EXEC","state":"DONE"},{"id":"active","url":"https://example.test/b","title":"Active","kind":"VIDEO","state":"DOWNLOADING"}]});
+        let profile = Profile::check(&value.to_string()).unwrap();
+        assert_eq!(profile.omitted_history, 1);
+        assert_eq!(profile.history.len(), 1);
+        assert_eq!(profile.history[0]["id"], "active");
+        assert_eq!(profile.history[0]["state"], "FAILED");
+    }
+    #[test]
+    fn exporting_wrong_types_and_android_utf16_overflow_is_explicit() {
+        assert!(matches!(
+            Profile::encode(
+                json!({"max_parallel":"wrong"}).as_object().unwrap(),
+                vec![],
+                vec![]
+            ),
+            Err(ProfileError::Invalid)
+        ));
+        assert!(matches!(
+            Profile::encode(
+                json!({"name_template":"🎵".repeat(100001)})
+                    .as_object()
+                    .unwrap(),
+                vec![],
+                vec![]
+            ),
+            Err(ProfileError::TooLarge)
+        ));
+    }
+    #[test]
     fn portable_settings_exclude_machine_keys_and_secrets() {
         let values = json!({"language":"es","palette":"paper","folder_uri":"content://synthetic","site_key":"synthetic-secret","win_metered":true,"orientation":"portrait"});
         let encoded = Profile::encode(values.as_object().unwrap(), vec![], vec![]).unwrap();
@@ -214,7 +275,7 @@ mod tests {
     }
     #[test]
     fn imported_history_never_authorizes_local_files_and_bad_rows_are_counted() {
-        let value = json!({"app":"QuietDLP","format":1,"settings":{},"history":[{"id":"a","url":"https://example.test/video","title":"Video","state":"DONE","savedUris":["file:///synthetic"]},{"id":"b","url":"file:///synthetic","title":"bad","state":"DONE"}]});
+        let value = json!({"app":"QuietDLP","format":1,"settings":{},"history":[{"id":"a","url":"https://example.test/video","title":"Video","kind":"VIDEO","state":"DONE","savedUris":["file:///synthetic"]},{"id":"b","url":"file:///synthetic","title":"bad","kind":"VIDEO","state":"DONE"}]});
         let profile = Profile::check(&value.to_string()).unwrap();
         assert_eq!(profile.history.len(), 1);
         assert_eq!(profile.omitted_history, 1);

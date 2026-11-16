@@ -1,10 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-16, 14:43 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-16, 15:12 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último `tools/check.ps1 -Shell`: formato y Clippy (núcleo, motor y aplicación con todos sus targets), 62 pruebas Rust, 10 del modelo/recursos UI y 4 de política de publicación correctas. Aplicación release compilada tras el diario de archivos e inspeccionada: manifiesto único correcto. El actualizador firmado sigue verificado por su prueba separada.
+- Último `tools/check.ps1`: formato, Clippy y 80 pruebas Rust, 10 del modelo/recursos UI y 4 de política de publicación correctas. La pasada anterior con `-Shell` también compiló release e inspeccionó el manifiesto único. El actualizador firmado sigue verificado por su prueba separada.
+- Historial compatible: JSON antiguo y actual, grupos, filtros y duplicados con comprobación de existencia; referencias importadas descriptivas, sin permiso de archivo. Perfil: tipos y tamaño UTF-16 de exportación validados, elementos activos importados como interrumpidos. Seguimiento: URL, títulos, intervalos, vencimiento, JSON y más de 500 pendientes conservados con indicador. Reglas de fotos de perfil/claves portadas; la conexión con sesiones aún falta. Informes de errores/sugerencias preparados sin abrir ni enviar nada.
+- Regresiones ejecutadas antes de corregir: los nombres de emojis superaban el presupuesto UTF-16 y anchura de vídeo cero eliminaba resoluciones. Corregidas y pruebas verdes. Estos dos hallazgos pertenecen al port Windows; no se cambió Android.
 - Proceso suspendido asignado a Job Object antes de ejecutarlo. Pruebas de argumentos literales, progreso, cancelación del árbol y muerte forzada del propietario: correctas, sin descendientes vivos.
 - Motor oficial con SHA-256 publicado comprobado antes de ejecutar. Descarga/pausa/reanudación de clip original: destino de 320 caracteres con Unicode/emoji; Range utilizado; hash idéntico al original y descarga limpia (`spikes/evidence/v1.json`).
 - Cola real independiente: descarga, publicación sin sobrescritura e historial reabierto correctos (`spikes/evidence/queue.json`). La prueba no usa la ventana de la app.

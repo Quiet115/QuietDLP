@@ -1,5 +1,252 @@
+use crate::{
+    input::web_url,
+    media::{Kind, Quality},
+    selection::PlaylistEntry,
+};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use std::collections::HashSet;
+
+pub fn interval_label(days: f64) -> String {
+    let d = clamp_days(days);
+    if d >= 1.0 {
+        if d == 1.0 {
+            "1 day".into()
+        } else {
+            format!("{d:.0} days")
+        }
+    } else {
+        let minutes = (d * 1440.0).round();
+        if minutes >= 60.0 {
+            format!("{:.0} h", (minutes / 60.0).round())
+        } else {
+            format!("{minutes:.0} min")
+        }
+    }
+}
+pub fn interval_text(days: f64) -> String {
+    clamp_days(days).to_string()
+}
+pub fn normalize_url(address: &str) -> String {
+    let Ok(u) = url::Url::parse(address.trim()) else {
+        return address.into();
+    };
+    let Some(host) = u.host_str() else {
+        return address.into();
+    };
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    let host = host.strip_prefix("m.").unwrap_or(host);
+    let path = u.path().trim_end_matches('/');
+    let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
+    let root = matches!(parts.as_slice(),[u] if u.starts_with('@')&&u.len()>1)
+        || matches!(parts.as_slice(),["channel"|"c"|"user",u] if !u.is_empty());
+    if host == "youtube.com"
+        && root
+        && matches!(u.scheme(), "https" | "http")
+        && u.username().is_empty()
+        && u.password().is_none()
+    {
+        format!("https://www.youtube.com{path}/videos")
+    } else {
+        address.into()
+    }
+}
+pub fn clean_title(title: &str) -> String {
+    let t = title.trim();
+    for tab in [" - Videos", " - Shorts", " - Live", " - Streams"] {
+        if let Some(prefix) = t.strip_suffix(tab).filter(|v| !v.is_empty()) {
+            return prefix.into();
+        }
+    }
+    t.into()
+}
+pub fn gallery_title(address: &str) -> String {
+    let Ok(u) = url::Url::parse(address.trim()) else {
+        return address.chars().take(40).collect();
+    };
+    let Some(host) = u.host_str() else {
+        return address.chars().take(40).collect();
+    };
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    let tags = u
+        .query_pairs()
+        .find(|(k, _)| k == "tags")
+        .map(|(_, v)| v.into_owned());
+    let last =
+        u.path().split('/').rev().find(|s| {
+            !s.is_empty() && !s.chars().all(|c| c.is_ascii_digit()) && !s.ends_with(".php")
+        });
+    let decoded = tags.or_else(|| {
+        last.map(|p| {
+            url::form_urlencoded::parse(format!("p={p}").as_bytes())
+                .next()
+                .map(|(_, v)| v.into_owned())
+                .unwrap_or_else(|| p.into())
+        })
+    });
+    let part = decoded
+        .unwrap_or_default()
+        .replace(['_', '+'], " ")
+        .trim()
+        .chars()
+        .take(50)
+        .collect::<String>();
+    if part.is_empty() {
+        host.into()
+    } else {
+        format!("{host} - {part}")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FollowEngine {
+    YtDlp,
+    Gallery,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct FollowedPage {
+    pub id: String,
+    pub url: String,
+    pub title: String,
+    pub thumbnail: Option<String>,
+    pub engine: FollowEngine,
+    pub quality: Quality,
+    pub auto: bool,
+    pub days: f64,
+    pub last_check: i64,
+    pub last_error: Option<String>,
+    pub counter: i32,
+    pub pending: Vec<PlaylistEntry>,
+}
+impl FollowedPage {
+    pub fn group_id(&self) -> String {
+        format!("follow-{}", self.id)
+    }
+    pub fn is_due(&self, now: i64) -> bool {
+        now.saturating_sub(self.last_check) >= interval_ms(self.days)
+    }
+    pub fn pending_overflow(&self) -> bool {
+        self.pending.len() > 500
+    }
+    fn parse(row: &Value) -> Option<Self> {
+        let id = row["id"].as_str().filter(|s| safe_id(s))?.to_owned();
+        let url = web_url(row["url"].as_str()?)?;
+        let string = |key: &str| {
+            row[key]
+                .as_str()
+                .filter(|s| !s.trim().is_empty() && *s != "null")
+                .map(str::to_owned)
+        };
+        let unsigned = |key: &str| {
+            row[key]
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+                .unwrap_or(0)
+        };
+        let mut known = HashSet::new();
+        let pending = row["pending"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| {
+                let url = web_url(e["u"].as_str()?)?;
+                if !known.insert(url.clone()) {
+                    return None;
+                }
+                Some(PlaylistEntry {
+                    title: e["t"]
+                        .as_str()
+                        .filter(|s| !s.trim().is_empty())
+                        .unwrap_or(&url)
+                        .into(),
+                    url,
+                    thumbnail: e["i"].as_str().and_then(web_url),
+                })
+            })
+            .collect();
+        Some(Self {
+            id,
+            title: string("title").unwrap_or_else(|| url.clone()),
+            url,
+            thumbnail: row["thumb"].as_str().and_then(web_url),
+            engine: if row["engine"] == "GALLERY" {
+                FollowEngine::Gallery
+            } else {
+                FollowEngine::YtDlp
+            },
+            quality: Quality {
+                kind: match row["kind"].as_str() {
+                    Some("AUDIO") => Kind::Audio,
+                    Some("PHOTO") => Kind::Photo,
+                    _ => Kind::Video,
+                },
+                height: unsigned("height"),
+                audio_format: string("audioFmt").unwrap_or_else(|| "m4a".into()),
+                audio_bitrate: unsigned("audioBr"),
+            },
+            auto: row["auto"].as_bool().unwrap_or(true),
+            days: clamp_days(row["days"].as_f64().unwrap_or(1.0)),
+            last_check: row["last"].as_i64().unwrap_or(0),
+            last_error: string("error"),
+            counter: row["counter"]
+                .as_i64()
+                .and_then(|n| i32::try_from(n).ok())
+                .unwrap_or(0),
+            pending,
+        })
+    }
+    fn value(&self) -> Value {
+        json!({"id":self.id,"url":self.url,"title":self.title,"thumb":self.thumbnail,"engine":match self.engine{FollowEngine::YtDlp=>"YTDLP",FollowEngine::Gallery=>"GALLERY"},"kind":match self.quality.kind{Kind::Video=>"VIDEO",Kind::Audio=>"AUDIO",Kind::Photo=>"PHOTO"},"height":self.quality.height,"audioFmt":self.quality.audio_format,"audioBr":self.quality.audio_bitrate,"auto":self.auto,"days":clamp_days(self.days),"last":self.last_check,"error":self.last_error,"counter":self.counter,"pending":self.pending.iter().map(|e|json!({"u":e.url,"t":e.title,"i":e.thumbnail})).collect::<Vec<_>>()})
+    }
+}
+pub fn job_period_ms(pages: &[FollowedPage]) -> i64 {
+    pages
+        .iter()
+        .map(|p| interval_ms(p.days))
+        .min()
+        .unwrap_or(86_400_000)
+        .clamp(900_000, 86_400_000)
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FollowError {
+    Invalid,
+    TooLarge,
+}
+pub struct DecodedPages {
+    pub pages: Vec<FollowedPage>,
+    pub omitted: usize,
+}
+pub fn decode_pages(text: &str) -> Result<DecodedPages, FollowError> {
+    if text.len() > 8_000_000 {
+        return Err(FollowError::TooLarge);
+    }
+    let root: Value = serde_json::from_str(text).map_err(|_| FollowError::Invalid)?;
+    let rows = root.as_array().ok_or(FollowError::Invalid)?;
+    let mut ids = HashSet::new();
+    let mut omitted = 0;
+    let pages = rows
+        .iter()
+        .filter_map(|r| {
+            if let Some(p) = FollowedPage::parse(r)
+                && ids.insert(p.id.clone())
+            {
+                return Some(p);
+            }
+            omitted += 1;
+            None
+        })
+        .collect();
+    Ok(DecodedPages { pages, omitted })
+}
+pub fn encode_pages(pages: &[FollowedPage]) -> Result<String, FollowError> {
+    let text = serde_json::to_string(&pages.iter().map(FollowedPage::value).collect::<Vec<_>>())
+        .map_err(|_| FollowError::Invalid)?;
+    let decoded = decode_pages(&text)?;
+    if decoded.omitted > 0 {
+        return Err(FollowError::Invalid);
+    }
+    Ok(text)
+}
 
 pub fn safe_id(id: &str) -> bool {
     !id.is_empty()

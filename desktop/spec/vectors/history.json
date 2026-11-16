@@ -1,0 +1,6 @@
+{
+ "source":"Android 0.5.2 HistoryJsonTest, HistoryGroupsTest, HistoryFilterTest, DuplicatesTest",
+ "rich":[{"id":"a","url":"https://example.test/a","title":"Title a","thumb":null,"kind":"AUDIO","height":720,"audioFmt":"mp3","audioBr":128,"state":"DONE","message":null,"savedUris":["content://synthetic/1","content://synthetic/2"],"mime":"audio/mpeg","loginHost":"example.test","photoVideo":true,"groupId":"G","groupIndex":7,"groupTitle":"My list","wifiOnly":true,"subs":"file|en,es|1","trim":"30-40","cover":true,"sponsor":"mark|sponsor,intro","chapters":"embed","followId":"page-1","fresh":true,"photoLimit":0}],
+ "legacy":[{"id":"x","url":"https://example.test/a","title":"T","kind":"VIDEO","height":0,"audioFmt":"m4a","state":"DONE","savedUri":"content://synthetic/9","mime":"video/mp4"}],
+ "oldClip":[{"id":"x","url":"https://example.test/a","title":"T","kind":"PHOTO","height":0,"audioFmt":"m4a","audioBr":0,"state":"DONE","savedUris":["content://synthetic/1"],"photoVideo":true,"clipStart":30000,"clipLength":88000}]
+}
