@@ -77,7 +77,8 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 
 - La orden directa de Sebas autoriza continuidad M1–M9 y sustituye pausas rutinarias. No autoriza publicar ni usar datos reales.
 - Cwd corto y destinos largos con rutas extendidas: comprobado con el motor real, sin cambio de D1–D7.
-- V1: faltan muerte forzada del propietario y observación de ausencia de consola. V2: instalación y recorrido visual/rendimiento abiertos.
+- V1: muerte forzada del propietario y descendientes comprobada; falta observación visual de ausencia de consola. V2: instalación y recorrido visual/rendimiento abiertos.
 - V3/V5 y firma del V4 siguen abiertos. V6 tiene hashes verificados del motor principal y procesador; la release de galería consultada no ofrece asset Windows.
 - LICENCIAS/avisos son inventario inicial, no revisión final de distribución. No se ha completado ningún hito M1–M9.
 - Informes intermedios en la carpeta de intercambio. Siguiente paso ejecutable: datos/procesos/ports y pruebas aisladas, mientras se aplazan las verificaciones que necesitan control de aplicaciones.
+- Control ejecutado a las 10:07 Bogotá: `tools/check.ps1 -Shell`, 28 pruebas Rust y 9 Node correctas, compilación release correcta. Cola real con clip original, publicación y reapertura del historial comprobadas sin UI. Versionado de motores y DPAPI sintético probados; conexión al producto pendiente.

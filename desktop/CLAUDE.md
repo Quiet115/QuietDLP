@@ -2,7 +2,7 @@
 
 Versión de escritorio de QuietDLP. Vive en el mismo repo que la app Android (`C:\AI\QuietDLP`, carpeta `desktop/`; la raíz del repo es de Android y tiene su propio `CLAUDE.md`). Estado: `PIPELINE.md`. Plan vigente: `docs/PLAN-HITOS.md` (hitos M1 a M9, sin horas). Cómo trabajar, modo continuo y paradas: `docs/ENCARGO-CODEX.md`. Tauri 2 + núcleo en Rust, interfaz HTML dentro de la app (motivo: accesibilidad de WebView2 y pantallas ricas; ver `DESIGN.md` D1). GPL-3.0. Lee `docs/ENCARGO-CODEX.md`, `docs/PLAN-HITOS.md`, `docs/DESIGN.md` y `docs/PLAN.md` antes de tocar nada; el estado vigente irá en `desktop/ESTADO.md`.
 
-Todavía no hay compilación del producto. Los comandos de compilar y probar se escriben aquí cuando exista `tools/check.ps1`, con su resultado comprobado.
+Desde `desktop/`: `tools/check.ps1` comprueba formato, Clippy, pruebas Rust y pruebas de recursos/modelo de interfaz; `tools/check.ps1 -Shell` también compila la aplicación en release. `tools/bootstrap-quality.ps1` prepara los componentes oficiales de formato y Clippy dentro del proyecto, verificando su hash contra el manifiesto instalado. No instala herramientas en Windows. Resultado comprobado el 2026-11-16: 28 pruebas Rust, 9 de interfaz y compilación release correctas. Advertencia del enlazador sobre manifiestos pendiente; abrir/instalar la aplicación sigue sin comprobarse.
 
 ## Reglas
 
