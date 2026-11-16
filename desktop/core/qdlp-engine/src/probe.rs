@@ -18,6 +18,47 @@ pub struct ProbeInfo {
     pub playlist: Option<Playlist>,
     pub warnings: String,
 }
+struct ProbeInner {
+    engine: std::path::PathBuf,
+    scratch: crate::scratch::ScratchPool,
+    slots: qdlp_core::gate::Gate,
+}
+#[derive(Clone)]
+pub struct ProbeService(std::sync::Arc<ProbeInner>);
+impl ProbeService {
+    pub fn open(engine: std::path::PathBuf, work: std::path::PathBuf) -> io::Result<Self> {
+        Ok(Self(std::sync::Arc::new(ProbeInner {
+            engine,
+            scratch: crate::scratch::ScratchPool::open(work)?,
+            slots: qdlp_core::gate::Gate::new(1),
+        })))
+    }
+    pub fn busy(&self) -> bool {
+        self.0.slots.in_use() > 0
+    }
+    pub fn cleanup_pending(&self) -> bool {
+        self.0.scratch.cleanup_pending()
+    }
+    pub async fn inspect(&self, address: &str, mode: ProbeMode) -> io::Result<ProbeInfo> {
+        let _permit = self
+            .0
+            .slots
+            .try_acquire()
+            .ok_or_else(|| io::Error::other("probe_busy"))?;
+        let work = self.0.scratch.create()?;
+        let result = probe(
+            &self.0.engine,
+            address,
+            work.path(),
+            mode,
+            Duration::from_secs(60),
+        )
+        .await;
+        work.finish()
+            .map_err(|_| io::Error::other("probe_cleanup_failed"))?;
+        result
+    }
+}
 /// The application chooses the work directory and binaries; web input cannot choose paths or options.
 pub async fn probe(
     engine: &Path,

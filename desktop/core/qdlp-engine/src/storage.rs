@@ -173,15 +173,19 @@ pub struct FileIdentity {
     pub volume: u32,
     pub index: u64,
 }
-fn identity(path: &Path) -> io::Result<Option<FileIdentity>> {
+pub(crate) fn identity(path: &Path) -> io::Result<Option<FileIdentity>> {
     #[cfg(windows)]
     {
-        use std::os::windows::io::AsRawHandle;
+        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
         use windows::Win32::{
             Foundation::HANDLE,
             Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle},
         };
-        let file = File::open(path)?;
+        // Allow directory identity checks and do not follow a reparse point.
+        let file = OpenOptions::new()
+            .read(true)
+            .custom_flags(0x02000000 | 0x00200000)
+            .open(path)?;
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
         unsafe {
             GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info)

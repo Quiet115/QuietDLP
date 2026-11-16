@@ -1,6 +1,55 @@
-use qdlp_engine::probe::{ProbeMode, probe};
+use qdlp_engine::probe::{ProbeMode, ProbeService, probe};
 use std::{path::Path, time::Duration};
 mod common;
+#[tokio::test]
+async fn service_serializes_probes_and_cleans_only_its_registered_work() {
+    let root = common::directory("probe-service");
+    let service = ProbeService::open(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")).to_owned(),
+        root.clone(),
+    )
+    .unwrap();
+    std::fs::create_dir(root.join("foreign")).unwrap();
+    std::fs::write(root.join("foreign/preserve"), b"preserve").unwrap();
+    let active = service.clone();
+    let task = tokio::spawn(async move {
+        active
+            .inspect("https://fixture.invalid/wait", ProbeMode::Single)
+            .await
+    });
+    for _ in 0..100 {
+        if service.busy() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(service.busy());
+    assert_eq!(
+        service
+            .inspect("https://fixture.invalid/single", ProbeMode::Single)
+            .await
+            .unwrap_err()
+            .to_string(),
+        "probe_busy"
+    );
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    assert!(!service.busy());
+    let result = service
+        .inspect("https://fixture.invalid/single", ProbeMode::Single)
+        .await
+        .unwrap();
+    assert!(result.media.is_some());
+    assert!(root.join("foreign/preserve").exists());
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let reopened = ProbeService::open(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")).to_owned(),
+        root.clone(),
+    )
+    .unwrap();
+    assert!(!reopened.cleanup_pending());
+    assert_eq!(std::fs::read_dir(root).unwrap().count(), 1);
+}
 #[tokio::test]
 async fn single_probe_reads_large_stdout_json_separately_from_private_diagnostics() {
     let root = common::directory("probe");
