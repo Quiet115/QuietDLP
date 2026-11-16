@@ -1,0 +1,125 @@
+use qdlp_core::media::Quality;
+use qdlp_engine::{
+    queue::Queue,
+    storage::{AtomicStore, hash_file},
+};
+use std::{path::PathBuf, sync::Mutex};
+use tauri::{Emitter, Manager};
+
+pub struct Application {
+    pub queue: Queue,
+    settings: Mutex<serde_json::Value>,
+    settings_store: AtomicStore,
+}
+fn failure(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+#[tauri::command]
+pub fn snapshot(state: tauri::State<'_, Application>) -> Result<serde_json::Value, String> {
+    Ok(
+        serde_json::json!({"items":state.queue.items(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0"}),
+    )
+}
+#[tauri::command]
+pub async fn enqueue(
+    url: String,
+    quality: Quality,
+    state: tauri::State<'_, Application>,
+) -> Result<String, String> {
+    state.queue.enqueue(&url, quality).map_err(failure)
+}
+#[tauri::command]
+pub async fn pause(id: String, state: tauri::State<'_, Application>) -> Result<(), String> {
+    state.queue.pause(&id).await.map_err(failure)
+}
+#[tauri::command]
+pub async fn cancel(id: String, state: tauri::State<'_, Application>) -> Result<(), String> {
+    state.queue.cancel(&id).await.map_err(failure)
+}
+#[tauri::command]
+pub fn resume(id: String, state: tauri::State<'_, Application>) -> Result<(), String> {
+    state.queue.resume(&id).map_err(failure)
+}
+#[tauri::command]
+pub fn save_settings(
+    values: serde_json::Value,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    let values = values.as_object().ok_or("invalid_settings")?;
+    let mut current = state.settings.lock().map_err(failure)?;
+    let mut next = current.clone();
+    for (key, value) in values {
+        let valid = match key.as_str() {
+            "language" => value.as_str().is_some_and(|v| ["en", "es"].contains(&v)),
+            "palette" | "palette_dark" | "palette_light" => value.as_str().is_some_and(|v| {
+                ["obsidian", "midnight", "sunset", "neon", "paper", "sky"].contains(&v)
+            }),
+            "follow_system_mode" | "app_update_check" | "advanced" | "win_metered" => {
+                value.is_boolean()
+            }
+            "max_parallel" => value.as_u64().is_some_and(|v| (1..=8).contains(&v)),
+            _ => false,
+        };
+        if !valid {
+            return Err("invalid_settings".into());
+        }
+        next[key] = value.clone();
+    }
+    state.settings_store.save(&next).map_err(failure)?;
+    *current = next;
+    Ok(())
+}
+fn data_directory(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let mut arguments = std::env::args();
+    while let Some(argument) = arguments.next() {
+        if argument == "--data-dir" {
+            return arguments
+                .next()
+                .map(PathBuf::from)
+                .ok_or("missing isolated data directory".into());
+        }
+    }
+    Ok(app.path().app_data_dir()?)
+}
+pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let data = data_directory(app)?;
+    let settings_store = AtomicStore::new(&data, "settings")?;
+    let settings=settings_store.load::<serde_json::Value>()?.map(|v|v.value).unwrap_or_else(||serde_json::json!({"language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"app_update_check":true,"advanced":false,"win_metered":true}));
+    let engine = app.path().resource_dir()?.join("engines/yt-dlp.exe");
+    if engine.is_file()
+        && hash_file(&engine)?.0
+            != "f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d"
+    {
+        return Err("bundled engine checksum mismatch".into());
+    }
+    let destination = if std::env::args().any(|v| v == "--data-dir") {
+        data.join("outputs")
+    } else {
+        app.path().video_dir()?.join("QuietDLP")
+    };
+    let queue = Queue::open(
+        data.join("data"),
+        destination,
+        engine,
+        settings["max_parallel"].as_u64().unwrap_or(3) as usize,
+    )?;
+    let mut updates = queue.subscribe();
+    let handle = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match updates.recv().await {
+                Ok(items) => {
+                    let _ = handle.emit("queue-changed", items);
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+    app.manage(Application {
+        queue,
+        settings: Mutex::new(settings),
+        settings_store,
+    });
+    Ok(())
+}

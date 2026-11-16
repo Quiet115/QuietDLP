@@ -1,0 +1,34 @@
+import en from './strings-en.js';
+import es from './strings-es.js';
+export const languages={en,es};
+export const defaults={language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false};
+export const palettes={
+  midnight:{dark:true,bg:'#0B0F14',surface:'#141A22',accent:'#4FD1C5',text:'#E7EBF1'},
+  obsidian:{dark:true,bg:'#0D0D0F',surface:'#18181C',accent:'#E2B857',text:'#E7EBF1'},
+  sunset:{dark:true,bg:'#150B20',surface:'#22122F',accent:'#FF6B9D',text:'#E7EBF1'},
+  neon:{dark:true,bg:'#0A0B1F',surface:'#14173B',accent:'#B06CFF',text:'#E7EBF1'},
+  paper:{dark:false,bg:'#F4F6F8',surface:'#FFFFFF',accent:'#0B7A71',text:'#14181F'},
+  sky:{dark:false,bg:'#F0F5FF',surface:'#FFFFFF',accent:'#2A5FE0',text:'#14181F'},
+};
+export const REGISTRY=[
+  {id:'max_parallel',page:'network',title:'maxParallel',kind:'number',min:1,max:8,keywords:'parallel simultaneous simultaneas cola'},
+  {id:'win_metered',page:'network',title:'metered',kind:'boolean',keywords:'wifi data datos tarifa network'},
+  {id:'palette',page:'appearance',title:'palette',kind:'palette',keywords:'theme colors tema colores'},
+  {id:'follow_system_mode',page:'appearance',title:'followSystem',kind:'boolean',keywords:'dark light oscuro claro sistema'},
+  {id:'palette_dark',page:'appearance',title:'darkPalette',kind:'darkPalette',keywords:'dark oscuro noche'},
+  {id:'palette_light',page:'appearance',title:'lightPalette',kind:'lightPalette',keywords:'light claro dia'},
+  {id:'language',page:'language',title:'language',kind:'language',keywords:'english spanish ingles espanol'},
+  {id:'app_update_check',page:'updates',title:'notifyUpdates',kind:'boolean',keywords:'avisos update actualizar'},
+];
+export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').replace(/\p{M}/gu,'');
+export function searchSettings(query){const words=normalize(query).trim().split(/\s+/).filter(Boolean);return words.length?REGISTRY.filter(item=>words.every(word=>normalize([item.keywords,en[item.title],es[item.title],en[item.page],es[item.page]].join(' ')).includes(word))):[];}
+export function effectivePalette(settings,systemDark){
+  const fallback=systemDark?'obsidian':'paper';
+  if(!settings.follow_system_mode)return palettes[settings.palette]?settings.palette:'obsidian';
+  const id=systemDark?settings.palette_dark:settings.palette_light;
+  return palettes[id]?.dark===systemDark?id:fallback;
+}
+export function quality(kind,height,audioFormat){return {kind,height:Number(height)||0,audio_format:audioFormat,audio_bitrate:audioFormat==='mp3'?192:0};}
+export function visibleRows(items,page){return items.filter(item=>page==='queue'?['queued','downloading','paused'].includes(item.state):['done','failed','canceled'].includes(item.state));}
+export function rowWindow(length,scrollTop,rowHeight=88,viewport=600){const start=Math.max(0,Math.floor(scrollTop/rowHeight)-4);return {start,end:Math.min(length,start+Math.ceil(viewport/rowHeight)+8),top:start*rowHeight,total:length*rowHeight};}
+export function remainingNotice(start,now){return Math.max(0,Math.min(20000,20000-(now-start)));}

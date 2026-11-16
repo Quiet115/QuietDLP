@@ -12,6 +12,7 @@
   "bundle": {
     "active": true, "targets": ["nsis"], "icon": ["icons/icon.ico"],
     "category": "Utility", "shortDescription": "QuietDLP desktop media downloader",
+    "resources": {"resources/engines/yt-dlp.exe":"engines/yt-dlp.exe"},
     "windows": { "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true }, "nsis": { "installMode": "currentUser", "languages": ["English", "Spanish"], "displayLanguageSelector": false } }
   }
 }
