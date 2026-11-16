@@ -75,6 +75,8 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 
 ## Inferencias y cobertura actual (2026-11-16)
 
+- Control 17:34 Bogotá: `tools/check.ps1 -Shell`, 121 Rust + 19 UI + 4 política correctos, release/manifiesto. Adaptador local de conversión probado con motores reales y clip AV generado: códecs/duración/hash, colisiones, limpieza y rechazo sin red de una lista disfrazada. Aún sin conexión a cola/UI. Inferencia de confianza alta: procesar copia privada desde un handle de lectura validado para no reabrir rutas mutables del usuario; cuesta una copia adicional y espacio temporal, avisar/medir al conectar UI. Cambiarlo requiere otra vía que mantenga la identidad del origen. Hitos abiertos.
+
 - Control 17:03 Bogotá: `tools/check.ps1 -Shell`, 114 Rust + 19 UI + 4 política correctos, release/manifiesto. Plantillas/previews y etiquetas compatibles portadas. Corregidas extensión perdida con título largo, alias Windows Unicode y límites UTF-16. Se continúa ejecución local de conversiones; dependencias propuestas pendientes y todos los hitos abiertos.
 
 - Control 16:53 Bogotá: `tools/check.ps1 -Shell`, 110 Rust + 19 UI + 4 política correctos, release/manifiesto. Ajustes con validación al cargar y guardar; backup tipado recuperado ante JSON de estructura incorrecta. Propuestas de dependencias adicionales en intercambio 16:50, sin incorporar hasta aprobación. Se continúa núcleo y funciones locales, hitos abiertos.

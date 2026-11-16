@@ -1,0 +1,5 @@
+{
+ "video":{"format":{"format_name":"mov,mp4,m4a,3gp,3g2,mj2","duration":"4.125","tags":{"title":"Synthetic media"}},"streams":[{"codec_type":"video","codec_name":"h264","width":640,"height":360},{"codec_type":"audio","codec_name":"aac"}]},
+ "audioWithCover":{"format":{"format_name":"flac","duration":"N/A"},"streams":[{"codec_type":"video","codec_name":"mjpeg","width":600,"height":600,"disposition":{"attached_pic":1}},{"codec_type":"audio","codec_name":"flac"}]},
+ "unsupported":{"format":{"format_name":"hls","duration":"4"},"streams":[{"codec_type":"video","codec_name":"h264"}]}
+}

@@ -7,6 +7,29 @@ use std::{
 };
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "-format_whitelist") {
+        let input = &args[args.iter().position(|arg| arg == "-i").unwrap() + 1];
+        let value: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(input).unwrap()).unwrap();
+        if args.iter().any(|arg| arg == "-show_format") {
+            println!(
+                "{}",
+                if value["video"].is_object() {
+                    &value["video"]
+                } else {
+                    &value
+                }
+            );
+        } else {
+            println!("out_time_us=2000000");
+            io::stdout().flush().unwrap();
+            if value["hold"].as_bool().unwrap_or(false) {
+                thread::sleep(Duration::from_secs(60));
+            }
+            std::fs::write(args.last().unwrap(), serde_json::to_vec(&args).unwrap()).unwrap();
+        }
+        return;
+    }
     if args.iter().any(|a| a == "--dump-single-json") {
         std::fs::write("arguments.json", serde_json::to_vec(&args).unwrap()).unwrap();
         match args.last().map(String::as_str) {

@@ -1,4 +1,4 @@
-use crate::process::ManagedProcess;
+use crate::capture;
 use qdlp_core::{
     errors::{append_log, friendly_key, sanitize_log},
     input::web_url,
@@ -6,7 +6,6 @@ use qdlp_core::{
 };
 use serde::Serialize;
 use std::{io, path::Path, time::Duration};
-use tokio::sync::mpsc;
 #[derive(Debug, Clone, Copy)]
 pub enum ProbeMode {
     Single,
@@ -88,59 +87,41 @@ pub async fn probe(
         ]),
     }
     args.extend(["--".into(), address]);
-    let (out, mut stdout) = mpsc::channel(8);
-    let (err, mut stderr) = mpsc::channel(16);
-    let mut child = ManagedProcess::spawn_metadata(engine, &args, work, out, err)?;
-    let operation = async {
-        let mut text = String::new();
-        let mut warnings = String::new();
-        let mut failure = "download_failed";
-        let mut reading_out = true;
-        let mut reading_err = true;
-        let status = loop {
-            tokio::select! {
-             line=stdout.recv(),if reading_out=>if let Some(line)=line{text.push_str(&line);text.push('\n');}else{reading_out=false;},
-             line=stderr.recv(),if reading_err=>if let Some(line)=line{diagnostic(&line,&mut warnings,&mut failure);}else{reading_err=false;},
-             result=child.wait()=>break result?,
-            }
-        };
-        while let Ok(line) = stdout.try_recv() {
-            text.push_str(&line);
-            text.push('\n');
+    let mut warnings = String::new();
+    let mut failure = "download_failed";
+    let captured = capture::metadata(engine, &args, work, budget, |line| {
+        diagnostic(line, &mut warnings, &mut failure);
+    })
+    .await;
+    let (status, text) = captured.map_err(|error| {
+        if error.kind() == io::ErrorKind::TimedOut {
+            io::Error::other("probe_timeout")
+        } else {
+            error
         }
-        while let Ok(line) = stderr.try_recv() {
-            diagnostic(&line, &mut warnings, &mut failure);
-        }
-        if !status.success() {
-            return Err(io::Error::other(failure));
-        }
-        let root: serde_json::Value =
-            serde_json::from_str(&text).map_err(|_| io::Error::other("probe_invalid_data"))?;
-        let (media, list) = match mode {
-            ProbeMode::Single => {
-                if !root["title"].is_string() && !root["id"].is_string() {
-                    return Err(io::Error::other("probe_invalid_data"));
-                }
-                (qdlp_core::media::media_probe(&text), None)
-            }
-            ProbeMode::Playlist => (None, playlist(&text, None)),
-        };
-        if media.is_none() && list.is_none() {
-            return Err(io::Error::other("probe_invalid_data"));
-        }
-        Ok(ProbeInfo {
-            media,
-            playlist: list,
-            warnings,
-        })
-    };
-    match tokio::time::timeout(budget, operation).await {
-        Ok(result) => result,
-        Err(_) => {
-            child.cancel().await?;
-            Err(io::Error::other("probe_timeout"))
-        }
+    })?;
+    if !status.success() {
+        return Err(io::Error::other(failure));
     }
+    let root: serde_json::Value =
+        serde_json::from_str(&text).map_err(|_| io::Error::other("probe_invalid_data"))?;
+    let (media, list) = match mode {
+        ProbeMode::Single => {
+            if !root["title"].is_string() && !root["id"].is_string() {
+                return Err(io::Error::other("probe_invalid_data"));
+            }
+            (qdlp_core::media::media_probe(&text), None)
+        }
+        ProbeMode::Playlist => (None, playlist(&text, None)),
+    };
+    if media.is_none() && list.is_none() {
+        return Err(io::Error::other("probe_invalid_data"));
+    }
+    Ok(ProbeInfo {
+        media,
+        playlist: list,
+        warnings,
+    })
 }
 fn diagnostic(line: &str, warnings: &mut String, failure: &mut &'static str) {
     if line.starts_with("ERROR:") {

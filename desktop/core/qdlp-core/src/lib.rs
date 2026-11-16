@@ -5,6 +5,7 @@ pub mod follow;
 pub mod gate;
 pub mod history;
 pub mod input;
+pub mod local_media;
 pub mod media;
 pub mod names;
 pub mod notes;
