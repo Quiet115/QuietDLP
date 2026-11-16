@@ -19,6 +19,11 @@ fn main() {
         thread::sleep(Duration::from_secs(60));
     } else if args.first().is_some_and(|s| s == "args") {
         println!("{}", serde_json::to_string(&args[1..]).unwrap());
+    } else if args.first().is_some_and(|s| s == "temp") {
+        println!(
+            "{}",
+            serde_json::json!({"temp":env::var("TEMP").unwrap_or_default(),"tmp":env::var("TMP").unwrap_or_default()})
+        );
     } else {
         for n in 0..=100 {
             println!("{{\"percent\":{n}}}");

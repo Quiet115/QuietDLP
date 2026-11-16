@@ -1,6 +1,30 @@
 use qdlp_engine::process::ManagedProcess;
 use std::{path::Path, time::Duration};
 use tokio::sync::mpsc;
+mod common;
+
+fn work() -> std::path::PathBuf {
+    common::directory("process")
+}
+#[tokio::test]
+async fn child_temporary_scripts_stay_in_its_isolated_work_directory() {
+    let root = work();
+    let (tx, mut rx) = mpsc::channel(16);
+    let before = std::env::var_os("TEMP");
+    let mut child = ManagedProcess::spawn(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        &["temp".into()],
+        &root,
+        tx,
+    )
+    .unwrap();
+    assert!(child.wait().await.unwrap().success());
+    let value: serde_json::Value = serde_json::from_str(&rx.recv().await.unwrap()).unwrap();
+    for key in ["temp", "tmp"] {
+        assert!(Path::new(value[key].as_str().unwrap()).starts_with(root.canonicalize().unwrap()));
+    }
+    assert_eq!(std::env::var_os("TEMP"), before);
+}
 
 #[cfg(windows)]
 #[test]
@@ -11,6 +35,7 @@ fn killing_the_owner_also_kills_its_engine_and_grandchild() {
         process::{Command, Stdio},
     };
     let mut owner = Command::new(env!("CARGO_BIN_EXE_process-owner"))
+        .current_dir(work())
         .arg(env!("CARGO_BIN_EXE_fake-engine"))
         .creation_flags(0x08000000)
         .stdout(Stdio::piped())
@@ -61,7 +86,7 @@ async fn arguments_are_passed_without_shell_interpretation() {
     let mut child = ManagedProcess::spawn(
         Path::new(env!("CARGO_BIN_EXE_fake-engine")),
         &args,
-        &std::env::current_dir().unwrap(),
+        &work(),
         tx,
     )
     .unwrap();
@@ -78,7 +103,7 @@ async fn stdout_progress_is_delivered_and_process_exits_cleanly() {
     let mut child = ManagedProcess::spawn(
         Path::new(env!("CARGO_BIN_EXE_fake-engine")),
         &[],
-        &std::env::current_dir().unwrap(),
+        &work(),
         tx,
     )
     .unwrap();
@@ -98,7 +123,7 @@ async fn cancellation_terminates_both_engine_and_descendant() {
     let mut child = ManagedProcess::spawn(
         Path::new(env!("CARGO_BIN_EXE_fake-engine")),
         &["tree".into()],
-        &std::env::current_dir().unwrap(),
+        &work(),
         tx,
     )
     .unwrap();

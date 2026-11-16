@@ -19,9 +19,23 @@ impl ManagedProcess {
         lines: mpsc::Sender<String>,
     ) -> io::Result<Self> {
         let mut command = Command::new(exe);
+        let cwd = cwd.canonicalize()?;
+        let temporary = cwd.join(".engine-temp");
+        std::fs::create_dir_all(&temporary)?;
+        if std::fs::symlink_metadata(&temporary)?
+            .file_type()
+            .is_symlink()
+            || temporary.canonicalize()?.parent() != Some(cwd.as_path())
+        {
+            return Err(io::Error::other(
+                "invalid private engine temporary directory",
+            ));
+        }
         command
             .args(args)
-            .current_dir(cwd.canonicalize()?)
+            .current_dir(&cwd)
+            .env("TEMP", &temporary)
+            .env("TMP", &temporary)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

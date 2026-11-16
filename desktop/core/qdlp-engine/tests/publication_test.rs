@@ -1,19 +1,8 @@
 use qdlp_engine::storage::{AtomicStore, Publication, publish_recorded, recover_publication};
 use std::{fs, path::PathBuf};
+mod common;
 fn directory() -> PathBuf {
-    let root = std::env::current_dir()
-        .unwrap()
-        .join("../../test-data")
-        .join(format!(
-            "publication-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&root).unwrap();
-    root
+    common::directory("publication")
 }
 #[test]
 fn failed_ownership_record_never_publishes_an_unrecorded_output() {

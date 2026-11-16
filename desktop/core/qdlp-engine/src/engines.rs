@@ -101,11 +101,14 @@ impl EngineManager {
 mod tests {
     use super::*;
     fn manager() -> EngineManager {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let root = std::env::current_dir()
             .unwrap()
             .join("../../test-data")
             .join(format!(
-                "engines-{}",
+                "engines-{}-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap()

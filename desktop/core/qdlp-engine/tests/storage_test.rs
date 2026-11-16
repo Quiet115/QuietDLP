@@ -1,21 +1,10 @@
 use qdlp_engine::storage::{AtomicStore, publish};
 use serde_json::json;
 use std::{fs, path::PathBuf};
+mod common;
 
 fn directory() -> PathBuf {
-    let root = std::env::current_dir()
-        .unwrap()
-        .join("../../test-data")
-        .join(format!(
-            "store-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&root).unwrap();
-    root
+    common::directory("store")
 }
 
 #[test]

@@ -1,20 +1,9 @@
 use qdlp_core::media::Quality;
 use qdlp_engine::queue::{Queue, State};
 use std::{fs, path::PathBuf, time::Duration};
+mod common;
 fn root() -> PathBuf {
-    let path = std::env::current_dir()
-        .unwrap()
-        .join("../../test-data")
-        .join(format!(
-            "queue-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    fs::create_dir_all(&path).unwrap();
-    path
+    common::directory("queue")
 }
 #[tokio::test]
 async fn pause_and_resume_preserve_quality_and_identity_without_real_network() {

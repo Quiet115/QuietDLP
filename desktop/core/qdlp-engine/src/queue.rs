@@ -225,7 +225,8 @@ impl Queue {
                     &id,
                     |item| {
                         item.state = State::Failed;
-                        item.message = Some(error.to_string());
+                        item.message =
+                            Some(qdlp_core::errors::friendly_key(&error.to_string()).into());
                     },
                     true,
                 );
@@ -267,6 +268,16 @@ impl Queue {
             args.extend([
                 "--ffmpeg-location".into(),
                 dir.to_string_lossy().into_owned(),
+            ]);
+        }
+        if let Some(dir) = self.0.engine.parent()
+            && dir.join("qjs.exe").is_file()
+        {
+            args.extend([
+                "--no-js-runtimes".into(),
+                "--js-runtimes".into(),
+                format!("quickjs:{}", dir.join("qjs.exe").display()),
+                "--no-remote-components".into(),
             ]);
         }
         args.extend(["--".into(), url]);
