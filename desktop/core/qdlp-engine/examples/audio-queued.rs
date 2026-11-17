@@ -1,0 +1,123 @@
+//! Eleven real audio presets, restricted to a fresh local fixture and loopback source.
+use qdlp_core::{
+    media::{Kind, Quality},
+    selection::audio_options,
+};
+use qdlp_engine::{
+    engines::VerifiedBinary,
+    queue::{Queue, State},
+};
+use std::{collections::HashMap, io, path::PathBuf, time::Duration};
+
+#[tokio::main]
+async fn main() -> io::Result<()> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.len() != 3 {
+        return Err(io::Error::other(
+            "expected engine directory, fresh fixture directory and loopback URL",
+        ));
+    }
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-data")
+        .canonicalize()?;
+    let data = PathBuf::from(&args[1]).canonicalize()?;
+    if data == root || !data.starts_with(&root) || data.join("state").exists() {
+        return Err(io::Error::other("fresh fixture directory required"));
+    }
+    let address = args[2]
+        .to_str()
+        .ok_or_else(|| io::Error::other("invalid fixture URL"))?;
+    let port = address
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|value| value.strip_suffix("/original.mp4"))
+        .and_then(|value| value.parse::<u16>().ok());
+    if !port.is_some_and(|port| port > 0) {
+        return Err(io::Error::other("loopback fixture source required"));
+    }
+    let spec: serde_json::Value =
+        serde_json::from_str(include_str!("../../../spec/engines.json")).unwrap();
+    let engines = PathBuf::from(&args[0]);
+    let names = [
+        "yt-dlp.exe",
+        "ffmpeg.exe",
+        "ffprobe.exe",
+        "gallery-dl.exe",
+        "qjs.exe",
+    ];
+    let binaries = names
+        .iter()
+        .map(|name| {
+            VerifiedBinary::open(&engines.join(name), spec[name]["sha256"].as_str().unwrap())
+        })
+        .collect::<io::Result<Vec<_>>>()?;
+    let open = || {
+        Queue::open(
+            data.join("state"),
+            data.join("outputs"),
+            binaries[0].path().into(),
+            3,
+        )
+    };
+    let queue = open()?;
+    let mut events = queue.subscribe();
+    let mut ids = Vec::new();
+    let mut states: HashMap<String, Vec<String>> = HashMap::new();
+    for option in audio_options() {
+        let quality = Quality {
+            kind: Kind::Audio,
+            audio_format: option.format.into(),
+            audio_bitrate: option.bitrate,
+            ..Default::default()
+        };
+        ids.push(queue.enqueue(address, quality)?);
+    }
+    let result = tokio::time::timeout(Duration::from_secs(180), async {
+        while !ids.iter().all(|id| {
+            queue
+                .items()
+                .iter()
+                .any(|row| &row.id == id && matches!(row.state, State::Done | State::Failed))
+        }) {
+            let event = events.recv().await.map_err(io::Error::other)?;
+            states.entry(event.item.id).or_default().push(
+                serde_json::to_value(event.item.state)
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .into(),
+            );
+        }
+        Ok::<_, io::Error>(())
+    })
+    .await
+    .map_err(io::Error::other)?;
+    queue.shutdown().await;
+    result?;
+    let rows = queue.items();
+    for row in &rows {
+        if row.state != State::Done {
+            return Err(io::Error::other(
+                row.message
+                    .clone()
+                    .unwrap_or_else(|| "audio fixture failed".into()),
+            ));
+        }
+        if !row
+            .output
+            .as_ref()
+            .is_some_and(|output| output.strong_matches().unwrap_or(false))
+        {
+            return Err(io::Error::other("output identity mismatch"));
+        }
+    }
+    drop(queue);
+    let reopened = open()?;
+    if reopened.items().len() != 11 || reopened.items().iter().any(|row| row.state != State::Done) {
+        return Err(io::Error::other("audio history did not reopen"));
+    }
+    println!(
+        "{}",
+        serde_json::json!({"rows":rows,"states":states,"historyReopened":true})
+    );
+    Ok(())
+}

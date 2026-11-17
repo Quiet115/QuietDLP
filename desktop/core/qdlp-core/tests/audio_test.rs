@@ -65,3 +65,25 @@ fn kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates() 
         assert!(args.iter().any(|arg| arg == "-x"));
     }
 }
+#[test]
+fn alac_explicitly_sets_the_extract_audio_encoder_instead_of_the_container_default() {
+    for option in audio_options() {
+        let args = Quality {
+            kind: Kind::Audio,
+            audio_format: option.format.into(),
+            audio_bitrate: option.bitrate,
+            ..Default::default()
+        }
+        .arguments()
+        .unwrap();
+        let index = args.iter().position(|arg| arg == "--postprocessor-args");
+        if option.format == "alac" {
+            assert_eq!(
+                index.map(|i| args[i + 1].as_str()),
+                Some("ExtractAudio+ffmpeg_o:-c:a alac")
+            );
+        } else {
+            assert!(index.is_none());
+        }
+    }
+}

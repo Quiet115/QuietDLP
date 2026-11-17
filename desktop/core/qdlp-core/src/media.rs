@@ -84,6 +84,14 @@ impl Quality {
                 },
                 "--embed-metadata".into(),
             ]);
+            if self.audio_format == "alac" {
+                // The pinned engine drops its ALAC encoder option while applying audio quality.
+                // Scope the fixed override to extraction, leaving later metadata copies untouched.
+                args.extend([
+                    "--postprocessor-args".into(),
+                    "ExtractAudio+ffmpeg_o:-c:a alac".into(),
+                ]);
+            }
         } else {
             if self.height > 16384 {
                 return Err("invalid_video_height".into());
