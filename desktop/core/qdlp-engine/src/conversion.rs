@@ -41,6 +41,13 @@ fn read_locked(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 impl SelectedInput {
+    pub fn title(&self) -> String {
+        self.path
+            .file_stem()
+            .and_then(|v| v.to_str())
+            .unwrap_or("untitled")
+            .to_owned()
+    }
     pub fn from_native_selection(path: &Path) -> io::Result<Self> {
         if !path.is_absolute() || std::fs::symlink_metadata(path)?.file_type().is_symlink() {
             return Err(io::Error::other("invalid_local_input"));
@@ -176,6 +183,13 @@ impl ConversionService {
             .slots
             .try_acquire()
             .ok_or_else(|| io::Error::other("conversion_busy"))?;
+        self.snapshot_reserved(selected, permit).await
+    }
+    async fn snapshot_reserved(
+        &self,
+        selected: &SelectedInput,
+        permit: Permit,
+    ) -> io::Result<Snapshot> {
         let mut input = selected.lock()?;
         ensure_space(&self.0.work, selected.bytes)?;
         ensure_space(&self.0.destination, 0)?;
@@ -229,6 +243,22 @@ impl ConversionService {
         &self,
         selected: &SelectedInput,
         target_id: &str,
+        progress: impl FnMut(i32),
+        before_move: impl FnMut(&crate::storage::Publication) -> io::Result<()>,
+    ) -> io::Result<crate::storage::OwnedOutput> {
+        let permit = self
+            .0
+            .slots
+            .try_acquire()
+            .ok_or_else(|| io::Error::other("conversion_busy"))?;
+        self.convert_reserved(selected, target_id, permit, progress, before_move)
+            .await
+    }
+    pub(crate) async fn convert_reserved(
+        &self,
+        selected: &SelectedInput,
+        target_id: &str,
+        permit: Permit,
         mut progress: impl FnMut(i32),
         before_move: impl FnMut(&crate::storage::Publication) -> io::Result<()>,
     ) -> io::Result<crate::storage::OwnedOutput> {
@@ -236,7 +266,7 @@ impl ConversionService {
             .into_iter()
             .find(|target| target.id == target_id)
             .ok_or_else(|| io::Error::other("invalid_conversion_target"))?;
-        let snapshot = self.snapshot(selected).await?;
+        let snapshot = self.snapshot_reserved(selected, permit).await?;
         let result = self
             .convert_snapshot(&snapshot, target, &mut progress, before_move)
             .await;

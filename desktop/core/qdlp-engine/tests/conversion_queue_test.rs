@@ -1,0 +1,172 @@
+use qdlp_engine::{
+    conversion::SelectedInput,
+    queue::{Queue, State},
+};
+use std::{path::Path, time::Duration};
+mod common;
+
+fn queue(root: &Path) -> Queue {
+    let engine = Path::new(env!("CARGO_BIN_EXE_fake-engine")).to_owned();
+    Queue::open_with_conversion(
+        root.join("data"),
+        root.join("outputs"),
+        engine.clone(),
+        engine.clone(),
+        engine,
+        1,
+    )
+    .unwrap()
+}
+async fn finished(queue: &Queue, id: &str) {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if queue
+                .items()
+                .iter()
+                .any(|r| r.id == id && matches!(r.state, State::Done | State::Failed))
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+}
+#[tokio::test]
+async fn local_conversion_is_queued_journaled_and_reopened_without_a_read_grant() {
+    let root = common::directory("conversion-queue");
+    let source = root.join("Synthetic ü 🦀.mp4");
+    let bytes = include_bytes!("../../../spec/vectors/local-media.json");
+    std::fs::write(&source, bytes).unwrap();
+    let active = queue(&root);
+    let mut events = active.subscribe();
+    let id = active
+        .enqueue_conversion(
+            SelectedInput::from_native_selection(&source).unwrap(),
+            "a-mp3-192",
+        )
+        .unwrap();
+    assert_eq!(events.try_recv().unwrap().item.state, State::Queued);
+    finished(&active, &id).await;
+    let row = active.items().remove(0);
+    assert_eq!(row.state, State::Done, "{:?}", row.message);
+    assert_eq!(row.progress, 100.0);
+    assert!(row.output.as_ref().unwrap().strong_matches().unwrap());
+    assert!(row.pending_publication.is_none());
+    assert_eq!(std::fs::read(&source).unwrap(), bytes);
+    let stored = std::fs::read_to_string(root.join("data/queue.json")).unwrap();
+    assert!(!stored.contains(source.to_str().unwrap()));
+    assert!(!stored.contains("selected_input"));
+    active.shutdown().await;
+    assert_eq!(queue(&root).items()[0].state, State::Done);
+}
+async fn wait_for(queue: &Queue, id: &str, state: State) {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if queue.items().iter().any(|r| r.id == id && r.state == state)
+                && (state == State::Processing || queue.in_use() == 0)
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+}
+#[tokio::test]
+async fn restart_requires_a_new_native_selection_before_resuming_local_work() {
+    let root = common::directory("conversion-reselect");
+    let source = root.join("Synthetic.mp4");
+    let mut value: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../../spec/vectors/local-media.json")).unwrap();
+    value["hold"] = true.into();
+    std::fs::write(&source, value.to_string()).unwrap();
+    let active = queue(&root);
+    let id = active
+        .enqueue_conversion(
+            SelectedInput::from_native_selection(&source).unwrap(),
+            "a-mp3-192",
+        )
+        .unwrap();
+    wait_for(&active, &id, State::Processing).await;
+    active.pause(&id).await.unwrap();
+    wait_for(&active, &id, State::Paused).await;
+    active.shutdown().await;
+    drop(active);
+    let reopened = queue(&root);
+    assert_eq!(
+        reopened.items()[0].message.as_deref(),
+        Some("local_input_reselect")
+    );
+    assert_eq!(
+        reopened.resume(&id).unwrap_err().to_string(),
+        "local_input_reselect"
+    );
+    assert_eq!(reopened.items()[0].state, State::Paused);
+    value["hold"] = false.into();
+    std::fs::write(&source, value.to_string()).unwrap();
+    reopened
+        .reselect_conversion(&id, SelectedInput::from_native_selection(&source).unwrap())
+        .unwrap();
+    reopened.resume(&id).unwrap();
+    finished(&reopened, &id).await;
+    assert_eq!(reopened.items()[0].state, State::Done);
+    reopened.shutdown().await;
+}
+#[tokio::test]
+async fn downloads_and_conversions_share_slots_and_cancel_releases_local_authority() {
+    let root = common::directory("conversion-slots");
+    let source = root.join("Held synthetic.mp4");
+    let mut value: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../../spec/vectors/local-media.json")).unwrap();
+    value["hold"] = true.into();
+    let original = value.to_string();
+    std::fs::write(&source, &original).unwrap();
+    let active = queue(&root);
+    let first = active
+        .enqueue_conversion(
+            SelectedInput::from_native_selection(&source).unwrap(),
+            "a-mp3-192",
+        )
+        .unwrap();
+    wait_for(&active, &first, State::Processing).await;
+    let second = active
+        .enqueue_conversion(
+            SelectedInput::from_native_selection(&source).unwrap(),
+            "a-mp3-192",
+        )
+        .unwrap();
+    let download = active
+        .enqueue("https://example.test/media", Default::default())
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(active.in_use(), 1);
+    for id in [&second, &download] {
+        assert_eq!(
+            active
+                .items()
+                .into_iter()
+                .find(|r| &r.id == id)
+                .unwrap()
+                .state,
+            State::Queued
+        );
+    }
+    active.cancel(&second).await.unwrap();
+    active.cancel(&first).await.unwrap();
+    wait_for(&active, &first, State::Canceled).await;
+    assert_eq!(
+        active.resume(&first).unwrap_err().to_string(),
+        "local_input_reselect"
+    );
+    assert_eq!(
+        active.resume(&second).unwrap_err().to_string(),
+        "local_input_reselect"
+    );
+    active.shutdown().await;
+    assert_eq!(std::fs::read_to_string(source).unwrap(), original);
+    assert_eq!(std::fs::read_dir(root.join("outputs")).unwrap().count(), 0);
+    assert_eq!(active.in_use(), 0);
+}

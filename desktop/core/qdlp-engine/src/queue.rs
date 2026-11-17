@@ -1,4 +1,5 @@
 use crate::{
+    conversion::{ConversionService, SelectedInput},
     process::ManagedProcess,
     storage::{AtomicStore, OwnedOutput, Publication, publish_recorded, recover_publication},
 };
@@ -20,10 +21,20 @@ use tokio::sync::{broadcast, mpsc};
 pub enum State {
     Queued,
     Downloading,
+    Processing,
     Paused,
     Canceled,
     Done,
     Failed,
+}
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Job {
+    #[default]
+    Download,
+    Conversion {
+        target: String,
+    },
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Download {
@@ -31,6 +42,8 @@ pub struct Download {
     pub url: String,
     pub title: String,
     pub quality: Quality,
+    #[serde(default)]
+    pub job: Job,
     pub state: State,
     pub progress: f64,
     pub message: Option<String>,
@@ -61,6 +74,8 @@ struct Inner {
     engine: PathBuf,
     running: Mutex<HashMap<String, mpsc::Sender<Control>>>,
     slots: Gate,
+    conversions: Option<ConversionService>,
+    inputs: Mutex<HashMap<String, Arc<SelectedInput>>>,
     space: SpaceCheck,
     recovered: bool,
     cleanup_pending: bool,
@@ -138,10 +153,20 @@ impl Queue {
                     item.message = Some("interrupted".into());
                 }
             }
-            if matches!(item.state, State::Queued | State::Downloading) {
+            if matches!(
+                item.state,
+                State::Queued | State::Downloading | State::Processing
+            ) {
                 changed = true;
                 item.state = State::Paused;
                 item.message = Some("interrupted".into());
+            }
+            if matches!(item.job, Job::Conversion { .. })
+                && item.state == State::Paused
+                && item.pending_publication.is_none()
+            {
+                item.message = Some("local_input_reselect".into());
+                changed = true;
             }
         }
         if changed {
@@ -156,6 +181,8 @@ impl Queue {
             engine,
             running: Mutex::new(HashMap::new()),
             slots: Gate::new(parallel),
+            conversions: None,
+            inputs: Mutex::new(HashMap::new()),
             space: Arc::new(crate::space::status),
             recovered,
             cleanup_pending,
@@ -163,6 +190,25 @@ impl Queue {
             sequence: AtomicU64::new(0),
             events,
         })))
+    }
+    pub fn open_with_conversion(
+        data: PathBuf,
+        destination: PathBuf,
+        engine: PathBuf,
+        ffmpeg: PathBuf,
+        ffprobe: PathBuf,
+        parallel: usize,
+    ) -> io::Result<Self> {
+        let mut queue = Self::open(data.clone(), destination.clone(), engine, parallel)?;
+        let inner = Arc::get_mut(&mut queue.0).expect("new queue has one owner");
+        inner.conversions = Some(ConversionService::open(
+            ffmpeg,
+            ffprobe,
+            data.join("conversion-work"),
+            destination,
+            inner.slots.clone(),
+        )?);
+        Ok(queue)
     }
     pub fn subscribe(&self) -> broadcast::Receiver<QueueChange> {
         self.0.events.subscribe()
@@ -172,9 +218,19 @@ impl Queue {
     }
     pub fn cleanup_pending(&self) -> bool {
         self.0.cleanup_pending
+            || self
+                .0
+                .conversions
+                .as_ref()
+                .is_some_and(ConversionService::cleanup_pending)
     }
     pub fn quarantined_scratch(&self) -> bool {
         self.0.quarantined_scratch
+            || self
+                .0
+                .conversions
+                .as_ref()
+                .is_some_and(ConversionService::quarantined_scratch)
     }
     pub fn set_parallel(&self, parallel: usize) {
         self.0.slots.set_limit(parallel);
@@ -252,6 +308,7 @@ impl Queue {
                     title: url.clone(),
                     url,
                     quality,
+                    job: Job::Download,
                     state: State::Queued,
                     progress: 0.0,
                     message: None,
@@ -270,6 +327,105 @@ impl Queue {
         }
         self.start(id.clone(), false)?;
         Ok(id)
+    }
+    pub fn enqueue_conversion(
+        &self,
+        selected: SelectedInput,
+        target_id: &str,
+    ) -> io::Result<String> {
+        if self.0.conversions.is_none() {
+            return Err(io::Error::other("conversion_unavailable"));
+        }
+        let target = qdlp_core::processing::convert_targets()
+            .into_iter()
+            .find(|target| target.id == target_id)
+            .ok_or_else(|| io::Error::other("invalid_conversion_target"))?;
+        self.check_space()?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_nanos();
+        let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+        let item = Download {
+            id: id.clone(),
+            url: "quietdlp-convert:".into(),
+            title: selected.title(),
+            quality: target.quality,
+            job: Job::Conversion {
+                target: target_id.into(),
+            },
+            state: State::Queued,
+            progress: 0.0,
+            message: None,
+            output: None,
+            pending_publication: None,
+        };
+        {
+            let mut items = self
+                .0
+                .items
+                .lock()
+                .map_err(|_| io::Error::other("queue unavailable"))?;
+            let mut inputs = self
+                .0
+                .inputs
+                .lock()
+                .map_err(|_| io::Error::other("queue unavailable"))?;
+            let mut next = items.clone();
+            next.insert(0, item.clone());
+            self.0.store.save(&next)?;
+            inputs.insert(id.clone(), Arc::new(selected));
+            *items = next;
+            let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
+            let _ = self.0.events.send(QueueChange { sequence, item });
+        }
+        if let Err(error) = self.start(id.clone(), false) {
+            self.report_failure(&id, &error);
+            return Err(error);
+        }
+        Ok(id)
+    }
+    /// Replace only an explicit native read grant, never a stored/imported path.
+    pub fn reselect_conversion(&self, id: &str, selected: SelectedInput) -> io::Result<()> {
+        let running = self
+            .0
+            .running
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        if running.contains_key(id) {
+            return Err(io::Error::other("already_running"));
+        }
+        let mut items = self
+            .0
+            .items
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        let mut inputs = self
+            .0
+            .inputs
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        let index = items
+            .iter()
+            .position(|item| item.id == id)
+            .ok_or_else(|| io::Error::other("download not found"))?;
+        if !matches!(items[index].job, Job::Conversion { .. })
+            || !matches!(
+                items[index].state,
+                State::Paused | State::Failed | State::Canceled
+            )
+        {
+            return Err(io::Error::other("not_resumable"));
+        }
+        let mut next = items.clone();
+        next[index].title = selected.title();
+        self.0.store.save(&next)?;
+        inputs.insert(id.into(), Arc::new(selected));
+        let item = next[index].clone();
+        *items = next;
+        let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
+        let _ = self.0.events.send(QueueChange { sequence, item });
+        Ok(())
     }
     fn start(&self, id: String, resuming: bool) -> io::Result<()> {
         let (control_tx, control_rx) = mpsc::channel(2);
@@ -313,6 +469,16 @@ impl Queue {
                         return Ok(());
                     }
                     self.change(&id, |item| item.pending_publication = None, true)?;
+                }
+                if matches!(item.job, Job::Conversion { .. })
+                    && !self
+                        .0
+                        .inputs
+                        .lock()
+                        .map_err(|_| io::Error::other("queue unavailable"))?
+                        .contains_key(&id)
+                {
+                    return Err(io::Error::other("local_input_reselect"));
                 }
                 self.change(
                     &id,
@@ -371,6 +537,9 @@ impl Queue {
             .into_iter()
             .find(|v| v.id == id)
             .ok_or_else(|| io::Error::other("download not found"))?;
+        if let Job::Conversion { target } = &item.job {
+            return self.run_conversion(id, target, _permit, control).await;
+        }
         let work = self.0.stage.join(id);
         let url = web_url(&item.url).ok_or_else(|| io::Error::other("invalid_url"))?;
         fs::create_dir_all(&work)?;
@@ -459,18 +628,89 @@ impl Queue {
             true,
         )
     }
-    fn stop_state(&self, id: &str, control: Option<Control>) -> io::Result<()> {
+    async fn run_conversion(
+        &self,
+        id: &str,
+        target: &str,
+        permit: qdlp_core::gate::Permit,
+        mut control: mpsc::Receiver<Control>,
+    ) -> io::Result<()> {
+        let service = self
+            .0
+            .conversions
+            .as_ref()
+            .ok_or_else(|| io::Error::other("conversion_unavailable"))?;
+        let selected = self
+            .0
+            .inputs
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?
+            .get(id)
+            .cloned()
+            .ok_or_else(|| io::Error::other("local_input_reselect"))?;
         self.change(
             id,
             |item| {
-                item.state = if matches!(control, Some(Control::Pause)) {
+                item.state = State::Processing;
+                item.message = None;
+            },
+            true,
+        )?;
+        let mut last = std::time::Instant::now();
+        let output = tokio::select! {
+            result = service.convert_reserved(&selected, target, permit, |progress| {
+                if last.elapsed().as_millis() >= 100 {
+                    let _ = self.change(id, |item| item.progress = f64::from(progress.max(0)), false);
+                    last = std::time::Instant::now();
+                }
+            }, |publication| self.change(id, |item| item.pending_publication = Some(publication.clone()), true)) => result?,
+            request = control.recv() => { self.stop_state(id, request)?; return Ok(()); }
+        };
+        self.change(
+            id,
+            |item| {
+                item.title = output
+                    .path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned();
+                item.state = State::Done;
+                item.progress = 100.0;
+                item.message = output.warning_key().map(str::to_owned);
+                item.output = Some(output);
+                item.pending_publication = None;
+            },
+            true,
+        )?;
+        self.0
+            .inputs
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?
+            .remove(id);
+        Ok(())
+    }
+    fn stop_state(&self, id: &str, control: Option<Control>) -> io::Result<()> {
+        let paused = matches!(control, Some(Control::Pause));
+        self.change(
+            id,
+            |item| {
+                item.state = if paused {
                     State::Paused
                 } else {
                     State::Canceled
                 };
             },
             true,
-        )
+        )?;
+        if !paused {
+            self.0
+                .inputs
+                .lock()
+                .map_err(|_| io::Error::other("queue unavailable"))?
+                .remove(id);
+        }
+        Ok(())
     }
     fn check_space(&self) -> io::Result<()> {
         for path in [&self.0.destination, &self.0.stage] {
@@ -556,6 +796,7 @@ mod tests {
             url: "https://example.test/a".into(),
             title: "T".into(),
             quality: Quality::default(),
+            job: Job::Download,
             state: State::Downloading,
             progress: 99.,
             message: None,
