@@ -1,6 +1,10 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function startupFailure(snapshot){
+  if(!snapshot||!Object.hasOwn(snapshot,'startupError'))return null;
+  return snapshot.startupError==='startup_data_newer'?'startup_data_newer':'startup_data_unavailable';
+}
 export function incomingView(current,batch){if(!Number.isSafeInteger(batch?.sequence)||batch.sequence<current.sequence||!Array.isArray(batch.urls))return current;const pending=batch.urls.slice();return {link:current.link.trim()?current.link:(pending[0]??''),pending,error:batch.error??null,sequence:batch.sequence};}
 export const afterSubmittedLink=(current,submitted)=>current.trim()===submitted.trim()?'':current;
 export function rowActions(item){if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];if(['paused','failed','canceled'].includes(item.state))return [item.job?.kind==='conversion'&&!item.pending_publication?'reselectLocalFile':'resume',...(!item.pending_publication&&item.state!=='canceled'?['cancel']:[])];return [];}

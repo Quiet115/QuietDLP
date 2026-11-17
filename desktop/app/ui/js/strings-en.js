@@ -1,4 +1,5 @@
 export default {
+  startupBlocked:'QuietDLP could not open its data',startup_data_unavailable:'The data or their backup could not be opened safely. Processing and settings changes are blocked.',startup_data_newer:'These data were saved by a newer version. Close this app and use that version. The stored files have been preserved.',startupRecovery:'Close the app and keep its data and backup files. Repair the installation or restore a verified backup before trying again.',
   local_input_held:'This drive has no stable file identifier. The original stays open for reading and cannot be changed or moved until you clear the selection, finish, or cancel the task. A paused task keeps this read lock until you cancel or close the app.',
   publication_pending:'Recover the pending saved file before cancelling this work.',
   conversionResume:'Resume: {title}',

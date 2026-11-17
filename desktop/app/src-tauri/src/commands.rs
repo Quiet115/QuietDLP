@@ -6,13 +6,34 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 pub struct Application {
-    pub queue: Queue,
+    services: Result<Services, &'static str>,
+}
+struct Services {
+    queue: Queue,
     probes: qdlp_engine::probe::ProbeService,
     settings: Mutex<Settings>,
     settings_store: AtomicStore,
     recovered_settings: bool,
     local: crate::local::Selections,
     integrity: crate::integrity::Bundle,
+}
+impl Application {
+    fn open(data: PathBuf, engines: PathBuf, destination: PathBuf) -> Self {
+        let services = open_services(data, engines, destination).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::Unsupported {
+                "startup_data_newer"
+            } else {
+                "startup_data_unavailable"
+            }
+        });
+        Self { services }
+    }
+    fn ready(&self) -> Result<&Services, String> {
+        self.services.as_ref().map_err(|key| (*key).to_owned())
+    }
+    pub fn queue(&self) -> Option<&Queue> {
+        self.services.as_ref().ok().map(|state| &state.queue)
+    }
 }
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -40,6 +61,10 @@ pub fn snapshot(
     state: tauri::State<'_, Application>,
 ) -> Result<serde_json::Value, String> {
     crate::access::require_main(&window)?;
+    let state = match state.ready() {
+        Ok(services) => services,
+        Err(key) => return Ok(serde_json::json!({"startupError":key})),
+    };
     let queue = state.queue.snapshot();
     Ok(
         serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
@@ -53,6 +78,7 @@ pub async fn probe_link(
     state: tauri::State<'_, Application>,
 ) -> Result<qdlp_engine::probe::ProbeInfo, String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     state.integrity.ensure().await?;
     state
         .probes
@@ -75,6 +101,7 @@ pub async fn enqueue(
     state: tauri::State<'_, Application>,
 ) -> Result<String, String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     state.integrity.ensure().await?;
     state.queue.enqueue(&url, quality).map_err(failure)
 }
@@ -99,6 +126,7 @@ pub async fn pick_local_input(
     state: tauri::State<'_, Application>,
 ) -> Result<Option<LocalChoice>, String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     let _picking = state.local.begin_pick()?;
     let (send, receive) = tokio::sync::oneshot::channel();
     window
@@ -164,6 +192,7 @@ pub fn clear_local_input(
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     state.local.clear(&token)
 }
 #[tauri::command]
@@ -174,6 +203,7 @@ pub async fn enqueue_local(
     state: tauri::State<'_, Application>,
 ) -> Result<String, String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     state.integrity.ensure().await?;
     let selected = state.local.get(&token)?;
     let id = state
@@ -191,6 +221,7 @@ pub async fn reselect_local(
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     state.integrity.ensure().await?;
     state
         .queue
@@ -206,6 +237,7 @@ pub async fn pause(
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     state.queue.pause(&id).await.map_err(failure)
 }
 #[tauri::command]
@@ -215,6 +247,7 @@ pub async fn cancel(
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     state.queue.cancel(&id).await.map_err(failure)
 }
 #[tauri::command]
@@ -224,6 +257,7 @@ pub async fn resume(
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     state.integrity.ensure().await?;
     state.queue.resume(&id).map_err(failure)
 }
@@ -234,6 +268,7 @@ pub fn save_settings(
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
     crate::access::require_main(&window)?;
+    let state = state.ready()?;
     let mut current = state.settings.lock().map_err(failure)?;
     let next = current.updated(&values).map_err(failure)?;
     state
@@ -250,19 +285,16 @@ fn data_directory(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error
     }
     Ok(app.path().app_data_dir()?)
 }
-pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let data = data_directory(app)?;
+fn open_services(
+    data: PathBuf,
+    engines: PathBuf,
+    destination: PathBuf,
+) -> std::io::Result<Services> {
     let settings_store = AtomicStore::new(&data, "settings")?;
     let loaded_settings = settings_store.load::<Settings>()?;
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
     let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
-    let engines = app.path().resource_dir()?.join("engines");
     let engine = engines.join("yt-dlp.exe");
-    let destination = if app.state::<crate::startup::Startup>().data.is_some() {
-        data.join("outputs")
-    } else {
-        app.path().video_dir()?.join("QuietDLP")
-    };
     let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), data.join("probe-work"))?;
     let queue = Queue::open_with_conversion(
         data.join("data"),
@@ -272,7 +304,38 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         engines.join("ffprobe.exe"),
         settings.max_parallel(),
     )?;
-    let mut updates = queue.subscribe();
+    Ok(Services {
+        queue,
+        probes,
+        settings: Mutex::new(settings),
+        settings_store,
+        recovered_settings,
+        local: crate::local::Selections::default(),
+        integrity: crate::integrity::Bundle::new(engines),
+    })
+}
+pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let locations = (|| -> Result<_, Box<dyn std::error::Error>> {
+        let data = data_directory(app)?;
+        let engines = app.path().resource_dir()?.join("engines");
+        let destination = if app.state::<crate::startup::Startup>().data.is_some() {
+            data.join("outputs")
+        } else {
+            app.path().video_dir()?.join("QuietDLP")
+        };
+        Ok((data, engines, destination))
+    })();
+    let state = match locations {
+        Ok((data, engines, destination)) => Application::open(data, engines, destination),
+        Err(_) => Application {
+            services: Err("startup_data_unavailable"),
+        },
+    };
+    let updates = state.queue().map(Queue::subscribe);
+    app.manage(state);
+    let Some(mut updates) = updates else {
+        return Ok(());
+    };
     let handle = app.handle().clone();
     tauri::async_runtime::spawn(async move {
         loop {
@@ -282,22 +345,101 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
                     updates = updates.resubscribe();
-                    if let Some(state) = handle.try_state::<Application>() {
-                        let _ = handle.emit_to("main", "queue-reset", state.queue.snapshot());
+                    if let Some(state) = handle.try_state::<Application>()
+                        && let Some(queue) = state.queue()
+                    {
+                        let _ = handle.emit_to("main", "queue-reset", queue.snapshot());
                     }
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }
     });
-    app.manage(Application {
-        queue,
-        probes,
-        settings: Mutex::new(settings),
-        settings_store,
-        recovered_settings,
-        local: crate::local::Selections::default(),
-        integrity: crate::integrity::Bundle::new(engines),
-    });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        fs,
+        sync::atomic::{AtomicU64, Ordering},
+    };
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    fn fixture() -> PathBuf {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
+        fs::create_dir_all(&root).unwrap();
+        let directory = root.join(format!(
+            "boot-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&directory).unwrap();
+        directory
+    }
+    #[test]
+    fn failed_setup_keeps_damaged_settings_and_backup_and_exposes_no_services() {
+        let root = fixture();
+        fs::write(
+            root.join("settings.json"),
+            "damaged synthetic private content",
+        )
+        .unwrap();
+        fs::write(root.join("settings.bak"), "also damaged").unwrap();
+        let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+        assert_eq!(
+            app.ready().err().as_deref(),
+            Some("startup_data_unavailable")
+        );
+        assert!(app.queue().is_none());
+        assert_eq!(
+            fs::read_to_string(root.join("settings.json")).unwrap(),
+            "damaged synthetic private content"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("settings.bak")).unwrap(),
+            "also damaged"
+        );
+        assert!(!root.join("data/queue.json").exists());
+    }
+    #[test]
+    fn failed_setup_preserves_future_settings_or_queue_without_defaulting_or_downgrading() {
+        for queue in [false, true] {
+            let root = fixture();
+            let location = if queue {
+                root.join("data")
+            } else {
+                root.clone()
+            };
+            fs::create_dir_all(&location).unwrap();
+            let name = if queue { "queue" } else { "settings" };
+            let path = location.join(format!("{name}.json"));
+            let backup = location.join(format!("{name}.bak"));
+            let bytes = b"{\"version\":999,\"value\":\"future synthetic data\"}";
+            fs::write(&path, bytes).unwrap();
+            fs::write(&backup, b"{\"version\":1,\"value\":[]}").unwrap();
+            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            assert_eq!(app.ready().err().as_deref(), Some("startup_data_newer"));
+            assert!(app.queue().is_none());
+            assert_eq!(fs::read(path).unwrap(), bytes);
+            assert_eq!(fs::read(backup).unwrap(), b"{\"version\":1,\"value\":[]}");
+        }
+    }
+    #[test]
+    fn failed_setup_recovers_a_valid_backup_and_fresh_data_can_start() {
+        for recovered in [false, true] {
+            let root = fixture();
+            if recovered {
+                let store = AtomicStore::new(&root, "settings").unwrap();
+                store.save(&Settings::default()).unwrap();
+                store.save(&Settings::default()).unwrap();
+                fs::write(root.join("settings.json"), b"damaged").unwrap();
+            }
+            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            let services = app.ready().unwrap();
+            assert_eq!(services.recovered_settings, recovered);
+            assert!(app.queue().is_some());
+            assert!(services.queue.items().is_empty());
+        }
+    }
 }

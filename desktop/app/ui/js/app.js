@@ -1,9 +1,11 @@
 import {languages,defaults,palettes,REGISTRY,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions} from './model.js';
 import {createConversion} from './conversion.js';
+import {startupFailure} from './model.js';
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',format='m4a',link='';
 let probeBusy=false,inspection=null;
 let downloadsView=null,queueSequence=-1,refreshingQueue=false;
+let startupError=null;
 let incomingPending=[],incomingError=null,incomingSequence=-1,readingIncoming=false,incomingAgain=false,incomingAcknowledgements=0,submitting=false;
 const rowModels=new WeakMap();
 const root=document.querySelector('#app'),status=document.querySelector('#status');
@@ -26,6 +28,14 @@ async function acknowledgeIncoming(url){incomingAcknowledgements++;try{const bat
 async function clearCurrentLink(){if(submitting||incomingAcknowledgements)return;const address=link.trim();link='';inspection=null;render();document.querySelector('#control-link')?.focus({preventScroll:true});await acknowledgeIncoming(address||null);}
 async function inspectLink(){if(probeBusy||!link.trim())return;const requested=link.trim();probeBusy=true;render();const result=await action('probe_link',{url:requested,playlist:false});probeBusy=false;if(result&&link.trim()===requested){inspection={url:requested,info:result};if(height!=='0'&&!availableVideoHeights(result).includes(Number(height)))height='0';}render();if(document.activeElement===document.body)document.querySelector('#inspect-link')?.focus();}
 function renderApp(){downloadsView?.observer.disconnect();downloadsView=null;theme();root.replaceChildren();
+  if(startupError){
+    root.append(el('main',{class:'startup-error'},[
+      el('h1',{text:t('app')}),el('h2',{text:t('startupBlocked')}),
+      el('p',{role:'alert',text:t(startupError)}),el('p',{text:t('startupRecovery')}),
+      label('language',select([['en','English'],['es','Español']],settings.language,value=>{settings.language=value;render();})),
+    ]));
+    return;
+  }
   const header=el('header',{},[el('div',{class:'brand'},[el('h1',{text:t('app')})]),el('div',{class:'actions'},[button(t(settings.advanced?'advanced':'simple'),()=>persist('advanced',!settings.advanced),{id:'mode-button'}),button(t('settings'),()=>{page='settings';render();},{id:'settings-button','aria-current':page==='settings'?'page':'false'})])]);
   const url=el('input',{type:'url',value:link,placeholder:t('linkHint'),oninput:event=>editLink(event.target.value),onkeydown:event=>{if(event.key==='Enter')download();}});
   const bar=el('section',{class:'inputbar'},[label('link',url),label('quality',heightControl()),label('mediaType',select([['video',t('video')],['audio',t('audio')]],kind,value=>{kind=value;render();})),button(t(probeBusy?'inspecting':'inspectLink'),inspectLink,{id:'inspect-link',disabled:probeBusy||!link.trim()}),button(t('download'),download,{id:'download-link',class:'primary',disabled:submitting||!link.trim()}),button(t('clearLink'),clearCurrentLink,{id:'clear-link',disabled:submitting||incomingAcknowledgements>0||!link.trim()})]);
@@ -77,4 +87,4 @@ function renderSettingsResults(target){target.replaceChildren();if(query){const 
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 document.addEventListener('dragover',event=>event.preventDefault());document.addEventListener('drop',event=>{event.preventDefault();link=event.dataTransfer.getData('text/uri-list')||event.dataTransfer.getData('text/plain');render();});
 render();
-if(invoke){await window.__TAURI__.event.listen('queue-item-changed',event=>receiveChange(event.payload));await window.__TAURI__.event.listen('queue-reset',event=>receiveSnapshot(event.payload));await window.__TAURI__.event.listen('launch-links-available',()=>void readIncoming());const initial=await action('snapshot');if(initial){settings={...defaults,...initial.settings};receiveSnapshot(initial);render();status.textContent=[initial.recoveredBackup?'backup_recovered':null,initial.cleanupPending?'probe_cleanup_failed':null,initial.quarantinedScratch?'scratch_quarantined':null].filter(Boolean).map(t).join(' ');}await readIncoming();}
+if(invoke){await window.__TAURI__.event.listen('queue-item-changed',event=>receiveChange(event.payload));await window.__TAURI__.event.listen('queue-reset',event=>receiveSnapshot(event.payload));await window.__TAURI__.event.listen('launch-links-available',()=>void readIncoming());const initial=await action('snapshot');if(initial){startupError=startupFailure(initial);if(startupError){render();}else{settings={...defaults,...initial.settings};receiveSnapshot(initial);render();status.textContent=[initial.recoveredBackup?'backup_recovered':null,initial.cleanupPending?'probe_cleanup_failed':null,initial.quarantinedScratch?'scratch_quarantined':null].filter(Boolean).map(t).join(' ');await readIncoming();}}}

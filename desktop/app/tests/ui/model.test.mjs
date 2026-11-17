@@ -2,6 +2,15 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {normalize,searchEntries} from '../../ui/js/model.js';
 import {incomingView,afterSubmittedLink} from '../../ui/js/model.js';
+import {startupFailure} from '../../ui/js/model.js';
+
+test('startup failure accepts only known keys and never exposes stored content',()=>{
+  assert.equal(startupFailure({startupError:'startup_data_newer'}),'startup_data_newer');
+  assert.equal(startupFailure({startupError:'startup_data_unavailable'}),'startup_data_unavailable');
+  for(const value of ['synthetic private content',{},null,3])assert.equal(startupFailure({startupError:value}),'startup_data_unavailable');
+  for(const value of [{items:[]},null,undefined])assert.equal(startupFailure(value),null);
+  for(const key of ['startup_data_newer','startup_data_unavailable','startupBlocked','startupRecovery'])for(const strings of Object.values(languages))assert.ok(strings[key]);
+});
 test('conversions stay in the active queue and announce processing progress',()=>{const before={id:'convert',title:'Synthetic',state:'processing',progress:1},after={...before,progress:26};assert.deepEqual(visibleRows([before],'queue'),[before]);assert.deepEqual(visibleRows([before],'history'),[]);assert.deepEqual(downloadAnnouncement(before,after),{title:'Synthetic',percent:25});});
 test('incoming snapshots preserve a typed draft and pending links until a successful submission',()=>{const current={link:'',pending:[],sequence:-1,error:null},batch={urls:['https://example.test/a','https://example.test/b'],error:null,sequence:1};const initial=incomingView(current,batch);assert.equal(initial.link,batch.urls[0]);assert.deepEqual(initial.pending,batch.urls);assert.equal(incomingView({...initial,link:'https://typed.test/'},batch).link,'https://typed.test/');assert.equal(afterSubmittedLink('https://typed.test/','https://example.test/a'),'https://typed.test/');assert.equal(afterSubmittedLink(' https://example.test/a ','https://example.test/a'),'');assert.equal(incomingView(current,{urls:[],error:'incoming_links_limit',sequence:2}).error,'incoming_links_limit');assert.deepEqual(batch.urls,['https://example.test/a','https://example.test/b']);});
 test('an older incoming response cannot restore an acknowledged link',()=>{const current={link:'https://example.test/b',pending:['https://example.test/b'],error:null,sequence:3};assert.equal(incomingView(current,{urls:['https://example.test/a','https://example.test/b'],sequence:2}),current);});

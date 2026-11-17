@@ -48,7 +48,9 @@ fn main() {
         .run(|handle, event| {
             if let tauri::RunEvent::ExitRequested { api, .. } = event {
                 let state = handle.state::<commands::Application>();
-                let queue = state.queue.clone();
+                let Some(queue) = state.queue().cloned() else {
+                    return;
+                };
                 if queue.items().iter().any(|item| {
                     matches!(
                         item.state,
