@@ -38,6 +38,9 @@ impl ProbeService {
     pub fn cleanup_pending(&self) -> bool {
         self.0.scratch.cleanup_pending()
     }
+    pub fn quarantined_scratch(&self) -> bool {
+        self.0.scratch.quarantined()
+    }
     pub async fn inspect(&self, address: &str, mode: ProbeMode) -> io::Result<ProbeInfo> {
         let _permit = self
             .0

@@ -1,6 +1,51 @@
 use qdlp_engine::scratch::ScratchPool;
 use std::fs;
 mod common;
+#[tokio::test]
+async fn unreadable_ownership_records_preserve_files_without_blocking_new_processes() {
+    let root = common::directory("scratch-corrupt");
+    let scratch = root.join(".engine-temp");
+    fs::create_dir(&scratch).unwrap();
+    for (id, bytes) in [
+        ("probe-empty", Vec::new()),
+        ("probe-invalid", b"invalid json".to_vec()),
+        (
+            "probe-unknown",
+            b"{\"app\":\"other\",\"format\":99}".to_vec(),
+        ),
+    ] {
+        fs::create_dir(scratch.join(id)).unwrap();
+        fs::write(scratch.join(id).join("preserve"), b"preserve").unwrap();
+        fs::write(scratch.join(format!("{id}.owner")), bytes).unwrap();
+    }
+    let pool = ScratchPool::open(scratch.clone()).unwrap();
+    assert!(
+        !pool.cleanup_pending(),
+        "untrusted records must not block all processing"
+    );
+    assert!(pool.quarantined());
+    pool.create().unwrap().finish().unwrap();
+    let (sender, mut lines) = tokio::sync::mpsc::channel(16);
+    let mut child = qdlp_engine::process::ManagedProcess::spawn(
+        std::path::Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        &["args".into(), "safe".into()],
+        &root,
+        sender,
+    )
+    .unwrap();
+    assert!(child.wait().await.unwrap().success());
+    assert_eq!(lines.recv().await.unwrap(), "[\"safe\"]");
+    for id in ["probe-empty", "probe-invalid", "probe-unknown"] {
+        assert_eq!(
+            fs::read(scratch.join(id).join("preserve")).unwrap(),
+            b"preserve"
+        );
+        assert!(!scratch.join(format!("{id}.owner")).exists());
+    }
+    let reopened = ScratchPool::open(scratch).unwrap();
+    assert!(!reopened.cleanup_pending());
+    assert!(reopened.quarantined());
+}
 #[cfg(windows)]
 #[test]
 fn a_replacement_at_a_registered_path_is_preserved_even_with_the_old_record() {
@@ -14,7 +59,8 @@ fn a_replacement_at_a_registered_path_is_preserved_even_with_the_old_record() {
     assert!(work.finish().is_err());
     assert!(path.join("replacement.txt").exists());
     let reopened = ScratchPool::open(root).unwrap();
-    assert!(reopened.cleanup_pending());
+    assert!(!reopened.cleanup_pending());
+    assert!(reopened.quarantined());
     assert!(path.join("replacement.txt").exists());
 }
 #[test]

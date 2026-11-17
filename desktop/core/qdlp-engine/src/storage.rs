@@ -372,7 +372,7 @@ fn copy_new(source: &Path, destination: &Path) -> io::Result<()> {
     result
 }
 
-fn move_new(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn move_new(from: &Path, to: &Path) -> io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;

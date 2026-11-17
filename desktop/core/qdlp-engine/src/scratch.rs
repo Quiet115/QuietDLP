@@ -20,6 +20,7 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 pub struct ScratchPool {
     root: PathBuf,
     pending: Arc<AtomicBool>,
+    quarantined: Arc<AtomicBool>,
 }
 pub struct ScratchDirectory {
     root: PathBuf,
@@ -27,6 +28,7 @@ pub struct ScratchDirectory {
     path: PathBuf,
     record: Option<File>,
     pending: Arc<AtomicBool>,
+    quarantined: Arc<AtomicBool>,
     finished: bool,
 }
 fn options() -> OpenOptions {
@@ -49,10 +51,18 @@ impl ScratchPool {
         let pool = Self {
             root,
             pending: Arc::new(AtomicBool::new(false)),
+            quarantined: Arc::new(AtomicBool::new(false)),
         };
         for entry in fs::read_dir(&pool.root)? {
             let entry = entry?;
             let name = entry.file_name();
+            if name
+                .to_str()
+                .is_some_and(|name| name.starts_with(".quarantine-probe-"))
+            {
+                pool.quarantined.store(true, Ordering::Relaxed);
+                continue;
+            }
             let Some(id) = name
                 .to_str()
                 .and_then(|n| n.strip_suffix(".owner"))
@@ -60,14 +70,22 @@ impl ScratchPool {
             else {
                 continue;
             };
-            if cleanup(&pool.root, id, true).is_err() {
-                pool.pending.store(true, Ordering::Relaxed);
+            if let Err(error) = cleanup(&pool.root, id, true) {
+                if error.kind() == io::ErrorKind::InvalidData && quarantine(&pool.root, id).is_ok()
+                {
+                    pool.quarantined.store(true, Ordering::Relaxed);
+                } else {
+                    pool.pending.store(true, Ordering::Relaxed);
+                }
             }
         }
         Ok(pool)
     }
     pub fn cleanup_pending(&self) -> bool {
         self.pending.load(Ordering::Relaxed)
+    }
+    pub fn quarantined(&self) -> bool {
+        self.quarantined.load(Ordering::Relaxed)
     }
     pub fn create(&self) -> io::Result<ScratchDirectory> {
         loop {
@@ -112,6 +130,7 @@ impl ScratchPool {
                 path,
                 record: Some(record),
                 pending: self.pending.clone(),
+                quarantined: self.quarantined.clone(),
                 finished: false,
             });
         }
@@ -135,7 +154,14 @@ impl ScratchDirectory {
                 Ok(())
             }
             Err(error) => {
-                self.pending.store(true, Ordering::Relaxed);
+                if error.kind() == io::ErrorKind::InvalidData
+                    && quarantine(&self.root, &self.id).is_ok()
+                {
+                    self.quarantined.store(true, Ordering::Relaxed);
+                    self.finished = true;
+                } else {
+                    self.pending.store(true, Ordering::Relaxed);
+                }
                 Err(error)
             }
         }
@@ -157,7 +183,10 @@ fn cleanup(root: &Path, id: &str, skip_active: bool) -> io::Result<()> {
         Err(e) => return Err(e),
     };
     if !metadata.file_type().is_file() || metadata.file_type().is_symlink() {
-        return Err(io::Error::other("invalid scratch record"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid scratch record",
+        ));
     }
     let mut record = match options().open(&owner) {
         Ok(record) => record,
@@ -167,11 +196,18 @@ fn cleanup(root: &Path, id: &str, skip_active: bool) -> io::Result<()> {
     let mut bytes = Vec::new();
     (&mut record).take(4097).read_to_end(&mut bytes)?;
     if bytes.len() > 4096 {
-        return Err(io::Error::other("scratch record too large"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "scratch record too large",
+        ));
     }
-    let ownership: Owner = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
+    let ownership: Owner = serde_json::from_slice(&bytes)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "unreadable scratch record"))?;
     if ownership.app != MAGIC || ownership.format != 1 {
-        return Err(io::Error::other("scratch ownership record changed"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "scratch ownership record changed",
+        ));
     }
     let path = root.join(id);
     match fs::symlink_metadata(&path) {
@@ -181,7 +217,10 @@ fn cleanup(root: &Path, id: &str, skip_active: bool) -> io::Result<()> {
                 || path.canonicalize()?.parent() != Some(root)
                 || crate::storage::identity(&path)? != Some(ownership.identity)
             {
-                return Err(io::Error::other("invalid scratch directory"));
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "invalid scratch directory",
+                ));
             }
             fs::remove_dir_all(&path)?;
         }
@@ -194,4 +233,23 @@ fn cleanup(root: &Path, id: &str, skip_active: bool) -> io::Result<()> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e),
     }
+}
+/// Move only the untrusted record aside; its associated directory is never touched.
+fn quarantine(root: &Path, id: &str) -> io::Result<()> {
+    if root.canonicalize()? != root {
+        return Err(io::Error::other("scratch root changed"));
+    }
+    let source = root.join(format!("{id}.owner"));
+    for _ in 0..1000 {
+        let destination = root.join(format!(
+            ".quarantine-{id}-{}",
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        match crate::storage::move_new(&source, &destination) {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::other("scratch quarantine collisions"))
 }

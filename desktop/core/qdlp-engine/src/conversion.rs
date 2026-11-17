@@ -166,6 +166,9 @@ impl ConversionService {
     pub fn cleanup_pending(&self) -> bool {
         self.0.scratch.cleanup_pending()
     }
+    pub fn quarantined_scratch(&self) -> bool {
+        self.0.scratch.quarantined()
+    }
     async fn snapshot(&self, selected: &SelectedInput) -> io::Result<Snapshot> {
         let permit = self
             .0

@@ -64,6 +64,7 @@ struct Inner {
     space: SpaceCheck,
     recovered: bool,
     cleanup_pending: bool,
+    quarantined_scratch: bool,
     sequence: AtomicU64,
     events: broadcast::Sender<QueueChange>,
 }
@@ -87,6 +88,7 @@ impl Queue {
         fs::create_dir_all(&stage)?;
         let canonical_stage = stage.canonicalize()?;
         let mut cleanup_pending = false;
+        let mut quarantined_scratch = false;
         let mut changed = false;
         let mut known = std::collections::HashSet::new();
         for item in &mut items {
@@ -104,10 +106,13 @@ impl Queue {
                     }
                     let cache = work.join(".engine-temp");
                     match fs::symlink_metadata(&cache) {
-                        Ok(_) => {
-                            cleanup_pending |= crate::scratch::ScratchPool::open(cache)
-                                .map_or(true, |pool| pool.cleanup_pending())
-                        }
+                        Ok(_) => match crate::scratch::ScratchPool::open(cache) {
+                            Ok(pool) => {
+                                cleanup_pending |= pool.cleanup_pending();
+                                quarantined_scratch |= pool.quarantined();
+                            }
+                            Err(_) => cleanup_pending = true,
+                        },
                         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
                         Err(_) => cleanup_pending = true,
                     }
@@ -154,6 +159,7 @@ impl Queue {
             space: Arc::new(crate::space::status),
             recovered,
             cleanup_pending,
+            quarantined_scratch,
             sequence: AtomicU64::new(0),
             events,
         })))
@@ -166,6 +172,9 @@ impl Queue {
     }
     pub fn cleanup_pending(&self) -> bool {
         self.0.cleanup_pending
+    }
+    pub fn quarantined_scratch(&self) -> bool {
+        self.0.quarantined_scratch
     }
     pub fn set_parallel(&self, parallel: usize) {
         self.0.slots.set_limit(parallel);
