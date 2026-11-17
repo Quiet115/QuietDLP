@@ -142,6 +142,23 @@ pub struct SubtitleTrack {
     pub name: String,
     pub auto: bool,
 }
+impl SubtitleTrack {
+    /// Compatibility label used by Android's portable subtitle model.
+    pub fn label(&self) -> String {
+        if self.auto {
+            format!("{} (auto)", self.name)
+        } else {
+            self.name.clone()
+        }
+    }
+}
+pub const SUBTITLE_FILE_EXTENSIONS: &[&str] = &["srt", "vtt", "ass", "ttml", "lrc"];
+pub fn subtitle_arguments(choice: Option<&SubtitleChoice>) -> Result<Vec<String>, String> {
+    choice.map_or_else(|| Ok(Vec::new()), SubtitleChoice::arguments)
+}
+pub fn subtitle_container(choice: Option<&SubtitleChoice>) -> &'static str {
+    choice.map_or("mp4", SubtitleChoice::container)
+}
 pub fn language_of(code: &str) -> String {
     code.trim_end_matches("-orig")
         .split('-')
@@ -229,6 +246,21 @@ pub fn subtitle_preselect(
         }
     }
     vec![]
+}
+pub const DEFAULT_CATEGORIES: &[&str] = &["sponsor", "selfpromo", "interaction"];
+pub fn sponsor_mode(id: Option<&str>) -> Option<&'static str> {
+    match id {
+        Some("remove") => Some("remove"),
+        Some("mark") => Some("mark"),
+        _ => None,
+    }
+}
+pub fn chapter_mode(id: Option<&str>) -> &'static str {
+    match id {
+        Some("embed") => "embed",
+        Some("split") => "split",
+        _ => "off",
+    }
 }
 pub const CATEGORIES: &[&str] = &[
     "sponsor",

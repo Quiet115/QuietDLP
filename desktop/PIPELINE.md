@@ -82,7 +82,7 @@ Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior l
 - Dudas abiertas:
   - Dependencia directa rustls propuesta a Claude 20:41, sin respuesta aún. No añadir proveedor nuevo mientras tanto.
 - A medias:
-  - M3: completar matriz de casos Kotlin, especialmente subtítulos y preferencias; después conectar perfiles/ajustes.
+  - M3: completar matriz global de casos Kotlin; subtítulos, SponsorBlock y preferencias portables contrastados (M3-CASOS.md), aún sin conexión de producto. Después conectar perfiles/ajustes.
   - M5: revisar texto largo/acciones en filas fijas de 88 px al 200 %. Riesgo observado leyendo CSS, sin recorrido nativo todavía.
   - M8: Tauri recorre todo frontendDist, incluido ui/tests; comprobar y limitar los assets de producto. Lectura de código, no inspección del paquete final aún.
   - M7: inventory.mjs sobrescribe los estados curados de features.csv si se vuelve a ejecutar; protegerlos antes de usarlo de nuevo. Detectado por lectura, no se ejecutó sobre la matriz actual.
@@ -140,3 +140,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control ejecutado a las 10:07 Bogotá: `tools/check.ps1 -Shell`, 28 pruebas Rust y 9 Node correctas, compilación release correcta. Cola real con clip original, publicación y reapertura del historial comprobadas sin UI. Versionado de motores y DPAPI sintético probados; conexión al producto pendiente.
 - Control hasta las 11:00 Bogotá: 52 pruebas Rust, 9 del modelo UI y 3 de política de publicación correctas; ensayo del actualizador oficial con firma de prueba correcto por separado. Manifiesto único comprobado. Instalador de cuatro motores de 101,50 MiB generado, sin instalar; aún no incluye el último diario de publicación. Galería localizada en su nueva sede oficial, hash y versión comprobados. Todos los hitos siguen abiertos.
 - Control 14:43 Bogotá: `tools/check.ps1 -Shell` correcto: 62 Rust, 10 UI y 4 política de publicación, Clippy también sobre todos los targets de la aplicación, release/manifiesto correctos. Resuelta colisión de carpetas de fixtures. V3 recomienda QuickJS-NG 0.18.0 (MIT, 1,87 MB) tras comprobar desafío real y documentar límites; notas de versión y errores portados. Instalador con cinco motores pendiente de regenerar. Continúan todos los hitos abiertos; no hay publicación.
+
+- Control 03:32 Bogotá: casos puros de subtítulos/capítulos y copia tipada de 46 preferencias portables. tools/check.ps1 correcto: 171 Rust, 25 UI, 7 herramientas. Sin -Shell nuevo, dependencias nuevas ni cierre de hitos. Ver docs/M3-CASOS.md; continuar matriz global y pendientes independientes.

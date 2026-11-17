@@ -1,0 +1,13 @@
+{
+  "source":"Android 0.5.2 SponsorBlockTest: 11 cases",
+  "default":["sponsor","selfpromo","interaction"],
+  "invalid":["","remove|","explode|sponsor","remove|nonsense","remove"],
+  "arguments":[
+    ["remove|sponsor,selfpromo","off",["--sponsorblock-remove","sponsor,selfpromo"]],
+    ["mark|sponsor","off",["--sponsorblock-mark","sponsor","--embed-chapters"]],
+    [null,"embed",["--embed-chapters"]],
+    ["mark|sponsor","embed",["--sponsorblock-mark","sponsor","--embed-chapters"]],
+    [null,"off",[]]
+  ],
+  "chapterFiles":[["My video - 03 The middle part.mp4",true],["My video - 12 Outro.m4a",true],["My video.mp4",false],["Artist - Title.m4a",false]]
+}

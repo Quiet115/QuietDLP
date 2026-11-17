@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 02:56 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 03:32 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- M3: casos de Subtitles (15), SponsorBlock (11) y PortableSettings (2) contrastados con Android y agrupados en seis pruebas nuevas y tres vectores. Defaults y adaptadores puros añadidos; copia completa de 46 claves/tipos conserva todos los valores. `tools/check.ps1`: 171 Rust, 25 UI y 7 herramientas correctas. No se repitió -Shell en esta tanda; su último resultado sigue siendo 165 Rust y 8 nativas. `docs/M3-CASOS.md` detalla límites: catálogo Locale parcial, controles y motor de subtítulos/capítulos/perfiles sin conectar. No cierra M3.
 
 - Protocolo alineado con DESIGN §9: quietdlp://add aceptado; download se conserva como alias de pruebas anteriores. Regresión primero roja invalid_url, luego verde; ambos rechazan rutas locales, credenciales, opciones extra y URL duplicada. IPC Windows repetido 02:50 sin WebViews: enlace directo y ambos protocolos con Unicode/emoji conservados, identidades aisladas, liberación/reapertura correctas. `tools/check.ps1 -Shell`: 165 Rust, 8 nativas, 25 UI y 7 herramientas, release/manifiesto/fecha cero correctos. Registro OS y ventana siguen sin comprobar; el instalador de 02:43 es un snapshot anterior a esta corrección.
 - M9: dos reconstrucciones con nuevo enlace forzado de fuente idéntica produjeron aplicación e instalador idénticos en bytes. PE principal timestamp cero y NSIS sin fechas de entradas; solo ajustes de compilación locales. Instalador nuevo 107368667 bytes/102,39 MiB, SHA `94ea41bf99ac993004fb3e5fd5029b57fe16fdb1ead4de15fcf992d2f9bfac10`; aplicación SHA `c836d52c15089df8e192b00d3ff411f3020380484deb3a8e3f04c05e034005b6`. Ambos scripts completos correctos, 164 Rust + 8 nativas + 25 UI + 7 herramientas. Firma de prueba y ensayo repetidos sobre ese nuevo archivo, correctos. Misma carpeta/equipo/caché; no prueba entornos limpios ni instalación. `docs/evidence/M9-preflight.md`, evidencia ignorada `reproducibility.json`. Continúan abiertos los hitos y las verificaciones nativas pendientes.

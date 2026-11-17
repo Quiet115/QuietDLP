@@ -1,0 +1,11 @@
+{
+  "source":"Android 0.5.2 SubtitlesTest: 15 cases",
+  "probe":{"subtitles":{"es":[{"name":"Spanish"}],"en":[{"name":"English"}],"live_chat":[{"name":"Live chat"}],"fr":[]},"automatic_captions":{"en-orig":[{"name":"English (Original)"}],"en":[{"name":"English"}],"de":[{"name":"German"}],"fr":[{"name":"French"}]}},
+  "automatic":{"automatic_captions":{"es":[{"name":"Spanish"}],"pt":[{"name":"Portuguese"}]}},
+  "regional":{"subtitles":{"es-419":[{"name":"x"}],"zh-Hans":[{"name":"y"}]}},
+  "unknown":{"subtitles":{"xx-weird":[{"name":"Klingon CC"}],"qq-orig":[{}]}},
+  "language":[["es-419","es"],["en-orig","en"],["PT-br","pt"]],
+  "preselect":[[["es","ja"],"en",["es"]],[[],"es",["es"]],[[],"ja",["en"]]],
+  "invalidChoices":["","inside||0","garbage"],
+  "choices":[["inside","mp4","--embed-subs",false],["mkv","mkv","--embed-subs",true],["file","mp4","--write-subs",false]]
+}

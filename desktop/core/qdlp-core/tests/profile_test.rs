@@ -38,6 +38,34 @@ fn settings_round_trip_and_import_types_match_android() {
             .is_empty()
     );
 }
+#[test]
+fn complete_android_typed_snapshot_keeps_every_applicable_field_and_declared_type() {
+    let snapshot: Value =
+        serde_json::from_str(include_str!("../../../spec/vectors/portable-settings.json")).unwrap();
+    let values = snapshot["values"].as_object().unwrap();
+    let declared: Value =
+        serde_json::from_str(include_str!("../../../spec/vectors/profile-keys.json")).unwrap();
+    assert_eq!(
+        values.keys().collect::<Vec<_>>(),
+        declared.as_object().unwrap().keys().collect::<Vec<_>>()
+    );
+    assert_eq!(values.len(), 46);
+    let encoded = Profile::encode(values, vec![], vec![]).unwrap();
+    let restored = Profile::check(&encoded).unwrap();
+    assert_eq!(&restored.settings, values);
+    for (key, kind) in declared.as_object().unwrap() {
+        let value = &restored.settings[key];
+        assert!(
+            match kind.as_str().unwrap() {
+                "b" => value.is_boolean(),
+                "i" => value.as_i64().is_some(),
+                "s" => value.is_string(),
+                _ => false,
+            },
+            "{key}"
+        );
+    }
+}
 
 #[test]
 fn invalid_envelopes_and_damaged_sections_never_yield_a_restore() {
