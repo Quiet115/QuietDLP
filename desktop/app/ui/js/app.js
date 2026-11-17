@@ -3,6 +3,7 @@ import {createConversion} from './conversion.js';
 import {startupFailure} from './model.js';
 import {createJobDetails} from './job-details.js';
 import {audioOptionsView} from './model.js';
+import {audioOptionsForMode,simpleAudioId,videoHeightForChoices} from './model.js';
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
 let probeBusy=false,inspection=null;
@@ -27,14 +28,19 @@ function label(key,control){const id='control-'+key;control.id=id;return el('lab
 function select(values,current,onChange){const node=el('select',{onchange:event=>onChange(event.target.value)});for(const [value,text]of values){const option=el('option',{value,text});option.selected=value===String(current);node.append(option);}return node;}
 async function persist(key,value){const result=await action('save_settings',{values:{[key]:value}});if(result!==undefined){settings[key]=value;render();status.textContent=t('settingsSaved');}}
 function render(){const active=document.activeElement;const id=active?.id;const start=active?.selectionStart,end=active?.selectionEnd;renderApp();const next=id&&document.getElementById(id);if(next){next.focus({preventScroll:true});if(typeof start==='number'&&typeof next.setSelectionRange==='function'){try{next.setSelectionRange(start,end);}catch{}}}}
-function heightControl(){const inspected=currentInspection(inspection,link);const heights=inspected?availableVideoHeights(inspected):[2160,1440,1080,720,480];const control=select([['0',t('best')],...heights.map(h=>[String(h),h+'p'])],height,value=>height=value);control.id='control-quality';return control;}
+function heightControl(){
+  const inspected=currentInspection(inspection,link),heights=inspected?availableVideoHeights(inspected):[2160,1440,1080,720,480];
+  height=videoHeightForChoices(height,settings.advanced,heights);
+  const values=settings.advanced?[['0',t('best')],...heights.map(h=>[String(h),h+'p'])]:[['0',t('levelHigh')],['720',t('levelMedium')],['480',t('levelLow')]];
+  const control=select(values,height,value=>height=value);control.id='control-quality';return control;
+}
 function chosenAudio(){return audioMenu.flatMap(group=>group.options).find(option=>option.id===audioId);}
 function audioControl(){
   const control=el('select',{'aria-describedby':'audio-choice-hint',onchange:event=>{audioId=event.target.value;render();}});
-  for(const group of audioMenu){
-    const choices=el('optgroup',{label:t('audioTier_'+group.tier)});
+  for(const group of audioOptionsForMode(audioMenu,settings.advanced)){
+    const choices=group.tier?el('optgroup',{label:t('audioTier_'+group.tier)}):control;
     for(const option of group.options){const node=el('option',{value:option.id,text:t(option.labelKey)});node.selected=option.id===audioId;choices.append(node);}
-    control.append(choices);
+    if(group.tier)control.append(choices);
   }
   control.disabled=!audioMenu.length;return control;
 }
@@ -43,8 +49,9 @@ function receiveIncoming(batch){const current={link,pending:incomingPending,erro
 async function readIncoming(){if(readingIncoming){incomingAgain=true;return;}readingIncoming=true;do{incomingAgain=false;const batch=await action('incoming',{},true);if(batch)receiveIncoming(batch);}while(incomingAgain);readingIncoming=false;}
 async function acknowledgeIncoming(url){incomingAcknowledgements++;try{const batch=await action('ack_incoming',{url},true);if(batch)receiveIncoming(batch);}finally{incomingAcknowledgements--;render();if(document.activeElement===document.body)document.querySelector('#control-link')?.focus({preventScroll:true});}}
 async function clearCurrentLink(){if(submitting||incomingAcknowledgements)return;const address=link.trim();link='';inspection=null;render();document.querySelector('#control-link')?.focus({preventScroll:true});await acknowledgeIncoming(address||null);}
-async function inspectLink(){if(probeBusy||!link.trim())return;const requested=link.trim();probeBusy=true;render();const result=await action('probe_link',{url:requested,playlist:false});probeBusy=false;if(result&&link.trim()===requested){inspection={url:requested,info:result};if(height!=='0'&&!availableVideoHeights(result).includes(Number(height)))height='0';}render();if(document.activeElement===document.body)document.querySelector('#inspect-link')?.focus();}
+async function inspectLink(){if(probeBusy||!link.trim())return;const requested=link.trim();probeBusy=true;render();const result=await action('probe_link',{url:requested,playlist:false});probeBusy=false;if(result&&link.trim()===requested){inspection={url:requested,info:result};}render();if(document.activeElement===document.body)document.querySelector('#inspect-link')?.focus();}
 function renderApp(){downloadsView?.observer.disconnect();downloadsView=null;theme();root.replaceChildren();
+  if(!settings.advanced)audioId=simpleAudioId(chosenAudio());
   if(startupError){
     root.append(el('main',{class:'startup-error'},[
       el('h1',{text:t('app')}),el('h2',{text:t('startupBlocked')}),

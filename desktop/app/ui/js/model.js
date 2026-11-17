@@ -1,6 +1,23 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function simpleAudioId(option){return option?.tier==='small'?'mp3:128':option?.tier==='standard'?'mp3:192':'m4a:0';}
+export function videoHeightForMode(height,advanced){
+  if(advanced)return String(height);
+  const value=Number(height);return value>0&&value<=480?'480':value>480&&value<=720?'720':'0';
+}
+export function videoHeightForChoices(height,advanced,heights){
+  const choice=videoHeightForMode(height,advanced);
+  return !advanced||choice==='0'||heights.includes(Number(choice))?choice:'0';
+}
+export function audioOptionsForMode(groups,advanced){
+  if(advanced)return groups;
+  const all=groups.flatMap(group=>group.options);
+  const options=[['m4a:0','levelHigh'],['mp3:192','levelMedium'],['mp3:128','levelLow']].map(([id,labelKey])=>{
+    const option=all.find(option=>option.id===id);return option?{...option,labelKey}:null;
+  }).filter(Boolean);
+  return options.length?[{tier:null,options}]:[];
+}
 export function audioOptionsView(groups){
   if(!Array.isArray(groups))return [];
   return groups.filter(group=>Array.isArray(group)&&Array.isArray(group[1])&&Object.hasOwn(en,'audioTier_'+group[0])).map(([tier,rows])=>({tier,options:rows.filter(option=>

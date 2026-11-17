@@ -1,4 +1,5 @@
 export default {
+  levelHigh:'Alta',levelMedium:'Media',levelLow:'Baja',
   featureAudioQuality:'Elige el audio original, formatos sin pérdida o un ajuste MP3, AAC u Opus, ordenados por calidad y con una explicación para cada opción.',
   audioTier_original:'Original',audioTier_lossless:'Sin pérdida',audioTier_high:'Alta',audioTier_standard:'Estándar',audioTier_small:'Pequeño',chooseAudioOption:'Elige una calidad de audio disponible.',
   audio_best_0:"Original",audio_best_0_hint:"Mejor pista, sin conversión",

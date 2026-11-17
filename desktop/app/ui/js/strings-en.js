@@ -1,4 +1,5 @@
 export default {
+  levelHigh:'High',levelMedium:'Medium',levelLow:'Low',
   featureAudioQuality:'Choose original audio, lossless formats or one of the MP3, AAC and Opus presets, ordered by quality with an explanation for each.',
   audioTier_original:'Original',audioTier_lossless:'Lossless',audioTier_high:'High',audioTier_standard:'Standard',audioTier_small:'Small',chooseAudioOption:'Choose an available audio quality.',
   audio_best_0:"Original",audio_best_0_hint:"Best stream, no conversion",

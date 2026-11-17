@@ -4,6 +4,35 @@ import {normalize,searchEntries} from '../../ui/js/model.js';
 import {incomingView,afterSubmittedLink} from '../../ui/js/model.js';
 import {startupFailure} from '../../ui/js/model.js';
 import {audioOptionsView} from '../../ui/js/model.js';
+import {audioOptionsForMode,simpleAudioId,videoHeightForMode} from '../../ui/js/model.js';
+import {videoHeightForChoices} from '../../ui/js/model.js';
+
+test('inspection preserves a Simple level and Advanced never submits a hidden height',()=>{
+  assert.equal(videoHeightForChoices('720',false,[480]),'720');
+  assert.equal(videoHeightForChoices('480',false,[]),'480');
+  assert.equal(videoHeightForChoices('720',true,[480]),'0');
+  assert.equal(videoHeightForChoices('1080',true,[1080,720]),'1080');
+  assert.equal(videoHeightForChoices('4320',true,[2160,1440,1080,720,480]),'0');
+  assert.equal(videoHeightForChoices('0',true,[]),'0');
+});
+
+test('Simple quality offers three coherent levels and Advanced retains every explicit choice',()=>{
+  const cases=JSON.parse(readFileSync(new URL('../../../spec/vectors/audio-options.json',import.meta.url),'utf8'));
+  const tiers=[...new Set(cases.map(row=>row[2]))];
+  const groups=audioOptionsView(tiers.map(tier=>[tier,cases.filter(row=>row[2]===tier).map(([format,bitrate,tier])=>({format,bitrate,tier}))]));
+  assert.equal(audioOptionsForMode(groups,true),groups);
+  const simple=audioOptionsForMode(groups,false).flatMap(group=>group.options);
+  assert.deepEqual(simple.map(option=>option.id),['m4a:0','mp3:192','mp3:128']);
+  assert.deepEqual(simple.map(option=>languages.en[option.labelKey]),['High','Medium','Low']);
+  for(const option of simple)for(const strings of Object.values(languages)){assert.ok(strings[option.labelKey]);assert.ok(strings[option.hintKey]);}
+  for(const group of groups)for(const option of group.options){
+    assert.equal(simpleAudioId(option),group.tier==='small'?'mp3:128':group.tier==='standard'?'mp3:192':'m4a:0');
+  }
+  assert.equal(simpleAudioId(null),'m4a:0');
+  const levels=JSON.parse(readFileSync(new URL('../../../spec/vectors/selection.json',import.meta.url),'utf8')).levels;
+  const expected={high:'0',medium:'720',low:'480'};
+  for(const [height,level]of levels){assert.equal(videoHeightForMode(String(height),false),expected[level]);assert.equal(videoHeightForMode(String(height),true),String(height));}
+});
 
 test('all eleven native audio choices keep rates groups and translated descriptions',()=>{
   const cases=JSON.parse(readFileSync(new URL('../../../spec/vectors/audio-options.json',import.meta.url),'utf8'));
