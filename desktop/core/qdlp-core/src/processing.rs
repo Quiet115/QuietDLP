@@ -466,10 +466,17 @@ pub enum ConversionWarning {
     LossyGeneration,
 }
 pub fn conversion_warning(target: &ConvertTarget, mime: Option<&str>) -> Option<ConversionWarning> {
+    conversion_warning_for_encoding(target, is_lossless_source(mime))
+}
+/// Use the probed codec on desktop; a container extension does not identify its encoding.
+pub fn conversion_warning_for_encoding(
+    target: &ConvertTarget,
+    source_lossless: bool,
+) -> Option<ConversionWarning> {
     if target.slow {
         return Some(ConversionWarning::Slow);
     }
-    if target.quality.kind != Kind::Audio || is_lossless_source(mime) {
+    if target.quality.kind != Kind::Audio || source_lossless {
         return None;
     }
     Some(if target.lossless {

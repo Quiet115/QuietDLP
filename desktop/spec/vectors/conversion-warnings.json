@@ -1,0 +1,13 @@
+[
+  ["aac", "a-flac", "bigger_without_improvement"],
+  ["aac", "a-mp3-320", "lossy_generation"],
+  ["flac", "a-flac", null],
+  ["alac", "a-flac", null],
+  ["pcm_s16le", "a-mp3-320", null],
+  ["pcm_f32le", "a-flac", null],
+  ["unknown", "a-flac", "bigger_without_improvement"],
+  [null, "a-flac", "bigger_without_improvement"],
+  ["vorbis", "a-mp3-320", "lossy_generation"],
+  ["aac", "v-gif", "slow"],
+  ["aac", "v-mkv", null]
+]

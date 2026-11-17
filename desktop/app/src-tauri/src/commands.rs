@@ -91,8 +91,7 @@ pub struct LocalTarget {
     id: String,
     quality: Quality,
     ext: String,
-    slow: bool,
-    lossless: bool,
+    warning: Option<qdlp_core::processing::ConversionWarning>,
 }
 #[tauri::command]
 pub async fn pick_local_input(
@@ -134,12 +133,17 @@ pub async fn pick_local_input(
                 info.kind == qdlp_core::media::Kind::Video
             }
         })
-        .map(|target| LocalTarget {
-            id: target.id,
-            quality: target.quality,
-            ext: target.ext,
-            slow: target.slow,
-            lossless: target.lossless,
+        .map(|target| {
+            let warning = qdlp_core::processing::conversion_warning_for_encoding(
+                &target,
+                info.lossless_encoding(),
+            );
+            LocalTarget {
+                id: target.id,
+                quality: target.quality,
+                ext: target.ext,
+                warning,
+            }
         })
         .collect();
     let title = selected.title();

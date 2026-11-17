@@ -4,6 +4,25 @@ fn vectors() -> Value {
     serde_json::from_str(include_str!("../../../spec/vectors/local-media.json")).unwrap()
 }
 #[test]
+fn conversion_warnings_use_probed_encoding_instead_of_a_container_name() {
+    use qdlp_core::processing::{conversion_warning_for_encoding, convert_targets};
+    let cases: Value = serde_json::from_str(include_str!(
+        "../../../spec/vectors/conversion-warnings.json"
+    ))
+    .unwrap();
+    let targets = convert_targets();
+    for row in cases.as_array().unwrap() {
+        let info = LocalMediaInfo::parse(&serde_json::json!({
+            "streams":[{"codec_type":"audio","codec_name":row[0]}],
+            "format":{"format_name":"mov,mp4,m4a,3gp,3g2,mj2"}
+        }))
+        .unwrap();
+        let target = targets.iter().find(|t| t.id == row[1]).unwrap();
+        let warning = conversion_warning_for_encoding(target, info.lossless_encoding());
+        assert_eq!(serde_json::to_value(warning).unwrap(), row[2], "{row}");
+    }
+}
+#[test]
 fn local_media_metadata_preserves_duration_dimensions_and_audio_presence() {
     let info = LocalMediaInfo::parse(&vectors()["video"]).unwrap();
     assert_eq!(info.kind, Kind::Video);

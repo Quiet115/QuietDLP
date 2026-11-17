@@ -143,4 +143,6 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 
 - Control 03:32 Bogotá: casos puros de subtítulos/capítulos y copia tipada de 46 preferencias portables. tools/check.ps1 correcto: 171 Rust, 25 UI, 7 herramientas. Sin -Shell nuevo, dependencias nuevas ni cierre de hitos. Ver docs/M3-CASOS.md; continuar matriz global y pendientes independientes.
 
-- Control 03:40 Bogotá: inclusión de módulos de pruebas en recursos Tauri reproducida y corregida moviendo pruebas fuera de app/ui. Contexto generado exige siete recursos de producto. tools/check.ps1 -Shell: 171 Rust, 9 nativas, 25 UI, 7 herramientas; release/PE correctos. Ver docs/evidence/M9-ASSETS.md. Instalador previo, GUI pendiente, hitos abiertos.
+- Control 03:37 Bogotá: inclusión de módulos de pruebas en recursos Tauri reproducida y corregida moviendo pruebas fuera de app/ui. Contexto generado exige siete recursos de producto. tools/check.ps1 -Shell: 171 Rust, 9 nativas, 25 UI, 7 herramientas; release/PE correctos. Ver docs/evidence/M9-ASSETS.md. Instalador previo, GUI pendiente, hitos abiertos.
+
+- Control 03:41 Bogotá: avisos de conversión decididos por códec sondeado; dos regresiones UI corregidas, once vectores compartidos. tools/check.ps1 -Shell: 172 Rust, 9 nativas, 26 UI, 7 herramientas; release/PE correctos. Sin ventana ni cierre de hitos.

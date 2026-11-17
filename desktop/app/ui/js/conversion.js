@@ -11,7 +11,8 @@ export function conversionLabel(target,t){
 }
 export function conversionWarnings(target){
   if(!target)return [];
-  return [target.slow?'conversionSlow':null,target.lossless?'conversionLossless':null,
+  const warning={slow:'conversionSlow',bigger_without_improvement:'conversionLossless',lossy_generation:'conversionLossy'}[target.warning];
+  return [warning,
     target.id==='v-gif'?'conversionGifLimit':null].filter(Boolean);
 }
 
