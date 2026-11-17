@@ -125,6 +125,7 @@ struct ConversionInner {
     work: PathBuf,
     destination: PathBuf,
     slots: Gate,
+    inspections: Gate,
 }
 #[derive(Clone)]
 pub struct ConversionService(Arc<ConversionInner>);
@@ -166,6 +167,7 @@ impl ConversionService {
             work: work.canonicalize()?,
             destination: destination.canonicalize()?,
             slots,
+            inspections: Gate::new(1),
         })))
     }
     pub fn busy(&self) -> bool {
@@ -180,7 +182,7 @@ impl ConversionService {
     async fn snapshot(&self, selected: &SelectedInput) -> io::Result<Snapshot> {
         let permit = self
             .0
-            .slots
+            .inspections
             .try_acquire()
             .ok_or_else(|| io::Error::other("conversion_busy"))?;
         self.snapshot_reserved(selected, permit).await

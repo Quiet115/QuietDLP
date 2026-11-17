@@ -1,4 +1,23 @@
 use qdlp_core::errors::*;
+#[test]
+fn local_conversion_failures_keep_their_actionable_error_keys() {
+    for key in [
+        "invalid_local_input",
+        "local_input_changed",
+        "input_identity_unavailable",
+        "local_input_reselect",
+        "unsupported_local_media",
+        "incompatible_conversion_target",
+        "invalid_conversion_target",
+        "conversion_failed",
+        "conversion_unavailable",
+        "conversion_busy",
+        "engine_checksum_mismatch",
+        "engine_verification_failed",
+    ] {
+        assert_eq!(friendly_key(key), key);
+    }
+}
 use serde_json::Value;
 fn vectors() -> Value {
     serde_json::from_str(include_str!("../../../spec/vectors/errors.json")).unwrap()

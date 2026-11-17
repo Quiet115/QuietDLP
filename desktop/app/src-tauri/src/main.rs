@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod access;
 mod commands;
+mod integrity;
+mod local;
 mod startup;
 use tauri::{Emitter, Manager};
 fn main() {
@@ -30,6 +32,10 @@ fn main() {
             commands::ack_incoming,
             commands::probe_link,
             commands::enqueue,
+            commands::pick_local_input,
+            commands::clear_local_input,
+            commands::enqueue_local,
+            commands::reselect_local,
             commands::pause,
             commands::cancel,
             commands::resume,
@@ -44,7 +50,9 @@ fn main() {
                 if queue.items().iter().any(|item| {
                     matches!(
                         item.state,
-                        qdlp_engine::queue::State::Downloading | qdlp_engine::queue::State::Queued
+                        qdlp_engine::queue::State::Downloading
+                            | qdlp_engine::queue::State::Queued
+                            | qdlp_engine::queue::State::Processing
                     )
                 }) {
                     api.prevent_exit();

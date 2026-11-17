@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {conversionLabel,conversionWarnings} from '../js/conversion.js';
+import {languages} from '../js/model.js';
+import {rowActions} from '../js/model.js';
+test('a pending publication is recovered before asking for another source selection',()=>{
+  const item={state:'failed',job:{kind:'conversion'},pending_publication:{}};
+  assert.deepEqual(rowActions(item),['resume']);
+  assert.deepEqual(rowActions({...item,pending_publication:null}),['reselectLocalFile']);
+  assert.deepEqual(rowActions({...item,state:'processing'}),['pause','cancel']);
+  assert.deepEqual(rowActions({...item,state:'done'}),[]);
+});
+test('conversion labels keep codec copying distinct from re-encoding in both languages',()=>{
+  for(const strings of Object.values(languages)){
+    const t=key=>strings[key];
+    assert.equal(conversionLabel({id:'v-mkv',ext:'mkv',quality:{kind:'video'}},t),`MKV · ${t('conversionCopy')}`);
+    assert.equal(conversionLabel({id:'v-mp4',ext:'mp4',quality:{kind:'video'}},t),`MP4 H.264 · ${t('conversionReencode')}`);
+    assert.equal(conversionLabel({id:'a-m4a',ext:'m4a',quality:{kind:'audio',audio_format:'m4a',audio_bitrate:0}},t),'M4A · 256 kb/s');
+    assert.equal(conversionLabel({id:'a-mp3-192',ext:'mp3',quality:{kind:'audio',audio_format:'mp3',audio_bitrate:192}},t),'MP3 · 192 kb/s');
+    assert.deepEqual(conversionWarnings({id:'v-gif',slow:true,lossless:false}),['conversionSlow','conversionGifLimit']);
+    assert.deepEqual(conversionWarnings({id:'a-flac',slow:false,lossless:true}),['conversionLossless']);
+  }
+});

@@ -82,6 +82,18 @@ pub fn friendly_key(raw: &str) -> &'static str {
         "space_unknown",
         "errSpace",
         "probe_cleanup_failed",
+        "invalid_local_input",
+        "local_input_changed",
+        "input_identity_unavailable",
+        "local_input_reselect",
+        "unsupported_local_media",
+        "incompatible_conversion_target",
+        "invalid_conversion_target",
+        "conversion_failed",
+        "conversion_unavailable",
+        "conversion_busy",
+        "engine_checksum_mismatch",
+        "engine_verification_failed",
     ] {
         if raw == key {
             return key;

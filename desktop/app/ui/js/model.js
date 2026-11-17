@@ -3,10 +3,11 @@ import es from './strings-es.js';
 export const languages={en,es};
 export function incomingView(current,batch){if(!Number.isSafeInteger(batch?.sequence)||batch.sequence<current.sequence||!Array.isArray(batch.urls))return current;const pending=batch.urls.slice();return {link:current.link.trim()?current.link:(pending[0]??''),pending,error:batch.error??null,sequence:batch.sequence};}
 export const afterSubmittedLink=(current,submitted)=>current.trim()===submitted.trim()?'':current;
+export function rowActions(item){if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];if(['paused','failed','canceled'].includes(item.state))return [item.job?.kind==='conversion'&&!item.pending_publication?'reselectLocalFile':'resume'];return [];}
 export function applyQueueSnapshot(current,snapshot){const sequence=snapshot?.sequence??snapshot?.queueSequence;return Number.isSafeInteger(sequence)&&sequence>=current.sequence&&Array.isArray(snapshot.items)?{sequence,items:snapshot.items,needsRefresh:false}:current;}
 export function applyQueueChange(current,event){if(!Number.isSafeInteger(event?.sequence)||event.sequence<=current.sequence||!event.item)return current;if(current.sequence<0||event.sequence!==current.sequence+1)return {...current,needsRefresh:true};return {sequence:event.sequence,items:mergeDownloadChange(current.items,event.item),needsRefresh:false};}
 export function mergeDownloadChange(items,change){if(!change||typeof change.id!=='string'||!change.id)return items;const index=items.findIndex(item=>item.id===change.id);if(index<0)return [change,...items];const next=items.slice();next[index]=change;return next;}
-export function downloadAnnouncement(previous,item){if(!item)return null;if(previous?.state!==item.state&&['queued','paused','done','failed','canceled'].includes(item.state))return {title:item.title,state:item.state};if(item.state!=='downloading')return null;const bucket=value=>Number.isFinite(value)?Math.max(0,Math.min(75,Math.floor(value/25)*25)):0;const after=bucket(item.progress);return after>bucket(previous?.progress)?{title:item.title,percent:after}:null;}
+export function downloadAnnouncement(previous,item){if(!item)return null;if(previous?.state!==item.state&&['queued','paused','done','failed','canceled'].includes(item.state))return {title:item.title,state:item.state};if(!['downloading','processing'].includes(item.state))return null;const bucket=value=>Number.isFinite(value)?Math.max(0,Math.min(75,Math.floor(value/25)*25)):0;const after=bucket(item.progress);return after>bucket(previous?.progress)?{title:item.title,percent:after}:null;}
 export function availableVideoHeights(info){const heights=info?.media?.heights;return Array.isArray(heights)?[...new Set(heights.filter(n=>Number.isSafeInteger(n)&&n>=144&&n<=16384))].sort((a,b)=>b-a):[];}
 export function currentInspection(inspected,address){return inspected?.url===address.trim()?inspected.info:null;}
 export const defaults={language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false};
@@ -38,6 +39,6 @@ export function effectivePalette(settings,systemDark){
   return palettes[id]?.dark===systemDark?id:fallback;
 }
 export function quality(kind,height,audioFormat){return {kind,height:Number(height)||0,audio_format:audioFormat,audio_bitrate:audioFormat==='mp3'?192:0};}
-export function visibleRows(items,page){return items.filter(item=>page==='queue'?['queued','downloading','paused'].includes(item.state):['done','failed','canceled'].includes(item.state));}
+export function visibleRows(items,page){return items.filter(item=>page==='queue'?['queued','downloading','processing','paused'].includes(item.state):['done','failed','canceled'].includes(item.state));}
 export function rowWindow(length,scrollTop,rowHeight=88,viewport=600){const start=Math.max(0,Math.floor(scrollTop/rowHeight)-4);return {start,end:Math.min(length,start+Math.ceil(viewport/rowHeight)+8),top:start*rowHeight,total:length*rowHeight};}
 export function remainingNotice(start,now){return Math.max(0,Math.min(20000,20000-(now-start)));}

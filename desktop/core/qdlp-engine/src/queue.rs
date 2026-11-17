@@ -330,9 +330,10 @@ impl Queue {
     }
     pub fn enqueue_conversion(
         &self,
-        selected: SelectedInput,
+        selected: impl Into<Arc<SelectedInput>>,
         target_id: &str,
     ) -> io::Result<String> {
+        let selected = selected.into();
         if self.0.conversions.is_none() {
             return Err(io::Error::other("conversion_unavailable"));
         }
@@ -374,7 +375,7 @@ impl Queue {
             let mut next = items.clone();
             next.insert(0, item.clone());
             self.0.store.save(&next)?;
-            inputs.insert(id.clone(), Arc::new(selected));
+            inputs.insert(id.clone(), selected);
             *items = next;
             let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
             let _ = self.0.events.send(QueueChange { sequence, item });
@@ -386,7 +387,12 @@ impl Queue {
         Ok(id)
     }
     /// Replace only an explicit native read grant, never a stored/imported path.
-    pub fn reselect_conversion(&self, id: &str, selected: SelectedInput) -> io::Result<()> {
+    pub fn reselect_conversion(
+        &self,
+        id: &str,
+        selected: impl Into<Arc<SelectedInput>>,
+    ) -> io::Result<()> {
+        let selected = selected.into();
         let running = self
             .0
             .running
@@ -420,7 +426,7 @@ impl Queue {
         let mut next = items.clone();
         next[index].title = selected.title();
         self.0.store.save(&next)?;
-        inputs.insert(id.into(), Arc::new(selected));
+        inputs.insert(id.into(), selected);
         let item = next[index].clone();
         *items = next;
         let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
@@ -466,6 +472,11 @@ impl Queue {
                             },
                             true,
                         )?;
+                        self.0
+                            .inputs
+                            .lock()
+                            .map_err(|_| io::Error::other("queue unavailable"))?
+                            .remove(&id);
                         return Ok(());
                     }
                     self.change(&id, |item| item.pending_publication = None, true)?;
@@ -741,6 +752,17 @@ impl Queue {
     }
     pub fn resume(&self, id: &str) -> io::Result<()> {
         self.start(id.into(), true)
+    }
+    pub async fn inspect_conversion(
+        &self,
+        selected: &SelectedInput,
+    ) -> io::Result<qdlp_core::local_media::LocalMediaInfo> {
+        self.0
+            .conversions
+            .as_ref()
+            .ok_or_else(|| io::Error::other("conversion_unavailable"))?
+            .inspect(selected)
+            .await
     }
     pub async fn shutdown(&self) {
         let controls = self

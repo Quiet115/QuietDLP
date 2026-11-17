@@ -56,7 +56,9 @@ async fn local_conversion_is_queued_journaled_and_reopened_without_a_read_grant(
     assert!(row.pending_publication.is_none());
     assert_eq!(std::fs::read(&source).unwrap(), bytes);
     let stored = std::fs::read_to_string(root.join("data/queue.json")).unwrap();
-    assert!(!stored.contains(source.to_str().unwrap()));
+    for path in [&source, &source.canonicalize().unwrap()] {
+        assert!(!stored.contains(&serde_json::to_string(path).unwrap()));
+    }
     assert!(!stored.contains("selected_input"));
     active.shutdown().await;
     assert_eq!(queue(&root).items()[0].state, State::Done);

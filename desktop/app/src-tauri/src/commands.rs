@@ -1,11 +1,9 @@
 use qdlp_core::media::Quality;
 use qdlp_core::settings::Settings;
-use qdlp_engine::{
-    queue::Queue,
-    storage::{AtomicStore, hash_file},
-};
+use qdlp_engine::{queue::Queue, storage::AtomicStore};
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{Emitter, Manager};
+use tauri_plugin_dialog::DialogExt;
 
 pub struct Application {
     pub queue: Queue,
@@ -13,6 +11,8 @@ pub struct Application {
     settings: Mutex<Settings>,
     settings_store: AtomicStore,
     recovered_settings: bool,
+    local: crate::local::Selections,
+    integrity: crate::integrity::Bundle,
 }
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -53,6 +53,7 @@ pub async fn probe_link(
     state: tauri::State<'_, Application>,
 ) -> Result<qdlp_engine::probe::ProbeInfo, String> {
     crate::access::require_main(&window)?;
+    state.integrity.ensure().await?;
     state
         .probes
         .inspect(
@@ -74,7 +75,122 @@ pub async fn enqueue(
     state: tauri::State<'_, Application>,
 ) -> Result<String, String> {
     crate::access::require_main(&window)?;
+    state.integrity.ensure().await?;
     state.queue.enqueue(&url, quality).map_err(failure)
+}
+#[derive(serde::Serialize)]
+pub struct LocalChoice {
+    token: String,
+    title: String,
+    info: qdlp_core::local_media::LocalMediaInfo,
+    targets: Vec<LocalTarget>,
+}
+#[derive(serde::Serialize)]
+pub struct LocalTarget {
+    id: String,
+    quality: Quality,
+    ext: String,
+    slow: bool,
+    lossless: bool,
+}
+#[tauri::command]
+pub async fn pick_local_input(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<Option<LocalChoice>, String> {
+    crate::access::require_main(&window)?;
+    let _picking = state.local.begin_pick()?;
+    let (send, receive) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .pick_file(move |file| {
+            let _ = send.send(file);
+        });
+    let Some(file) = receive.await.map_err(|_| "local_selection_unavailable")? else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|_| "invalid_local_input")?;
+    state.integrity.ensure().await?;
+    let selected = tokio::task::spawn_blocking(move || {
+        qdlp_engine::conversion::SelectedInput::from_native_selection(&path)
+    })
+    .await
+    .map_err(|_| "local_selection_unavailable")?
+    .map_err(|_| "invalid_local_input")?;
+    let info = state
+        .queue
+        .inspect_conversion(&selected)
+        .await
+        .map_err(failure)?;
+    let targets = qdlp_core::processing::convert_targets()
+        .into_iter()
+        .filter(|target| {
+            if target.quality.kind == qdlp_core::media::Kind::Audio {
+                info.has_audio
+            } else {
+                info.kind == qdlp_core::media::Kind::Video
+            }
+        })
+        .map(|target| LocalTarget {
+            id: target.id,
+            quality: target.quality,
+            ext: target.ext,
+            slow: target.slow,
+            lossless: target.lossless,
+        })
+        .collect();
+    let title = selected.title();
+    let token = state.local.store(selected)?;
+    Ok(Some(LocalChoice {
+        token,
+        title,
+        info,
+        targets,
+    }))
+}
+#[tauri::command]
+pub fn clear_local_input(
+    window: tauri::WebviewWindow,
+    token: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    state.local.clear(&token)
+}
+#[tauri::command]
+pub async fn enqueue_local(
+    window: tauri::WebviewWindow,
+    token: String,
+    target: String,
+    state: tauri::State<'_, Application>,
+) -> Result<String, String> {
+    crate::access::require_main(&window)?;
+    state.integrity.ensure().await?;
+    let selected = state.local.get(&token)?;
+    let id = state
+        .queue
+        .enqueue_conversion(selected, &target)
+        .map_err(failure)?;
+    state.local.clear(&token)?;
+    Ok(id)
+}
+#[tauri::command]
+pub async fn reselect_local(
+    window: tauri::WebviewWindow,
+    token: String,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    state.integrity.ensure().await?;
+    state
+        .queue
+        .reselect_conversion(&id, state.local.get(&token)?)
+        .map_err(failure)?;
+    state.queue.resume(&id).map_err(failure)?;
+    state.local.clear(&token)
 }
 #[tauri::command]
 pub async fn pause(
@@ -95,12 +211,13 @@ pub async fn cancel(
     state.queue.cancel(&id).await.map_err(failure)
 }
 #[tauri::command]
-pub fn resume(
+pub async fn resume(
     window: tauri::WebviewWindow,
     id: String,
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
     crate::access::require_main(&window)?;
+    state.integrity.ensure().await?;
     state.queue.resume(&id).map_err(failure)
 }
 #[tauri::command]
@@ -132,23 +249,20 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let loaded_settings = settings_store.load::<Settings>()?;
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
     let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
-    let engine = app.path().resource_dir()?.join("engines/yt-dlp.exe");
-    if engine.is_file()
-        && hash_file(&engine)?.0
-            != "f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d"
-    {
-        return Err("bundled engine checksum mismatch".into());
-    }
+    let engines = app.path().resource_dir()?.join("engines");
+    let engine = engines.join("yt-dlp.exe");
     let destination = if app.state::<crate::startup::Startup>().data.is_some() {
         data.join("outputs")
     } else {
         app.path().video_dir()?.join("QuietDLP")
     };
     let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), data.join("probe-work"))?;
-    let queue = Queue::open(
+    let queue = Queue::open_with_conversion(
         data.join("data"),
         destination,
         engine,
+        engines.join("ffmpeg.exe"),
+        engines.join("ffprobe.exe"),
         settings.max_parallel(),
     )?;
     let mut updates = queue.subscribe();
@@ -175,6 +289,8 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         settings: Mutex::new(settings),
         settings_store,
         recovered_settings,
+        local: crate::local::Selections::default(),
+        integrity: crate::integrity::Bundle::new(engines),
     });
     Ok(())
 }

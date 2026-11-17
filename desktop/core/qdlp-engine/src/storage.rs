@@ -306,7 +306,7 @@ pub struct Publication {
 pub fn hash_file(path: &Path) -> io::Result<(String, u64)> {
     hash_reader(verification_file(path)?)
 }
-fn verification_file(path: &Path) -> io::Result<File> {
+pub(crate) fn verification_file(path: &Path) -> io::Result<File> {
     if fs::symlink_metadata(path)?.file_type().is_symlink() {
         return Err(io::Error::other("output is a link"));
     }
@@ -330,7 +330,7 @@ fn verification_file(path: &Path) -> io::Result<File> {
     }
     Ok(file)
 }
-fn hash_reader(mut file: impl Read) -> io::Result<(String, u64)> {
+pub(crate) fn hash_reader(mut file: impl Read) -> io::Result<(String, u64)> {
     let mut hash = Sha256::new();
     let mut size = 0;
     let mut buffer = [0_u8; 65536];

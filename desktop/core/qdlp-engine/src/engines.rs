@@ -18,6 +18,34 @@ pub fn verify_sha256(bytes: &[u8], expected: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Keep the same read-locked file that was hashed. On Windows it cannot be
+/// rewritten, removed or renamed while a bundled executable may be launched.
+pub struct VerifiedBinary {
+    path: PathBuf,
+    _file: std::fs::File,
+}
+impl VerifiedBinary {
+    pub fn open(path: &Path, expected: &str) -> io::Result<Self> {
+        if expected.len() != 64 || !expected.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Err(io::Error::other("engine_checksum_mismatch"));
+        }
+        let mut file = crate::storage::verification_file(path)?;
+        if !crate::storage::hash_reader(&mut file)?
+            .0
+            .eq_ignore_ascii_case(expected)
+        {
+            return Err(io::Error::other("engine_checksum_mismatch"));
+        }
+        Ok(Self {
+            path: path.canonicalize()?,
+            _file: file,
+        })
+    }
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EnginePointer {
     pub current: String,
