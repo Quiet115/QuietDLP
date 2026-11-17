@@ -1,12 +1,44 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 pub const MAX_BYTES: usize = 8_000_000;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProfileError {
     Invalid,
     Newer,
     TooLarge,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Group {
+    Downloads,
+    Queue,
+    Sites,
+    Advanced,
+    Appearance,
+    Language,
+    Updates,
+    About,
+}
+/// Same sections as Android, with Windows-only preferences placed explicitly.
+pub fn group_of(key: &str) -> Option<Group> {
+    if !schema().contains_key(key) {
+        return None;
+    }
+    Some(match key {
+        "max_parallel" | "wifi_only" | "ask_multi" | "follow_wifi" | "win_metered"
+        | "win_speed_kib" => Group::Queue,
+        "site_rules" | "win_proxy" => Group::Sites,
+        "advanced" | "name_template" | "sponsor_mode" | "sponsor_cats" | "chapter_mode" => {
+            Group::Advanced
+        }
+        "palette" | "custom_palettes" | "follow_system_mode" | "palette_dark" | "palette_light"
+        | "win_tray" => Group::Appearance,
+        "language" => Group::Language,
+        "app_update_check" | "auto_update" => Group::Updates,
+        "support_card" => Group::About,
+        _ => Group::Downloads,
+    })
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Profile {
@@ -45,6 +77,37 @@ fn settings(values: &Map<String, Value>) -> Map<String, Value> {
         .collect()
 }
 impl Profile {
+    /// Count omitted preferences as resets, including implicit English, so the
+    /// preview describes exactly the portable replacement that will be staged.
+    pub fn settings_changes(&self, current: &Map<String, Value>) -> BTreeMap<Group, usize> {
+        let next = self.restored_settings(current);
+        let mut changes = BTreeMap::new();
+        for key in schema().keys() {
+            let fallback = (key == "language").then(|| json!("en"));
+            let previous = current
+                .get(key)
+                .filter(|v| !v.is_null())
+                .or(fallback.as_ref());
+            if previous != next.get(key) {
+                *changes
+                    .entry(group_of(key).expect("portable key section"))
+                    .or_default() += 1;
+            }
+        }
+        changes
+    }
+    /// Stage a complete preference replacement without writing anything. The
+    /// caller must validate and persist the replacement atomically before use.
+    /// Only portable keys are reset; unknown/device fields remain untouched.
+    pub fn restored_settings(&self, current: &Map<String, Value>) -> Map<String, Value> {
+        let mut next = current.clone();
+        for key in schema().keys() {
+            next.remove(key);
+        }
+        next.insert("language".into(), json!("en"));
+        next.extend(settings(&self.settings));
+        next
+    }
     pub fn check(text: &str) -> Result<Self, ProfileError> {
         if text.len() > MAX_BYTES {
             return Err(ProfileError::TooLarge);
@@ -233,6 +296,48 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preview_counts_changes_and_resets_by_section_as_android_does() {
+        let profile = Profile::check(
+            r#"{"app":"QuietDLP","format":1,"settings":{"mode":"audio","language":"es","max_parallel":3}}"#,
+        ).unwrap();
+        let current = json!({"mode":"audio","language":"en","max_parallel":2});
+        assert_eq!(
+            profile.settings_changes(current.as_object().unwrap()),
+            [(Group::Language, 1), (Group::Queue, 1)]
+                .into_iter()
+                .collect()
+        );
+        let profile =
+            Profile::check(r#"{"app":"QuietDLP","format":1,"settings":{"mode":"audio"}}"#).unwrap();
+        let current = json!({"mode":"audio","wifi_only":true,"site_key":"synthetic"});
+        assert_eq!(
+            profile.settings_changes(current.as_object().unwrap()),
+            [(Group::Queue, 1)].into_iter().collect()
+        );
+        assert!(
+            profile
+                .settings_changes(json!({"mode":"audio","language":null}).as_object().unwrap())
+                .is_empty()
+        );
+    }
+    #[test]
+    fn restore_resets_omitted_preferences_without_touching_device_data() {
+        let current = json!({"mode":"video","wifi_only":true,"language":"es",
+            "site_key":"synthetic-secret","folder_uri":"content://synthetic/folder",
+            "future_device_state":{"kept":true}});
+        let profile =
+            Profile::check(r#"{"app":"QuietDLP","format":1,"settings":{"mode":"audio"}}"#).unwrap();
+        let restored = profile.restored_settings(current.as_object().unwrap());
+        assert_eq!(
+            Value::Object(restored),
+            json!({"mode":"audio","language":"en",
+            "site_key":"synthetic-secret","folder_uri":"content://synthetic/folder",
+            "future_device_state":{"kept":true}})
+        );
+        assert_eq!(current["language"], "es");
+        assert_eq!(current["wifi_only"], true);
+    }
     #[test]
     fn malformed_history_kind_is_omitted_and_foreign_active_history_is_interrupted() {
         let value = json!({"app":"QuietDLP","format":1,"settings":{},"history":[{"id":"bad","url":"https://example.test/a","title":"Bad kind","kind":"EXEC","state":"DONE"},{"id":"active","url":"https://example.test/b","title":"Active","kind":"VIDEO","state":"DOWNLOADING"}]});

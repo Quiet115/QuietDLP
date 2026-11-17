@@ -1,9 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-16, 23:20 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-16, 23:34 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
+- Perfiles: vista previa por secciones y preparación de restauración portadas; ajustes omitidos vuelven a defaults (idioma en), datos del equipo y claves ajenas intactos. Dieciséis pruebas de perfiles cubren los 31 casos de SettingsBackup agrupados, con adaptaciones documentadas en `docs/M3-PERFILES.md`. Límite 8 MB, 3000 filas, tipos, fuentes locales/miniaturas, duplicados y omisiones comprobados. `tools/check.ps1`: 149 Rust, 22 UI y 4 política correctos. Sigue sin conexión UI ni transacción entre almacenes; no cierra M3/M6.
 - Instancia única integrada con la dependencia aprobada 2.5.5 y SHA verificado. `--data-dir` y `--data-dir=...` cambian la identidad antes del plugin y llevan datos/WebView a la carpeta de prueba. Carpetas no vacías ajenas y marcadores de otra app/versión se rechazan sin adoptar ni sobrescribir. Prueba roja/verde de ese rechazo y pruebas de identidad/configuración correctas. Parser de argumentos/protocolo solo acepta enlaces web validados, sin rutas ni opciones del motor; hasta 64 pendientes y 8192 bytes por enlace, con avisos explícitos. Bandeja de entrada en memoria con secuencia y acuse después de encolar o descartar; UI conserva un borrador editado durante una respuesta anterior. Registro del protocolo en Windows aún sin hacer.
 - `tools/verify-instance.mjs`, 23:19 Bogotá: IPC nativo real entre procesos usando MockRuntime, sin WebViews. Instancia de referencia sintética y prueba independientes; enlaces directo Unicode/emoji con `|` y protocolo codificado conservados; secundaria reenvía sin iniciar; cerrar libera bloqueo y permite reabrir. El helper prohíbe la identidad real. Se resolvió un fallo del helper por DLL ausente y manifiesto incompleto: loader extraído del `.crate` verificado a su carpeta de compilación y manifiesto combinado también en ejemplos. DLL 160880 bytes, SHA `86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5`. Evidencia ignorada `spikes/evidence/instance.json`. No prueba ventana real, bandeja, avisos ni registro OS del protocolo; no cierra V2.
 - Comandos propios restringidos por etiqueta y origen a la página empaquetada de main, antes de acceder a datos o procesos; una futura ventana de sesión/remota no puede invocarlos. Cinco pruebas nativas de política/configuración pasan sin crear WebViews. Se retiró de Funciones la transferencia de perfiles todavía sin conectar. Es preparación preventiva, no explotación reproducida ni cierre de revisión M8.
@@ -69,4 +70,4 @@ Actualizado el 2026-11-16, 23:20 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 ## Siguiente trabajo ejecutable
 
-Completar módulos puros con vectores de Android, reforzar perfiles y adaptar motor/almacenes; después conectar funciones a comandos/UI y continuar M7–M9. Revisar el intercambio de Claude antes de cada bloque grande. Las dos reanudaciones solicitadas ya están programadas.
+Completar módulos puros con vectores de Android, reforzar perfiles y adaptar motor/almacenes; después conectar funciones a comandos/UI y continuar M7–M9. Revisar el intercambio de Claude antes de cada bloque grande. Las dos reanudaciones solicitadas ya se ejecutaron; la segunda programación de un solo uso se retiró tras consumirse.
