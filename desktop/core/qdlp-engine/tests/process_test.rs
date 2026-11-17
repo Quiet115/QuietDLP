@@ -31,25 +31,16 @@ async fn metadata_accepts_large_json_and_delivers_the_final_line_before_wait_ret
 }
 #[tokio::test]
 async fn oversized_output_is_an_explicit_failure_instead_of_a_silent_empty_result() {
-    for (metadata, size) in [(false, 100000), (true, 9_000_000)] {
+    for (mode, size) in [("large-line", 9_000_000), ("long-diagnostic", 100_000)] {
         let (tx, mut rx) = mpsc::channel(8);
-        let args = ["large-line".into(), size.to_string()];
-        let mut child = if metadata {
-            ManagedProcess::spawn_metadata(
-                Path::new(env!("CARGO_BIN_EXE_fake-engine")),
-                &args,
-                &work(),
-                tx.clone(),
-                tx,
-            )
-        } else {
-            ManagedProcess::spawn(
-                Path::new(env!("CARGO_BIN_EXE_fake-engine")),
-                &args,
-                &work(),
-                tx,
-            )
-        }
+        let args = [mode.into(), size.to_string()];
+        let mut child = ManagedProcess::spawn_metadata(
+            Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+            &args,
+            &work(),
+            tx.clone(),
+            tx,
+        )
         .unwrap();
         let error = tokio::time::timeout(Duration::from_secs(5), child.wait())
             .await
@@ -57,6 +48,33 @@ async fn oversized_output_is_an_explicit_failure_instead_of_a_silent_empty_resul
             .unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
         assert!(rx.recv().await.is_none());
+    }
+}
+#[tokio::test]
+async fn long_normal_lines_are_truncated_without_losing_following_progress_or_canceling() {
+    for mode in ["large-line", "long-diagnostic"] {
+        let (tx, mut rx) = mpsc::channel(8);
+        let mut child = ManagedProcess::spawn(
+            Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+            &[mode.into(), "100000".into()],
+            &work(),
+            tx,
+        )
+        .unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_secs(5), child.wait())
+                .await
+                .unwrap()
+                .unwrap()
+                .success()
+        );
+        let mut output = Vec::new();
+        while let Some(line) = rx.recv().await {
+            assert!(line.len() <= 65536);
+            output.push(line);
+        }
+        assert!(output.iter().any(|line| line == "END"));
+        assert!(output.iter().any(|line| line.len() > 60000));
     }
 }
 #[tokio::test]

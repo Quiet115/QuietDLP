@@ -197,11 +197,35 @@ async fn forward<T: tokio::io::AsyncRead + Unpin>(
         total = total
             .checked_add(read)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "engine_output_too_large"))?;
-        if line.len() > line_limit || total_limit.is_some_and(|limit| total > limit) {
+        let truncated = line.len() > line_limit;
+        if total_limit.is_some_and(|limit| total > limit || truncated) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "engine_output_too_large",
             ));
+        }
+        if truncated {
+            let ended = line.last() == Some(&b'\n');
+            line.truncate(line_limit);
+            if !ended {
+                loop {
+                    let bytes = stream.fill_buf().await?;
+                    if bytes.is_empty() {
+                        break;
+                    }
+                    let newline = bytes.iter().position(|byte| *byte == b'\n');
+                    let consumed = newline.map_or(bytes.len(), |index| index + 1);
+                    stream.consume(consumed);
+                    if newline.is_some() {
+                        break;
+                    }
+                }
+            }
+            if let Err(error) = std::str::from_utf8(&line)
+                && error.error_len().is_none()
+            {
+                line.truncate(error.valid_up_to());
+            }
         }
         let text = String::from_utf8(line).map_err(|_| {
             io::Error::new(io::ErrorKind::InvalidData, "engine_output_invalid_utf8")
