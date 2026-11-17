@@ -55,6 +55,7 @@ export function createConversion({el,button,label,select,t,action,requestRender,
     if(resuming)section.append(el('p',{text:t('conversionResume').replace('{title}',resuming.title)}));
     if(choice){
       section.append(el('h3',{text:choice.title}));
+      if(choice.warning)section.append(el('p',{role:'note',text:t(choice.warning)}));
       const details=[];
       if(choice.info.width&&choice.info.height)details.push(choice.info.width+' × '+choice.info.height);
       if(Number.isFinite(choice.info.duration_ms))details.push(Math.round(choice.info.duration_ms/1000)+' '+t('seconds'));

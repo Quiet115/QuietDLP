@@ -386,6 +386,11 @@ impl Queue {
             let _ = self.0.events.send(QueueChange { sequence, item });
         }
         if let Err(error) = self.start(id.clone(), false) {
+            self.0
+                .inputs
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner())
+                .remove(&id);
             self.report_failure(&id, &error);
             return Err(error);
         }
@@ -517,6 +522,14 @@ impl Queue {
         let queue = self.clone();
         tokio::spawn(async move {
             if let Err(error) = queue.run(&id, control_rx).await {
+                // Failed local work must not keep an original read-locked.
+                // Revoking a grant is safe even after a poisoned selection map.
+                queue
+                    .0
+                    .inputs
+                    .lock()
+                    .unwrap_or_else(|poison| poison.into_inner())
+                    .remove(&id);
                 queue.report_failure(&id, &error);
             }
             if let Ok(mut running) = queue.0.running.lock() {
@@ -736,6 +749,9 @@ impl Queue {
                 } else {
                     State::Canceled
                 };
+                if !paused && item.message.as_deref() == Some("local_input_held") {
+                    item.message = None;
+                }
             },
             true,
         )?;

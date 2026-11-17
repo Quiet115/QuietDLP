@@ -82,6 +82,7 @@ pub async fn enqueue(
 pub struct LocalChoice {
     token: String,
     title: String,
+    warning: Option<&'static str>,
     info: qdlp_core::local_media::LocalMediaInfo,
     targets: Vec<LocalTarget>,
 }
@@ -142,10 +143,12 @@ pub async fn pick_local_input(
         })
         .collect();
     let title = selected.title();
+    let warning = selected.warning_key();
     let token = state.local.store(selected)?;
     Ok(Some(LocalChoice {
         token,
         title,
+        warning,
         info,
         targets,
     }))

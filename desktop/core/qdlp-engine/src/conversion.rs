@@ -12,9 +12,9 @@ use qdlp_core::{
 };
 use std::{
     fs::{File, OpenOptions},
-    io,
+    io::{self, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::{Duration, SystemTime},
 };
 
@@ -22,9 +22,46 @@ use std::{
 #[derive(Debug)]
 pub struct SelectedInput {
     path: PathBuf,
-    identity: FileIdentity,
+    source: InputSource,
     bytes: u64,
     modified: SystemTime,
+}
+#[derive(Debug)]
+enum InputSource {
+    Tracked(FileIdentity),
+    Held(Arc<Mutex<File>>),
+}
+enum LockedInput {
+    Tracked(File),
+    Held {
+        file: Arc<Mutex<File>>,
+        bytes: u64,
+        modified: SystemTime,
+    },
+}
+impl LockedInput {
+    fn copy_to(&mut self, output: &mut impl Write) -> io::Result<u64> {
+        match self {
+            Self::Tracked(file) => io::copy(file, output),
+            Self::Held {
+                file,
+                bytes,
+                modified,
+            } => {
+                // A cloned File shares its cursor. Lock and rewind inside the
+                // blocking copy task, never hold a mutex across an await.
+                let mut file = file
+                    .lock()
+                    .map_err(|_| io::Error::other("invalid_local_input"))?;
+                let metadata = file.metadata()?;
+                if metadata.len() != *bytes || metadata.modified()? != *modified {
+                    return Err(io::Error::other("local_input_changed"));
+                }
+                file.seek(SeekFrom::Start(0))?;
+                io::copy(&mut *file, output)
+            }
+        }
+    }
 }
 fn read_locked(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
@@ -39,6 +76,13 @@ fn read_locked(path: &Path) -> io::Result<File> {
     if !file.metadata()?.is_file() || std::fs::symlink_metadata(path)?.file_type().is_symlink() {
         return Err(io::Error::other("invalid_local_input"));
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if file.metadata()?.file_attributes() & 0x400 != 0 {
+            return Err(io::Error::other("invalid_local_input"));
+        }
+    }
     Ok(file)
 }
 impl SelectedInput {
@@ -50,6 +94,15 @@ impl SelectedInput {
             .to_owned()
     }
     pub fn from_native_selection(path: &Path) -> io::Result<Self> {
+        Self::capture(path, handle_identity)
+    }
+    pub fn warning_key(&self) -> Option<&'static str> {
+        matches!(self.source, InputSource::Held(_)).then_some("local_input_held")
+    }
+    fn capture(
+        path: &Path,
+        identify: impl FnOnce(&File) -> io::Result<Option<FileIdentity>>,
+    ) -> io::Result<Self> {
         if !path.is_absolute() || std::fs::symlink_metadata(path)?.file_type().is_symlink() {
             return Err(io::Error::other("invalid_local_input"));
         }
@@ -59,25 +112,43 @@ impl SelectedInput {
         }
         let file = read_locked(&path)?;
         let metadata = file.metadata()?;
+        let source = match identify(&file)
+            .ok()
+            .flatten()
+            .filter(FileIdentity::can_track_rename)
+        {
+            Some(identity) => InputSource::Tracked(identity),
+            // This grants reading the already selected handle, never reopening
+            // its path or granting destructive actions without an identity.
+            None => InputSource::Held(Arc::new(Mutex::new(file))),
+        };
         Ok(Self {
             path,
-            identity: handle_identity(&file)?
-                .filter(|id| id.can_track_rename())
-                .ok_or_else(|| io::Error::other("input_identity_unavailable"))?,
+            source,
             bytes: metadata.len(),
             modified: metadata.modified()?,
         })
     }
-    fn lock(&self) -> io::Result<File> {
+    fn lock(&self) -> io::Result<LockedInput> {
+        let identity = match &self.source {
+            InputSource::Held(file) => {
+                return Ok(LockedInput::Held {
+                    file: file.clone(),
+                    bytes: self.bytes,
+                    modified: self.modified,
+                });
+            }
+            InputSource::Tracked(identity) => identity,
+        };
         let file = read_locked(&self.path)?;
         let metadata = file.metadata()?;
-        if !handle_identity(&file)?.is_some_and(|current| self.identity.same_file(&current))
+        if !handle_identity(&file)?.is_some_and(|current| identity.same_file(&current))
             || metadata.len() != self.bytes
             || metadata.modified()? != self.modified
         {
             return Err(io::Error::other("local_input_changed"));
         }
-        Ok(file)
+        Ok(LockedInput::Tracked(file))
     }
 }
 fn local_input_arguments(input: &str) -> Vec<String> {
@@ -194,6 +265,7 @@ impl ConversionService {
         permit: Permit,
     ) -> io::Result<Snapshot> {
         let mut input = selected.lock()?;
+        let expected_bytes = selected.bytes;
         ensure_space(&self.0.work, selected.bytes)?;
         ensure_space(&self.0.destination, 0)?;
         let directory = self.0.scratch.create()?;
@@ -211,7 +283,9 @@ impl ConversionService {
                 .write(true)
                 .create_new(true)
                 .open(&path)?;
-            io::copy(&mut input, &mut output)?;
+            if input.copy_to(&mut output)? != expected_bytes {
+                return Err(io::Error::other("local_input_changed"));
+            }
             output.sync_all()?;
             drop(output);
             Ok(Snapshot {
@@ -359,5 +433,139 @@ impl ConversionService {
             crate::storage::publish_recorded(&output, &self.0.destination, &name, before_move)?;
         progress(100);
         Ok(result)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn source() -> (PathBuf, PathBuf) {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let parent = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
+        std::fs::create_dir_all(&parent).unwrap();
+        let root = loop {
+            let path = parent.join(format!(
+                "held-input-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            match std::fs::create_dir(&path) {
+                Ok(()) => break path,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("{error}"),
+            }
+        };
+        let path = root.join("Synthetic ü 🦀.mp4");
+        std::fs::write(&path, b"synthetic read grant").unwrap();
+        (root, path)
+    }
+    #[test]
+    fn unstable_identity_keeps_a_read_only_handle_and_rewinds_each_snapshot() {
+        for id in [
+            None,
+            Some(FileIdentity {
+                volume: 1,
+                index: 2,
+                wide: None,
+                filesystem: crate::storage::IdentityFilesystem::Other,
+            }),
+        ] {
+            let (root, path) = source();
+            let mut selected = SelectedInput::capture(&path, |_| Ok(id)).unwrap();
+            assert_eq!(selected.warning_key(), Some("local_input_held"));
+            #[cfg(windows)]
+            {
+                assert!(std::fs::write(&path, b"replacement").is_err());
+                assert!(std::fs::remove_file(&path).is_err());
+                assert!(std::fs::rename(&path, root.join("moved.mp4")).is_err());
+            }
+            // Simulate its descriptive path resolving to another file. The
+            // retained read authority must still read the originally held file.
+            let foreign = root.join("foreign.mp4");
+            std::fs::write(&foreign, b"do not read this replacement").unwrap();
+            selected.path = foreign.clone();
+            for _ in 0..2 {
+                let mut bytes = Vec::new();
+                assert_eq!(selected.lock().unwrap().copy_to(&mut bytes).unwrap(), 20);
+                assert_eq!(bytes, b"synthetic read grant");
+            }
+            drop(selected);
+            assert_eq!(
+                std::fs::read(foreign).unwrap(),
+                b"do not read this replacement"
+            );
+            std::fs::write(&path, b"replacement after release").unwrap();
+        }
+    }
+    #[tokio::test]
+    async fn cancelling_held_input_releases_the_original_without_reopening_or_executing_it() {
+        let (root, path) = source();
+        let selected = Arc::new(
+            SelectedInput::capture(&path, |_| {
+                Err(io::Error::other("simulated identity unavailable"))
+            })
+            .unwrap(),
+        );
+        let weak = Arc::downgrade(&selected);
+        assert_eq!(selected.warning_key(), Some("local_input_held"));
+        let missing = root.join("never-executed.exe");
+        let queue = crate::queue::Queue::open_with_conversion(
+            root.join("data"),
+            root.join("outputs"),
+            missing.clone(),
+            missing.clone(),
+            missing,
+            1,
+        )
+        .unwrap();
+        let id = queue.enqueue_conversion(selected, "a-mp3-192").unwrap();
+        queue.pause(&id).await.unwrap();
+        queue.cancel(&id).await.unwrap();
+        queue.shutdown().await;
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while queue.in_use() > 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(queue.items()[0].state, crate::queue::State::Canceled);
+        assert_eq!(queue.items()[0].message, None);
+        assert!(weak.upgrade().is_none());
+        assert_eq!(std::fs::read(&path).unwrap(), b"synthetic read grant");
+        std::fs::write(&path, b"editable after cancellation").unwrap();
+    }
+    #[tokio::test]
+    async fn a_failed_conversion_retires_its_held_read_grant() {
+        let (root, path) = source();
+        let selected = Arc::new(SelectedInput::capture(&path, |_| Ok(None)).unwrap());
+        let weak = Arc::downgrade(&selected);
+        let missing = root.join("never-executed.exe");
+        let queue = crate::queue::Queue::open_with_conversion(
+            root.join("data"),
+            root.join("outputs"),
+            missing.clone(),
+            missing.clone(),
+            missing,
+            1,
+        )
+        .unwrap();
+        let id = queue.enqueue_conversion(selected, "a-mp3-192").unwrap();
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while queue.items()[0].state != crate::queue::State::Failed {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        queue.shutdown().await;
+        assert_eq!(queue.in_use(), 0);
+        assert!(weak.upgrade().is_none());
+        assert_eq!(
+            queue.resume(&id).unwrap_err().to_string(),
+            "local_input_reselect"
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"synthetic read grant");
+        std::fs::write(&path, b"editable after failure").unwrap();
     }
 }
