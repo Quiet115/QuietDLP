@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 04:29 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 04:36 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- M8 acotado: no se reprodujo sustituir un motor verificado renombrando sus carpetas. Prueba Windows rechaza ambos renombrados mientras vive el handle y los permite tras soltarlo; bytes ficticios nunca ejecutados y rutas de fixture comprobadas. Sin cambio productivo ni veredicto global de seguridad. tools/check.ps1: 176 Rust, 34 UI, 9 herramientas correctas. Último -Shell previo: 175 Rust, 12 nativas, release/PE correctos. docs/evidence/M8-INTEGRIDAD-CARPETAS.md.
 
 - Calidad Simple/Avanzado: tres niveles frente a resoluciones/once opciones detalladas. Al volver a Simple se adapta al nivel equivalente. Media no salta a Alta tras sondear sin 720 exactos; Avanzado no conserva una altura fuera del menú al sondear o editar el enlace. Dos pruebas de modelo con vectores Kotlin; tools/check.ps1 -Shell: 175 Rust, 12 nativas, 34 UI, 9 herramientas; release/PE correctos. docs/evidence/M5-MODOS-CALIDAD.md; sin recorrido visual ni cierre M5.
 
