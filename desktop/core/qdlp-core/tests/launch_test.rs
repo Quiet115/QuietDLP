@@ -1,5 +1,25 @@
 use qdlp_core::launch::incoming_links;
 #[test]
+fn design_add_protocol_accepts_unicode_and_keeps_the_download_alias() {
+    let address = "https://example.test/niño/🦀?a=1&b=2";
+    for host in ["add", "download"] {
+        let mut protocol = url::Url::parse(&format!("quietdlp://{host}")).unwrap();
+        protocol.query_pairs_mut().append_pair("url", address);
+        assert_eq!(
+            incoming_links([protocol.as_str()]).unwrap(),
+            ["https://example.test/ni%C3%B1o/%F0%9F%A6%80?a=1&b=2"]
+        );
+        for query in [
+            "url=file%3A%2F%2F%2Fsynthetic",
+            "url=https%3A%2F%2Fu%3Ap%40example.test",
+            "url=https%3A%2F%2Fexample.test&url=https%3A%2F%2Fother.test",
+            "url=https%3A%2F%2Fexample.test&exec=anything",
+        ] {
+            assert!(incoming_links([format!("quietdlp://{host}?{query}").as_str()]).is_err());
+        }
+    }
+}
+#[test]
 fn native_arguments_and_encoded_protocols_only_supply_validated_web_links() {
     let links = incoming_links([
         "https://example.test/a?x=1&y=2",

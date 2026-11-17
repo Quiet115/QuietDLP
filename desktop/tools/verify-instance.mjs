@@ -26,16 +26,17 @@ try{
   const primary=start(helper,[fixtureId,data,'isolated']);await waitFile(path.join(data,'isolated.ready'),primary);
   const rawAddress='https://example.test/雪/🦀?value=one|two&name=Ñ',address=new URL(rawAddress).href;
   const protocolAddress='https://example.test/encoded?one=1&two=2';const protocol='quietdlp://download?url='+encodeURIComponent(protocolAddress);
-  for(const [label,payload]of [['secondary-direct',rawAddress],['secondary-protocol',protocol]]){const secondary=await finish(start(helper,[fixtureId,data,label,payload]));if(secondary.code!==0)throw Error(`Secondary exited (${secondary.code}): ${secondary.stderr}`);if(await exists(path.join(data,label+'.ready')))throw Error('A duplicate instance started');}
+  const addAddress='https://example.test/add/niño/🦀?one=1&two=2',addProtocol='quietdlp://add?url='+encodeURIComponent(addAddress);
+  for(const [label,payload]of [['secondary-direct',rawAddress],['secondary-add',addProtocol],['secondary-protocol',protocol]]){const secondary=await finish(start(helper,[fixtureId,data,label,payload]));if(secondary.code!==0)throw Error(`Secondary exited (${secondary.code}): ${secondary.stderr}`);if(await exists(path.join(data,label+'.ready')))throw Error('A duplicate instance started');}
   const delivered=await records(path.join(data,'isolated.events'));
-  if(delivered.length!==2||delivered[0].urls?.[0]!==address||delivered[1].urls?.[0]!==protocolAddress)throw Error('Native forwarding changed or lost the link');
+  if(delivered.length!==3||delivered[0].urls?.[0]!==address||delivered[1].urls?.[0]!==new URL(addAddress).href||delivered[2].urls?.[0]!==protocolAddress)throw Error('Native forwarding changed or lost the link');
   if((await records(path.join(data,'reference.events'))).length)throw Error('Test arguments reached the reference namespace');
   const referenceLink='https://reference.invalid/control';const control=await finish(start(helper,[referenceId,data,'reference-secondary',referenceLink]));if(control.code!==0)throw Error(control.stderr);
   const referenceEvents=await records(path.join(data,'reference.events'));if(referenceEvents.length!==1||referenceEvents[0].urls?.[0]!==referenceLink)throw Error('Reference control was not delivered independently');
   await fs.writeFile(path.join(data,'isolated.stop'),'stop');if((await finish(primary)).code!==0)throw Error('Primary did not release its lock');
   const reopened=start(helper,[fixtureId,data,'reopened']);await waitFile(path.join(data,'reopened.ready'),reopened);await fs.writeFile(path.join(data,'reopened.stop'),'stop');if((await finish(reopened)).code!==0)throw Error('Reopened fixture failed');
   await fs.writeFile(path.join(data,'reference.stop'),'stop');if((await finish(reference)).code!==0)throw Error('Reference did not stop');
-  const evidence={date:new Date().toISOString(),verification:'real Windows single-instance IPC with MockRuntime; no WebViews',...runtime,isolatedNamespace:true,referenceReceivedOnlyItsControl:true,encodedProtocolPreserved:true,literalPipePreserved:true,unicodeArgumentPreserved:true,secondaryForwardedWithoutStarting:true,lockReleasedAndReopened:true,realProductionIdentifierContacted:false,ui:'not exercised; plugin IPC event targets only'};
+  const evidence={date:new Date().toISOString(),verification:'real Windows single-instance IPC with MockRuntime; no WebViews',...runtime,isolatedNamespace:true,referenceReceivedOnlyItsControl:true,encodedProtocolPreserved:true,canonicalAddProtocolPreserved:true,legacyDownloadProtocolPreserved:true,literalPipePreserved:true,unicodeArgumentPreserved:true,secondaryForwardedWithoutStarting:true,lockReleasedAndReopened:true,realProductionIdentifierContacted:false,ui:'not exercised; plugin IPC event targets only'};
   await fs.writeFile(path.join(root,'spikes/evidence/instance.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence,null,2));
 }finally{
   for(const label of ['reference','isolated','reopened'])await fs.writeFile(path.join(data,label+'.stop'),'stop').catch(()=>{});

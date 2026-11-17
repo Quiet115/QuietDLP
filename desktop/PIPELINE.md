@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 02:47 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 02:56 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control 02:56: protocolo canónico add corregido tras prueba roja y alias download mantenido. Ambos validados, IPC Windows sin WebViews repetido 02:50 con los tres envíos y aislamiento correctos. `tools/check.ps1 -Shell`: 165 Rust, 8 nativas, 25 UI y 7 herramientas, release/PE timestamp cero correctos. Registro OS/ventana sin comprobar. Instalador de 02:43 es snapshot anterior; regenerar al preparar candidata completa. Retomo módulos M3, después sus conexiones.
 
 Control 02:47: dos reconstrucciones con enlace release forzado, fuentes idénticas y mismas herramientas/caché dieron los mismos bytes de app e instalador. Timestamp del PE a cero y NSIS omite fechas de entradas. Instalador 102,39 MiB, SHA 94ea41bf99ac993004fb3e5fd5029b57fe16fdb1ead4de15fcf992d2f9bfac10; firma de prueba/ensayo repetidos correctos. Ambos scripts completos con 164 Rust, 8 nativas, 25 UI, 7 herramientas. No entorno limpio ni instalación; M9 sigue abierto. Vuelvo a protocolo/ports y demás funciones independientes.
 
@@ -78,8 +80,14 @@ Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior l
 
 ## Pendientes (se rellenan al pausar)
 - Dudas abiertas:
+  - Dependencia directa rustls propuesta a Claude 20:41, sin respuesta aún. No añadir proveedor nuevo mientras tanto.
 - A medias:
+  - M3: completar matriz de casos Kotlin, especialmente subtítulos y preferencias; después conectar perfiles/ajustes.
+  - M5: revisar texto largo/acciones en filas fijas de 88 px al 200 %. Riesgo observado leyendo CSS, sin recorrido nativo todavía.
+  - M8: Tauri recorre todo frontendDist, incluido ui/tests; comprobar y limitar los assets de producto. Lectura de código, no inspección del paquete final aún.
+  - M7: inventory.mjs sobrescribe los estados curados de features.csv si se vuelve a ejecutar; protegerlos antes de usarlo de nuevo. Detectado por lectura, no se ejecutó sobre la matriz actual.
 - Por probar o revisar:
+  - Entornos limpios para reproducibilidad; instalar/upgrade/uninstall y ventana siguen aplazados por la autorización pendiente.
 
 ## Registro de controles
 Tipo: A = Aclaración, P = Pausa. En el modo continuo (ver `docs/ENCARGO-CODEX.md`) no hay pausas: cada hito deja un informe y se sigue, salvo parada dura.

@@ -111,7 +111,7 @@ pub fn incoming_links<'a>(
         }
         let address = if protocol {
             let parsed = url::Url::parse(value).map_err(|_| "invalid_url")?;
-            if parsed.host_str() != Some("download")
+            if !matches!(parsed.host_str(), Some("add" | "download"))
                 || !matches!(parsed.path(), "" | "/")
                 || parsed.port().is_some()
                 || !parsed.username().is_empty()
