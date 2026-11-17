@@ -1,7 +1,7 @@
 //! Synthetic local-fixture adapter: no UI and no imported path grants.
-use qdlp_core::gate::Gate;
 use qdlp_engine::{
     conversion::{ConversionService, SelectedInput},
+    gate::Gate,
     storage::AtomicStore,
 };
 use std::{io, path::PathBuf};

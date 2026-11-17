@@ -1,10 +1,11 @@
 //! Native-only read grants. An imported history path is never a grant.
 use crate::{
     capture,
+    gate::{Gate, Permit},
     storage::{FileIdentity, handle_identity},
 };
 use qdlp_core::{
-    gate::{Gate, MIN_FREE_BYTES, Permit},
+    gate::MIN_FREE_BYTES,
     local_media::{LOCAL_FORMATS, LocalMediaInfo},
     media::Kind,
     processing::{conversion_name, convert_targets, ffmpeg_done, ffmpeg_percent},

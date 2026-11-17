@@ -1,9 +1,10 @@
 use crate::{
     conversion::{ConversionService, SelectedInput},
+    gate::{Gate, Permit},
     process::ManagedProcess,
     storage::{AtomicStore, OwnedOutput, Publication, publish_recorded, recover_publication},
 };
-use qdlp_core::{gate::Gate, input::web_url, media::Quality};
+use qdlp_core::{input::web_url, media::Quality};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -539,7 +540,7 @@ impl Queue {
     }
     async fn run(&self, id: &str, mut control: mpsc::Receiver<Control>) -> io::Result<()> {
         let _permit = tokio::select! {
-            slot=async {loop {if let Some(permit)=self.0.slots.try_acquire(){break permit;}tokio::time::sleep(std::time::Duration::from_millis(50)).await;}}=>slot,
+            slot=self.0.slots.acquire()=>slot,
             request=control.recv()=>{self.stop_state(id,request)?;return Ok(());}
         };
         self.check_space()?;
@@ -643,7 +644,7 @@ impl Queue {
         &self,
         id: &str,
         target: &str,
-        permit: qdlp_core::gate::Permit,
+        permit: Permit,
         mut control: mpsc::Receiver<Control>,
     ) -> io::Result<()> {
         let service = self

@@ -2,6 +2,7 @@
 mod capture;
 pub mod conversion;
 pub mod engines;
+pub mod gate;
 pub mod instance;
 pub mod probe;
 pub mod process;
