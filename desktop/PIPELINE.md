@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 02:31 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 02:47 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control 02:47: dos reconstrucciones con enlace release forzado, fuentes idénticas y mismas herramientas/caché dieron los mismos bytes de app e instalador. Timestamp del PE a cero y NSIS omite fechas de entradas. Instalador 102,39 MiB, SHA 94ea41bf99ac993004fb3e5fd5029b57fe16fdb1ead4de15fcf992d2f9bfac10; firma de prueba/ensayo repetidos correctos. Ambos scripts completos con 164 Rust, 8 nativas, 25 UI, 7 herramientas. No entorno limpio ni instalación; M9 sigue abierto. Vuelvo a protocolo/ports y demás funciones independientes.
 
 Control 02:31: instalador de cinco motores generado (102,40 MiB), sin ejecutar. Integridad real del artefacto y ensayo sin publicar comprobados; firma del archivo 0.1.0 con clave de prueba aceptada por actualizador oficial y alteraciones rechazadas. `tools/check.ps1 -Shell`: 164 Rust, 8 nativas, 25 UI, 7 herramientas, release/manifiesto. Falta reproducibilidad tras reenlazar e instalación/actualización/desinstalación, además de M1–M8. Siguiente ficha: marca temporal determinista y comprobación de reconstrucción, sin tocar reloj ni herramientas globales.
 

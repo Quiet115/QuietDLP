@@ -11,6 +11,6 @@ export function inspectExecutable(path){
  const root=offset(rva),resources=[];
  function directory(relative,keys,depth){if(depth>4)throw Error('Invalid resource nesting');const o=root+relative,n=b.readUInt16LE(o+12)+b.readUInt16LE(o+14);if(n>10000)throw Error('Too many resources');for(let i=0;i<n;i++){const e=o+16+i*8,id=b.readUInt32LE(e),ref=b.readUInt32LE(e+4);const key=id&0x80000000?'named':id;const next=[...keys,key];if(ref&0x80000000)directory(ref&0x7fffffff,next,depth+1);else{const d=root+ref,address=b.readUInt32LE(d),length=b.readUInt32LE(d+4);if(next[0]===24){const start=offset(address);resources.push({id:next[1],language:next[2],text:b.toString('utf8',start,start+length).replace(/\0+$/,'')});}}}}
  directory(0,[],0);
- return {machine:b.readUInt16LE(pe+4),subsystem:b.readUInt16LE(optional+68),manifests:resources};
+ return {machine:b.readUInt16LE(pe+4),timestamp:b.readUInt32LE(pe+8),subsystem:b.readUInt16LE(optional+68),manifests:resources};
 }
-if(process.argv[1]===fileURLToPath(import.meta.url)){const data=inspectExecutable(process.argv[2]);console.log(JSON.stringify(data,null,2));if(data.machine!==0x8664||data.subsystem!==2||data.manifests.length!==1||!['asInvoker','longPathAware','Microsoft.Windows.Common-Controls'].every(s=>data.manifests[0].text.includes(s)))process.exitCode=1;}
+if(process.argv[1]===fileURLToPath(import.meta.url)){const data=inspectExecutable(process.argv[2]);console.log(JSON.stringify(data,null,2));if(data.machine!==0x8664||data.timestamp!==0||data.subsystem!==2||data.manifests.length!==1||!['asInvoker','longPathAware','Microsoft.Windows.Common-Controls'].every(s=>data.manifests[0].text.includes(s)))process.exitCode=1;}

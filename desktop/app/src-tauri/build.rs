@@ -3,6 +3,8 @@ fn main() {
     // WinLibs GCC 16 appends its own manifest even when the application supplies one.
     // Override only this application's endfile spec; never alter the installed toolchain.
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+        // A wall-clock COFF timestamp makes identical relinks differ.
+        println!("cargo:rustc-link-arg-bin=quietdlp-desktop=-Wl,--no-insert-timestamp");
         let output = std::process::Command::new("gcc")
             .arg("-dumpspecs")
             .output()
