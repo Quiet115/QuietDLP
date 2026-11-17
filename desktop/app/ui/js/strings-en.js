@@ -1,4 +1,18 @@
 export default {
+  featureAudioQuality:'Choose original audio, lossless formats or one of the MP3, AAC and Opus presets, ordered by quality with an explanation for each.',
+  audioTier_original:'Original',audioTier_lossless:'Lossless',audioTier_high:'High',audioTier_standard:'Standard',audioTier_small:'Small',chooseAudioOption:'Choose an available audio quality.',
+  audio_best_0:"Original",audio_best_0_hint:"Best stream, no conversion",
+  audio_flac_0:"FLAC",audio_flac_0_hint:"Lossless, large. Can't improve a lossy source.",
+  audio_alac_0:"ALAC",audio_alac_0_hint:"Lossless in M4A, large. Can't improve a lossy source.",
+  audio_wav_0:"WAV",audio_wav_0_hint:"Uncompressed, very large.",
+  audio_m4a_0:"M4A",audio_m4a_0_hint:"AAC. Plays everywhere.",
+  audio_mp3_320:"MP3 320k",audio_mp3_320_hint:"Most compatible.",
+  audio_opus_192:"Opus 192k",audio_opus_192_hint:"Great quality, small files.",
+  audio_mp3_192:"MP3 192k",audio_mp3_192_hint:"Good for most music.",
+  audio_opus_128:"Opus 128k",audio_opus_128_hint:"Good quality, small files.",
+  audio_mp3_128:"MP3 128k",audio_mp3_128_hint:"Smallest MP3 worth keeping.",
+  audio_opus_64:"Opus 64k",audio_opus_64_hint:"Voice and podcasts.",
+
   jobDetails:'Details',jobDetailsFor:'Details for {title}',
   startupBlocked:'QuietDLP could not open its data',startup_data_unavailable:'The data or their backup could not be opened safely. Processing and settings changes are blocked.',startup_data_newer:'These data were saved by a newer version. Close this app and use that version. The stored files have been preserved.',startupRecovery:'Close the app and keep its data and backup files. Repair the installation or restore a verified backup before trying again.',
   local_input_held:'This drive has no stable file identifier. The original stays open for reading and cannot be changed or moved until you clear the selection, finish, or cancel the task. A paused task keeps this read lock until you cancel or close the app.',

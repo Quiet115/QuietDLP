@@ -1,0 +1,13 @@
+[
+  ["best",0,"original","Original","Best stream, no conversion"],
+  ["flac",0,"lossless","FLAC","Lossless, large. Can't improve a lossy source."],
+  ["alac",0,"lossless","ALAC","Lossless in M4A, large. Can't improve a lossy source."],
+  ["wav",0,"lossless","WAV","Uncompressed, very large."],
+  ["m4a",0,"high","M4A","AAC. Plays everywhere."],
+  ["mp3",320,"high","MP3 320k","Most compatible."],
+  ["opus",192,"high","Opus 192k","Great quality, small files."],
+  ["mp3",192,"standard","MP3 192k","Good for most music."],
+  ["opus",128,"standard","Opus 128k","Good quality, small files."],
+  ["mp3",128,"small","MP3 128k","Smallest MP3 worth keeping."],
+  ["opus",64,"small","Opus 64k","Voice and podcasts."]
+]

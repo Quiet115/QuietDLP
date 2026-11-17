@@ -1,6 +1,13 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function audioOptionsView(groups){
+  if(!Array.isArray(groups))return [];
+  return groups.filter(group=>Array.isArray(group)&&Array.isArray(group[1])&&Object.hasOwn(en,'audioTier_'+group[0])).map(([tier,rows])=>({tier,options:rows.filter(option=>
+    option&&option.tier===tier&&typeof option.format==='string'&&Number.isSafeInteger(option.bitrate)&&option.bitrate>=0&&
+    Object.hasOwn(en,`audio_${option.format}_${option.bitrate}`)
+  ).map(option=>({...option,id:`${option.format}:${option.bitrate}`,labelKey:`audio_${option.format}_${option.bitrate}`,hintKey:`audio_${option.format}_${option.bitrate}_hint`}))})).filter(group=>group.options.length);
+}
 export function startupFailure(snapshot){
   if(!snapshot||!Object.hasOwn(snapshot,'startupError'))return null;
   return snapshot.startupError==='startup_data_newer'?'startup_data_newer':'startup_data_unavailable';
@@ -42,7 +49,7 @@ export function effectivePalette(settings,systemDark){
   const id=systemDark?settings.palette_dark:settings.palette_light;
   return palettes[id]?.dark===systemDark?id:fallback;
 }
-export function quality(kind,height,audioFormat){return {kind,height:Number(height)||0,audio_format:audioFormat,audio_bitrate:audioFormat==='mp3'?192:0};}
+export function quality(kind,height,audioFormat,audioBitrate=audioFormat==='mp3'?192:0){return {kind,height:Number(height)||0,audio_format:audioFormat,audio_bitrate:audioBitrate};}
 export function visibleRows(items,page){return items.filter(item=>page==='queue'?['queued','downloading','processing','paused'].includes(item.state):['done','failed','canceled'].includes(item.state));}
 export function rowWindow(length,scrollTop,rowHeight=88,viewport=600){const start=Math.max(0,Math.floor(scrollTop/rowHeight)-4);return {start,end:Math.min(length,start+Math.ceil(viewport/rowHeight)+8),top:start*rowHeight,total:length*rowHeight};}
 export function remainingNotice(start,now){return Math.max(0,Math.min(20000,20000-(now-start)));}

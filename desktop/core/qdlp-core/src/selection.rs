@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct AudioOption {
     pub format: &'static str,
     pub bitrate: u32,
@@ -42,6 +42,22 @@ pub fn audio_find(format: Option<&str>, bitrate: u32) -> AudioOption {
         .find(|o| Some(o.format) == format && o.bitrate == bitrate)
         .or_else(|| options.iter().find(|o| Some(o.format) == format))
         .unwrap_or(&options[4])
+}
+pub fn audio_by_tier() -> Vec<(&'static str, Vec<AudioOption>)> {
+    let options = audio_options();
+    ["original", "lossless", "high", "standard", "small"]
+        .into_iter()
+        .map(|tier| {
+            (
+                tier,
+                options
+                    .iter()
+                    .filter(|option| option.tier == tier)
+                    .copied()
+                    .collect(),
+            )
+        })
+        .collect()
 }
 pub fn simple_level(q: &Quality) -> &'static str {
     match q.kind {

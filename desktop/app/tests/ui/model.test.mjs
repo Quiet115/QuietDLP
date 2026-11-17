@@ -3,6 +3,27 @@ import {readFileSync} from 'node:fs';
 import {normalize,searchEntries} from '../../ui/js/model.js';
 import {incomingView,afterSubmittedLink} from '../../ui/js/model.js';
 import {startupFailure} from '../../ui/js/model.js';
+import {audioOptionsView} from '../../ui/js/model.js';
+
+test('all eleven native audio choices keep rates groups and translated descriptions',()=>{
+  const cases=JSON.parse(readFileSync(new URL('../../../spec/vectors/audio-options.json',import.meta.url),'utf8'));
+  const tiers=[...new Set(cases.map(row=>row[2]))];
+  const native=tiers.map(tier=>[tier,cases.filter(row=>row[2]===tier).map(([format,bitrate,tier])=>({format,bitrate,tier}))]);
+  const view=audioOptionsView(native),choices=view.flatMap(group=>group.options);
+  assert.deepEqual(view.map(group=>group.tier),tiers);
+  assert.equal(choices.length,11);
+  assert.equal(new Set(choices.map(option=>option.id)).size,11);
+  for(const strings of Object.values(languages))assert.equal(new Set(choices.map(option=>strings[option.labelKey])).size,11);
+  for(const [index,choice]of choices.entries()){
+    const [format,bitrate,,label,hint]=cases[index];
+    assert.equal(languages.en[choice.labelKey],label);assert.equal(languages.en[choice.hintKey],hint);
+    assert.equal(languages.en['audioTier_'+cases[index][2]].length>0,true);
+    for(const strings of Object.values(languages)){assert.ok(strings[choice.labelKey]);assert.ok(strings[choice.hintKey]);}
+    assert.deepEqual(quality('audio',0,choice.format,choice.bitrate),{kind:'audio',height:0,audio_format:format,audio_bitrate:bitrate});
+  }
+  assert.deepEqual(audioOptionsView(null),[]);
+  assert.deepEqual(audioOptionsView([['unknown',[]],['high',[{format:'invalid',bitrate:1,tier:'high'}]]]),[]);
+});
 
 test('startup failure accepts only known keys and never exposes stored content',()=>{
   assert.equal(startupFailure({startupError:'startup_data_newer'}),'startup_data_newer');

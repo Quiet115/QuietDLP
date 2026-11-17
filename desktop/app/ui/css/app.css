@@ -11,3 +11,5 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 .startup-error{max-width:48rem;align-self:center;overflow:auto;line-height:1.6}.startup-error h1{margin-bottom:2rem}.startup-error p{overflow-wrap:anywhere}.startup-error label{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
 
 .row .title,.row [data-role=state]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .actions button{max-width:none;white-space:nowrap}.job-details{width:min(40rem,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;line-height:1.5}.job-details h2,.job-details p{overflow-wrap:anywhere;white-space:pre-wrap}.job-details h2{font-size:1.25rem}.job-details .actions{flex-wrap:wrap}.job-details .actions button{white-space:normal}
+
+.audio-hint{flex-basis:100%;max-width:65ch;margin:0;line-height:1.5;overflow-wrap:anywhere}

@@ -1,4 +1,18 @@
 export default {
+  featureAudioQuality:'Elige el audio original, formatos sin pérdida o un ajuste MP3, AAC u Opus, ordenados por calidad y con una explicación para cada opción.',
+  audioTier_original:'Original',audioTier_lossless:'Sin pérdida',audioTier_high:'Alta',audioTier_standard:'Estándar',audioTier_small:'Pequeño',chooseAudioOption:'Elige una calidad de audio disponible.',
+  audio_best_0:"Original",audio_best_0_hint:"Mejor pista, sin conversión",
+  audio_flac_0:"FLAC",audio_flac_0_hint:"Sin pérdida, grande. No mejora un original con pérdida.",
+  audio_alac_0:"ALAC",audio_alac_0_hint:"Sin pérdida en M4A, grande. No mejora un original con pérdida.",
+  audio_wav_0:"WAV",audio_wav_0_hint:"Sin comprimir, muy grande.",
+  audio_m4a_0:"M4A",audio_m4a_0_hint:"AAC. Compatible con casi todo.",
+  audio_mp3_320:"MP3 320k",audio_mp3_320_hint:"Muy compatible.",
+  audio_opus_192:"Opus 192k",audio_opus_192_hint:"Gran calidad y archivos pequeños.",
+  audio_mp3_192:"MP3 192k",audio_mp3_192_hint:"Adecuado para la mayoría de canciones.",
+  audio_opus_128:"Opus 128k",audio_opus_128_hint:"Buena calidad y archivos pequeños.",
+  audio_mp3_128:"MP3 128k",audio_mp3_128_hint:"MP3 pequeño con calidad aceptable.",
+  audio_opus_64:"Opus 64k",audio_opus_64_hint:"Voz y pódcast.",
+
   jobDetails:'Detalles',jobDetailsFor:'Detalles de {title}',
   startupBlocked:'QuietDLP no pudo abrir sus datos',startup_data_unavailable:'No se pudieron abrir los datos o su copia con seguridad. El procesamiento y los cambios de ajustes están bloqueados.',startup_data_newer:'Una versión más nueva guardó estos datos. Cierra esta app y usa aquella versión. Los archivos guardados se han conservado.',startupRecovery:'Cierra la app y conserva sus datos y copias. Repara la instalación o restaura una copia verificada antes de reintentar.',
   local_input_held:'Esta unidad no ofrece un identificador estable. El original permanece abierto para lectura y no se puede cambiar ni mover hasta limpiar la selección, terminar o cancelar la tarea. Una tarea pausada mantiene el bloqueo hasta cancelarla o cerrar la app.',
