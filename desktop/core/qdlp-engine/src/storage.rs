@@ -406,9 +406,7 @@ pub fn publish_recorded(
         return Err(io::Error::other("source is not a regular file"));
     }
     let staging = temporary(&destination, "publish");
-    copy_new(source, &staging)?;
-    let (hash, size) = hash_file(&staging)?;
-    let identity = identity(&staging)?;
+    let (hash, size, identity) = copy_new_hashed(source, &staging)?;
     for index in 1..=1000 {
         let candidate = destination.join(if index == 1 {
             name.clone()
@@ -486,6 +484,45 @@ pub fn recover_publication(
     Ok(None)
 }
 
+fn copy_new_hashed(
+    source: &Path,
+    destination: &Path,
+) -> io::Result<(String, u64, Option<FileIdentity>)> {
+    let mut input = verification_file(source)?;
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(0);
+    }
+    let mut output = options.open(destination)?;
+    let result = (|| {
+        let mut hash = Sha256::new();
+        let mut bytes = 0_u64;
+        let mut buffer = [0_u8; 65536];
+        loop {
+            let count = input.read(&mut buffer)?;
+            if count == 0 {
+                break;
+            }
+            output.write_all(&buffer[..count])?;
+            hash.update(&buffer[..count]);
+            bytes += count as u64;
+        }
+        output.sync_all()?;
+        Ok((
+            format!("{:x}", hash.finalize()),
+            bytes,
+            handle_identity(&output)?,
+        ))
+    })();
+    drop(output);
+    if result.is_err() {
+        let _ = fs::remove_file(destination);
+    }
+    result
+}
 fn copy_new(source: &Path, destination: &Path) -> io::Result<()> {
     let mut input = File::open(source)?;
     let mut output = OpenOptions::new()

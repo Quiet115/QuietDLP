@@ -5,6 +5,26 @@ fn directory() -> PathBuf {
     common::directory("publication")
 }
 #[test]
+fn publication_hashes_all_copy_buffers_before_recording_the_journal_and_preserves_its_source() {
+    use sha2::{Digest, Sha256};
+    let root = directory();
+    let source = root.join("generated.bin");
+    let bytes = (0..200_000).map(|n| (n % 251) as u8).collect::<Vec<_>>();
+    fs::write(&source, &bytes).unwrap();
+    let expected = format!("{:x}", Sha256::digest(&bytes));
+    let output = publish_recorded(&source, &root.join("outputs"), "result.bin", |journal| {
+        assert_eq!(journal.output.sha256, expected);
+        assert_eq!(journal.output.bytes, bytes.len() as u64);
+        assert_eq!(fs::read(&journal.staging).unwrap(), bytes);
+        assert!(!journal.output.path.exists());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(output.sha256, expected);
+    assert!(output.strong_matches().unwrap());
+    assert_eq!(fs::read(source).unwrap(), bytes);
+}
+#[test]
 fn failed_ownership_record_never_publishes_an_unrecorded_output() {
     let root = directory();
     let dest = root.join("outputs");

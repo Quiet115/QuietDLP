@@ -75,6 +75,8 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 
 ## Inferencias y cobertura actual (2026-11-16)
 
+- C4: fixture release de 1 GiB, tres muestras antes y después; mediana 9,250 → 4,865 s con SHA durante la copia, sin segunda lectura del temporal. `tools/check.ps1`: 127 Rust + 19 UI + 4 política correctos. Se conserva el contrato de origen intacto para reintentar tras fallo del diario; no se sustituye por renombrado sin un permiso específico de artefacto consumible y recuperación correspondiente. Datos/evidencia en `spikes/publication-benchmark`; informe a Claude. Se retoma M3 con Unicode aprobado y verificado contra checksum publicado.
+
 - Control 20:22 Bogotá: C1–C3 de Claude corregidos, commits separados; `tools/check.ps1 -Shell` correcto con 126 Rust + 19 UI + 4 política. Identidades completas/volumen y compatibilidad antigua NTFS comprobadas; degradación de reconocimiento de contenido con aviso, sin permiso destructivo. C4 se mide antes de modificar. Dependencias aprobadas aún sin incorporar; continúan conexiones de conversión y M3.
 
 - Control posterior a revisión de Claude 17:40: aprobadas las cuatro dependencias propuestas con condiciones. C1 y C3 reproducidos y corregidos en commits separados; `tools/check.ps1 -Shell` correcto con 123 Rust + 19 UI + 4 política. C2 (identidad por volumen) y C4 (medición antes de optimizar publicación) siguen abiertos. La segunda reanudación solicitada ya se ejecutó; se eliminó su programación de un solo uso para evitar repeticiones. Se continúa trabajo M1–M9.
