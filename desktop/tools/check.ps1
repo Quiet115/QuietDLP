@@ -19,7 +19,7 @@ try {
         & $tools.Node --check $source.FullName
         if($LASTEXITCODE){throw "JavaScript syntax check failed: $($source.Name)"}
     }
-    foreach($testDirectory in @('app/ui/tests','tools/tests')){
+    foreach($testDirectory in @('app/tests/ui','tools/tests')){
       if(Test-Path $testDirectory){
         foreach($test in (Get-ChildItem $testDirectory -Filter '*.test.mjs')){
             & $tools.Node --test $test.FullName

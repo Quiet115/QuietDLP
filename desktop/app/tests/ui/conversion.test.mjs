@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {conversionLabel,conversionWarnings} from '../js/conversion.js';
-import {languages} from '../js/model.js';
-import {rowActions} from '../js/model.js';
+import {conversionLabel,conversionWarnings} from '../../ui/js/conversion.js';
+import {languages} from '../../ui/js/model.js';
+import {rowActions} from '../../ui/js/model.js';
 test('a pending publication is recovered before asking for another source selection',()=>{
   const item={state:'failed',job:{kind:'conversion'},pending_publication:{}};
   assert.deepEqual(rowActions(item),['resume']);
