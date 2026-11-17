@@ -1,4 +1,5 @@
 export default {
+  jobDetails:'Detalles',jobDetailsFor:'Detalles de {title}',
   startupBlocked:'QuietDLP no pudo abrir sus datos',startup_data_unavailable:'No se pudieron abrir los datos o su copia con seguridad. El procesamiento y los cambios de ajustes están bloqueados.',startup_data_newer:'Una versión más nueva guardó estos datos. Cierra esta app y usa aquella versión. Los archivos guardados se han conservado.',startupRecovery:'Cierra la app y conserva sus datos y copias. Repara la instalación o restaura una copia verificada antes de reintentar.',
   local_input_held:'Esta unidad no ofrece un identificador estable. El original permanece abierto para lectura y no se puede cambiar ni mover hasta limpiar la selección, terminar o cancelar la tarea. Una tarea pausada mantiene el bloqueo hasta cancelarla o cerrar la app.',
   publication_pending:'Recupera el archivo pendiente de guardar antes de cancelar este trabajo.',

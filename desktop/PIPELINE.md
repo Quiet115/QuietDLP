@@ -150,3 +150,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control 03:54 Bogotá: inicialización bloqueada con error localizado ante datos ilegibles/futuros; sin servicios por defecto ni reemplazo de archivos. Tres pruebas nativas agrupadas y prueba de claves UI. tools/check.ps1 -Shell: 172 Rust, 12 nativas, 27 UI, 7 herramientas; release/PE correctos. Ver docs/evidence/M4-ARRANQUE-DATOS.md. Sin ventana ni cierre de hitos.
 
 - Control 03:57 Bogotá: generador de inventario protegido con creación exclusiva; prueba real rechaza reemplazo y conserva SHA del CSV revisado. Dos pruebas de herramientas nuevas. tools/check.ps1: 172 Rust, 27 UI, 9 herramientas correctas. Sin cambio de producto ni nuevo -Shell; hitos abiertos.
+
+- Control 04:03 Bogotá: detalles completos de trabajos y acciones vigentes fuera de filas virtuales fijas. Cuatro pruebas de controlador sobre nodos simulados, sin DOM/layout/teclado real. tools/check.ps1 -Shell: 172 Rust, 12 nativas, 31 UI, 9 herramientas; release/PE correctos. Ocho recursos empaquetados, pruebas excluidas. Ver docs/evidence/M5-DETALLE-TRABAJO.md; revisión visual de filas aún pendiente y hitos abiertos.

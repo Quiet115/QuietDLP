@@ -1,0 +1,55 @@
+import {rowActions,languages} from './model.js';
+
+// One detail dialog owns its focus and reads the current row before each action.
+export function createJobDetails({el,button,t,getItem,runAction,append,returnFocus,getStatus=()=>''}){
+  let active=null;
+  function finish(view){
+    if(active!==view)return;
+    active=null;view.dialog.remove();returnFocus(view.id);
+  }
+  function close(){const view=active;if(view){view.dialog.close();finish(view);}}
+  function update(){
+    const view=active;if(!view)return;
+    const item=getItem(view.id);if(!item){close();return;}
+    view.title.textContent=item.title;
+    view.state.textContent=t(item.state)+(item.progress?' · '+Math.round(item.progress)+'%':'');
+    view.message.textContent=item.message?t(Object.hasOwn(languages.en,item.message)?item.message:'download_failed'):'';
+    view.message.hidden=!item.message;
+    view.progress.hidden=!['downloading','processing'].includes(item.state);
+    view.progress.value=item.progress;view.progress.setAttribute('aria-label',t(item.state));
+    const keys=rowActions(item),signature=keys.join('|');
+    if(view.signature!==signature){
+      view.signature=signature;
+      const focused=view.actions.contains(view.dialog.ownerDocument?.activeElement);
+      view.actions.replaceChildren(...keys.map(key=>button(t(key),async()=>{
+        const current=getItem(view.id);
+        if(active!==view||view.busy||!current||!rowActions(current).includes(key)){update();return;}
+        view.busy=true;view.feedback.textContent='';update();
+        try{
+          const result=await runAction(key,current);
+          if(result===undefined&&active===view)view.feedback.textContent=getStatus()||t('unknownError');
+        }catch{
+          if(active===view)view.feedback.textContent=t('unknownError');
+        }finally{view.busy=false;update();}
+      },{'data-action':key})));
+      if(focused)view.closeButton.focus({preventScroll:true});
+    }
+    view.actions.setAttribute('aria-busy',String(view.busy));
+    for(const control of view.actions.children)control.disabled=view.busy;
+  }
+  function open(id){
+    close();if(!getItem(id))return;
+    const title=el('h2',{id:'job-detail-title'}),state=el('p',{id:'job-detail-state'});
+    const message=el('p',{id:'job-detail-message'}),progress=el('progress',{max:100});
+    const actions=el('div',{class:'actions'});
+    const feedback=el('p',{role:'alert'});
+    const closeButton=button(t('close'),close);
+    const dialog=el('dialog',{class:'job-details','aria-labelledby':'job-detail-title','aria-describedby':'job-detail-state job-detail-message'},[
+      closeButton,title,state,message,progress,actions,feedback,
+    ]);
+    const view={id,dialog,title,state,message,progress,actions,feedback,closeButton,busy:false,signature:null};
+    dialog.addEventListener('close',()=>finish(view));
+    active=view;update();append(dialog);dialog.showModal();closeButton.focus({preventScroll:true});
+  }
+  return {open,close,update};
+}

@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createJobDetails} from '../../ui/js/job-details.js';
+import {languages} from '../../ui/js/model.js';
+
+// Structural controller tests. This is not a browser, layout or native focus test.
+class Node {
+  constructor(tag,attributes={},children=[]){this.tag=tag;this.attributes=attributes;this.children=children;this.handlers={};this.textContent=attributes.text??'';this.disabled=false;}
+  setAttribute(key,value){this.attributes[key]=value;}
+  replaceChildren(...nodes){this.children=nodes;}
+  contains(node){return this.children.includes(node);}
+  addEventListener(name,handler){this.handlers[name]=handler;}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.handlers.close?.();}
+  focus(){this.focused=true;}
+  remove(){this.removed=true;}
+}
+function fixture(language='en',perform=null){
+  let item={id:'one',title:'Synthetic title',state:'processing',progress:20,job:{kind:'conversion'},message:null};
+  const dialogs=[],calls=[],focus=[];
+  const el=(...args)=>new Node(...args);
+  const button=(text,click,attrs={})=>{const node=el('button',{text,...attrs});node.click=click;return node;};
+  const controller=createJobDetails({el,button,t:key=>languages[language][key],getItem:id=>id===item.id?item:null,
+    runAction:async(key,current)=>{calls.push([key,current.id]);return perform?await perform():null;},append:node=>dialogs.push(node),returnFocus:id=>focus.push(id)});
+  return {controller,dialogs,calls,focus,set:value=>{item=value;},get:()=>item};
+}
+test('details preserve complete titles and translated errors outside the fixed list row',()=>{
+  for(const language of ['en','es']){
+    const f=fixture(language);f.set({...f.get(),title:'雪'.repeat(5000),message:'local_input_reselect'});
+    f.controller.open('one');const dialog=f.dialogs[0];
+    assert.equal(dialog.children[1].textContent,'雪'.repeat(5000));
+    assert.equal(dialog.children[3].textContent,languages[language].local_input_reselect);
+    assert.equal(dialog.attributes['aria-labelledby'],'job-detail-title');
+    assert.equal(dialog.children[0].focused,true);
+    f.set({...f.get(),message:'synthetic private engine content'});f.controller.update();
+    assert.equal(dialog.children[3].textContent,languages[language].download_failed);
+    dialog.close();assert.equal(dialog.removed,true);assert.deepEqual(f.focus,['one']);
+  }
+});
+test('progress keeps action nodes and stale actions cannot restart a pending publication',async()=>{
+  const f=fixture();f.controller.open('one');const dialog=f.dialogs[0],actions=dialog.children[5],pause=actions.children[0];
+  f.set({...f.get(),progress:30});f.controller.update();assert.equal(actions.children[0],pause);
+  dialog.ownerDocument={activeElement:pause};dialog.children[0].focused=false;
+  f.set({...f.get(),state:'failed',pending_publication:{},message:'publication_pending'});f.controller.update();
+  assert.equal(dialog.children[0].focused,true);
+  await pause.click();assert.deepEqual(f.calls,[]);
+  assert.deepEqual(actions.children.map(node=>node.attributes['data-action']),['resume']);
+  await actions.children[0].click();assert.deepEqual(f.calls,[['resume','one']]);
+  f.controller.close();f.controller.close();assert.deepEqual(f.focus,['one']);
+});
+test('closing details or removing a row revokes its old action controls',async()=>{
+  const f=fixture();f.controller.open('one');const old=f.dialogs[0],pause=old.children[5].children[0];
+  f.controller.open('one');await pause.click();assert.deepEqual(f.calls,[]);assert.equal(old.removed,true);
+  f.set({id:'other'});f.controller.update();assert.equal(f.dialogs[1].removed,true);
+  assert.deepEqual(f.focus,['one','one']);
+});
+test('an outstanding action cannot be submitted twice and failures stay in the dialog',async()=>{
+  let complete;const f=fixture('en',()=>new Promise(resolve=>{complete=resolve;}));
+  f.controller.open('one');const dialog=f.dialogs[0],actions=dialog.children[5],pause=actions.children[0];
+  const pending=pause.click();assert.ok(actions.children.every(node=>node.disabled));
+  await pause.click();assert.deepEqual(f.calls,[['pause','one']]);
+  complete(undefined);await pending;
+  assert.equal(dialog.children[6].textContent,languages.en.unknownError);
+  assert.ok(actions.children.every(node=>!node.disabled));
+});

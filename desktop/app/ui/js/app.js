@@ -1,6 +1,7 @@
 import {languages,defaults,palettes,REGISTRY,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions} from './model.js';
 import {createConversion} from './conversion.js';
 import {startupFailure} from './model.js';
+import {createJobDetails} from './job-details.js';
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',format='m4a',link='';
 let probeBusy=false,inspection=null;
@@ -12,6 +13,11 @@ const root=document.querySelector('#app'),status=document.querySelector('#status
 const announcements=document.createElement('div');announcements.className='sr-only';announcements.setAttribute('role','status');announcements.setAttribute('aria-live','polite');announcements.setAttribute('aria-atomic','true');document.body.append(announcements);
 const t=key=>(languages[settings.language]??languages.en)[key]??languages.en[key]??key;
 const conversion=createConversion({el,button:(...args)=>button(...args),label,select,t,action,requestRender:()=>render(),onOpen:()=>{page='convert';render();},onQueued:()=>{page='queue';render();document.querySelector('main')?.focus({preventScroll:true});}});
+const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getItem:id=>items.find(item=>item.id===id),
+  runAction:(key,item)=>{if(key==='reselectLocalFile'){jobDetails.close();return conversion.choose(item);}return action(key,{id:item.id});},
+  append:dialog=>document.body.append(dialog),getStatus:()=>status.textContent,
+  returnFocus:id=>(document.getElementById('row-'+id+'-details')??document.querySelector('main'))?.focus({preventScroll:true}),
+});
 function el(tag,attributes={},children=[]){const node=document.createElement(tag);for(const [key,value]of Object.entries(attributes)){if(key==='text')node.textContent=value;else if(key.startsWith('on'))node.addEventListener(key.slice(2),value);else if(key==='checked'||key==='disabled')node[key]=Boolean(value);else node.setAttribute(key,value);}for(const child of children)node.append(child);return node;}
 const button=(text,onClick,attributes={})=>el('button',{type:'button',text,onclick:onClick,...attributes});
 async function action(command,args={},keepStatus=false){try{if(!invoke)throw Error('unimplemented');const result=await invoke(command,args);if(!keepStatus)status.textContent='';return result;}catch(error){const raw=String(error);status.textContent=t(raw in languages.en?raw:'unknownError');return undefined;}}
@@ -70,8 +76,15 @@ function renderDownloads(main){
 }
 function empty(title,help){return el('section',{class:'empty'},[el('h2',{text:t(title)}),el('p',{text:t(help)})]);}
 function rowState(item){return t(item.state)+(item.progress?' · '+Math.round(item.progress)+'%':'');}
-function row(item){const text=el('div',{},[el('div',{class:'title',text:item.title,title:item.title}),el('p',{'data-role':'state',text:rowState(item)})]);if(['downloading','processing'].includes(item.state))text.append(el('progress',{value:item.progress,max:100,'aria-label':t(item.state)}));if(item.message){const message=t(item.message in languages.en?item.message:'download_failed');text.append(el('p',{text:message,title:message}));}const actions=el('div',{class:'actions'});for(const key of rowActions(item))actions.append(button(t(key),()=>key==='reselectLocalFile'?conversion.choose(item):action(key,{id:item.id}),{id:'row-'+item.id+'-'+key,'data-action':key}));const article=el('article',{class:'row','data-download-id':item.id,tabindex:'-1'},[text,actions]);rowModels.set(article,item);return article;}
-function updateQueueView(){if(['queue','history'].includes(page))renderDownloads(document.querySelector('main'));}
+function row(item){
+  const title=el('div',{class:'title',text:item.title,title:item.title});
+  const text=el('div',{},[title,el('p',{'data-role':'state',text:rowState(item)})]);
+  if(['downloading','processing'].includes(item.state))text.append(el('progress',{value:item.progress,max:100,'aria-label':t(item.state)}));
+  const details=button(t('jobDetails'),()=>jobDetails.open(item.id),{id:'row-'+item.id+'-details','data-action':'details','aria-label':t('jobDetailsFor').replace('{title}',item.title)});
+  const article=el('article',{class:'row','data-download-id':item.id,tabindex:'-1'},[text,el('div',{class:'actions'},[details])]);
+  rowModels.set(article,item);return article;
+}
+function updateQueueView(){if(['queue','history'].includes(page))renderDownloads(document.querySelector('main'));jobDetails.update();}
 function receiveSnapshot(snapshot){const current={sequence:queueSequence,items};const next=applyQueueSnapshot(current,snapshot);if(next!==current){queueSequence=next.sequence;items=next.items;updateQueueView();}}
 async function refreshQueue(){if(refreshingQueue)return;refreshingQueue=true;const snapshot=await action('snapshot');refreshingQueue=false;if(snapshot)receiveSnapshot(snapshot);}
 function receiveChange(change){const current={sequence:queueSequence,items};const next=applyQueueChange(current,change);if(next.needsRefresh){void refreshQueue();return;}if(next===current)return;const before=items.find(item=>item.id===change.item.id);queueSequence=next.sequence;items=next.items;const note=downloadAnnouncement(before,change.item);if(note){const values={title:note.title,percent:note.percent,state:note.state?t(note.state)+(note.state==='done'?' · 100%':''):''};announcements.textContent=t(note.percent===undefined?'stateAnnouncement':'progressAnnouncement').replace(/\{([a-z]+)\}/g,(_,key)=>values[key]??'');}updateQueueView();}
