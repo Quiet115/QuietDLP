@@ -75,6 +75,8 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 
 ## Inferencias y cobertura actual (2026-11-16)
 
+- Preparación de sesiones: todos los comandos propios comprueban main + origen local empaquetado. Dos pruebas nativas de política sin ventanas correctas, añadidas a `-Shell`; comprobación completa/release/manifiesto correctos con 133 Rust del núcleo/motor + 20 UI + 4 política. Perfil sin conectar retirado de las afirmaciones en Funciones. Dependencia de instancia única aprobada, archivo verificado y listo para integrar; continuar ficha V2 con identidad separada de pruebas y sin iniciar la ventana real por otra vía.
+
 - ErrorLogText y SiteRules: cabecera/fallback y remove portados; metadatos privados/separadores saneados. Límite del log corregido tras prueba roja UTF-16 con emoji. `tools/check.ps1`: 133 Rust + 20 UI + 4 política. Se continúa auditando casos y conectando las funciones; M3 no se cierra todavía.
 
 - Control 20:40 Bogotá: búsqueda NFD Rust aprobada y fijada tras checksum publicado/local coincidente; solo unicode-normalization 0.1.26 añadido al lock, sin otros cambios de paquetes. Licencia/aviso Unicode-3.0 y generador reproducible incorporados. Siete casos Kotlin y regresión de categoría de marcas compartidos con UI; `tools/check.ps1` correcto, 130 Rust + 20 UI + 4 política. M3 sigue abierto por auditado completo de casos y resto de piezas.

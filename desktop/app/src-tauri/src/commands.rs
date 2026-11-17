@@ -18,7 +18,11 @@ fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 #[tauri::command]
-pub fn snapshot(state: tauri::State<'_, Application>) -> Result<serde_json::Value, String> {
+pub fn snapshot(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<serde_json::Value, String> {
+    crate::access::require_main(&window)?;
     let queue = state.queue.snapshot();
     Ok(
         serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
@@ -26,10 +30,12 @@ pub fn snapshot(state: tauri::State<'_, Application>) -> Result<serde_json::Valu
 }
 #[tauri::command]
 pub async fn probe_link(
+    window: tauri::WebviewWindow,
     url: String,
     playlist: bool,
     state: tauri::State<'_, Application>,
 ) -> Result<qdlp_engine::probe::ProbeInfo, String> {
+    crate::access::require_main(&window)?;
     state
         .probes
         .inspect(
@@ -45,29 +51,48 @@ pub async fn probe_link(
 }
 #[tauri::command]
 pub async fn enqueue(
+    window: tauri::WebviewWindow,
     url: String,
     quality: Quality,
     state: tauri::State<'_, Application>,
 ) -> Result<String, String> {
+    crate::access::require_main(&window)?;
     state.queue.enqueue(&url, quality).map_err(failure)
 }
 #[tauri::command]
-pub async fn pause(id: String, state: tauri::State<'_, Application>) -> Result<(), String> {
+pub async fn pause(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
     state.queue.pause(&id).await.map_err(failure)
 }
 #[tauri::command]
-pub async fn cancel(id: String, state: tauri::State<'_, Application>) -> Result<(), String> {
+pub async fn cancel(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
     state.queue.cancel(&id).await.map_err(failure)
 }
 #[tauri::command]
-pub fn resume(id: String, state: tauri::State<'_, Application>) -> Result<(), String> {
+pub fn resume(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
     state.queue.resume(&id).map_err(failure)
 }
 #[tauri::command]
 pub fn save_settings(
+    window: tauri::WebviewWindow,
     values: serde_json::Value,
     state: tauri::State<'_, Application>,
 ) -> Result<(), String> {
+    crate::access::require_main(&window)?;
     let mut current = state.settings.lock().map_err(failure)?;
     let next = current.updated(&values).map_err(failure)?;
     state

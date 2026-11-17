@@ -28,6 +28,8 @@ try {
       }
     }
     if($Shell){
+        & $tools.Cargo test --offline --locked -p quietdlp-desktop --bin quietdlp-desktop
+        if($LASTEXITCODE){throw 'Native shell policy tests failed'}
         & $tools.Clippy clippy --offline --locked -p quietdlp-desktop --all-targets -- -D warnings
         if($LASTEXITCODE){throw 'Native shell Clippy failed'}
         & $tools.Cargo build --offline --locked --release -p quietdlp-desktop

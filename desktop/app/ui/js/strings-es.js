@@ -1,4 +1,5 @@
 export default {
+  forbidden_window:'Esta acción solo está disponible en la ventana principal de la app.',
   file_identity_limited:'Esta unidad no ofrece una identidad estable de archivo. La app reconoce el contenido que guardó, pero la recuperación automática y la eliminación de archivos están limitadas.',
   scratch_quarantined:'Algunos registros de temporales no se podían leer y se han apartado. Sus archivos se conservaron; puedes seguir trabajando.',
   invalid_settings:'Estos ajustes contienen un valor no admitido.',settings_save_failed:'No se pudieron guardar los ajustes. Se conservan los anteriores. Libera espacio o cierra el programa que bloquee los datos y reintenta.',
