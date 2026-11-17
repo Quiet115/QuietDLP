@@ -6,7 +6,7 @@ import {rowActions} from '../js/model.js';
 test('a pending publication is recovered before asking for another source selection',()=>{
   const item={state:'failed',job:{kind:'conversion'},pending_publication:{}};
   assert.deepEqual(rowActions(item),['resume']);
-  assert.deepEqual(rowActions({...item,pending_publication:null}),['reselectLocalFile']);
+  assert.deepEqual(rowActions({...item,pending_publication:null}),['reselectLocalFile','cancel']);
   assert.deepEqual(rowActions({...item,state:'processing'}),['pause','cancel']);
   assert.deepEqual(rowActions({...item,state:'done'}),[]);
 });

@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 00:07 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 01:52 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control 01:52: corregida cancelación de pausados y carrera Pausar→Cancelar que perdía la petición y conservaba el permiso. Dos pruebas primero rojas; 32 iteraciones/cuatro hilos, liberación de permiso y protección del diario correctas. `tools/check.ps1 -Shell`: 161 Rust, 8 nativas, 25 UI, 4 política, release/manifiesto correctos. Se continúa soporte de originales sin identidad estable; sin cierre de hitos.
 
 Control 00:07: sustituida espera de 50 ms por trabajo por notificaciones al liberar turno/cambiar límite. Cuatro pruebas incluyen 1000 trabajadores, cancelación del avisado y límites dinámicos; `tools/check.ps1 -Shell`: 158 Rust, 8 nativas, 25 UI y 4 política, release/manifiesto correctos. Matriz generada ya versionada (solo CSV; sin modificar ignore raíz). Continúan todos los hitos abiertos y los recorridos nativos aplazados.
 

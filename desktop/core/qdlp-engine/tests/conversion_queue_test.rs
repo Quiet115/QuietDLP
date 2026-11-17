@@ -172,3 +172,59 @@ async fn downloads_and_conversions_share_slots_and_cancel_releases_local_authori
     assert_eq!(std::fs::read_dir(root.join("outputs")).unwrap().count(), 0);
     assert_eq!(active.in_use(), 0);
 }
+#[tokio::test]
+async fn a_paused_conversion_can_be_cancelled_without_restarting_its_worker() {
+    let root = common::directory("conversion-paused-cancel");
+    let source = root.join("Synthetic.mp4");
+    std::fs::write(
+        &source,
+        include_bytes!("../../../spec/vectors/local-media.json"),
+    )
+    .unwrap();
+    let active = queue(&root);
+    let selected = std::sync::Arc::new(SelectedInput::from_native_selection(&source).unwrap());
+    let weak = std::sync::Arc::downgrade(&selected);
+    let id = active.enqueue_conversion(selected, "a-mp3-192").unwrap();
+    active.pause(&id).await.unwrap();
+    wait_for(&active, &id, State::Paused).await;
+    active.shutdown().await;
+    assert!(weak.upgrade().is_some());
+    active.cancel(&id).await.unwrap();
+    assert_eq!(active.items()[0].state, State::Canceled);
+    assert!(weak.upgrade().is_none());
+    assert_eq!(
+        active.resume(&id).unwrap_err().to_string(),
+        "local_input_reselect"
+    );
+    assert_eq!(active.in_use(), 0);
+    assert_eq!(std::fs::read_dir(root.join("outputs")).unwrap().count(), 0);
+}
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn cancel_immediately_after_pause_never_loses_the_request_or_retains_the_grant() {
+    let root = common::directory("conversion-control-race");
+    let source = root.join("Synthetic.mp4");
+    std::fs::write(
+        &source,
+        include_bytes!("../../../spec/vectors/local-media.json"),
+    )
+    .unwrap();
+    let active = queue(&root);
+    for _ in 0..32 {
+        let selected = std::sync::Arc::new(SelectedInput::from_native_selection(&source).unwrap());
+        let weak = std::sync::Arc::downgrade(&selected);
+        let id = active.enqueue_conversion(selected, "a-mp3-192").unwrap();
+        active.pause(&id).await.unwrap();
+        active.cancel(&id).await.unwrap();
+        active.shutdown().await;
+        assert_eq!(
+            active
+                .items()
+                .into_iter()
+                .find(|r| r.id == id)
+                .unwrap()
+                .state,
+            State::Canceled
+        );
+        assert!(weak.upgrade().is_none());
+    }
+}

@@ -12,7 +12,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 use tokio::sync::{broadcast, mpsc};
@@ -56,6 +56,10 @@ enum Control {
     Pause,
     Cancel,
 }
+struct Running {
+    sender: mpsc::Sender<Control>,
+    cancelled: Arc<AtomicBool>,
+}
 type SpaceCheck = Arc<dyn Fn(&Path) -> qdlp_core::gate::Space + Send + Sync>;
 #[derive(Debug, Clone, Serialize)]
 pub struct QueueChange {
@@ -73,7 +77,7 @@ struct Inner {
     stage: PathBuf,
     destination: PathBuf,
     engine: PathBuf,
-    running: Mutex<HashMap<String, mpsc::Sender<Control>>>,
+    running: Mutex<HashMap<String, Running>>,
     slots: Gate,
     conversions: Option<ConversionService>,
     inputs: Mutex<HashMap<String, Arc<SelectedInput>>>,
@@ -436,6 +440,7 @@ impl Queue {
     }
     fn start(&self, id: String, resuming: bool) -> io::Result<()> {
         let (control_tx, control_rx) = mpsc::channel(2);
+        let cancelled = Arc::new(AtomicBool::new(false));
         {
             let mut running = self
                 .0
@@ -501,7 +506,13 @@ impl Queue {
                     true,
                 )?;
             }
-            running.insert(id.clone(), control_tx);
+            running.insert(
+                id.clone(),
+                Running {
+                    sender: control_tx,
+                    cancelled: cancelled.clone(),
+                },
+            );
         }
         let queue = self.clone();
         tokio::spawn(async move {
@@ -509,6 +520,19 @@ impl Queue {
                 queue.report_failure(&id, &error);
             }
             if let Ok(mut running) = queue.0.running.lock() {
+                // Cancel can arrive after Pause was received but before the
+                // receiver is dropped. Preserve the intent independently of
+                // the channel and reconcile before allowing another worker.
+                if cancelled.load(Ordering::Acquire)
+                    && queue.items().iter().any(|item| {
+                        item.id == id
+                            && matches!(item.state, State::Paused | State::Failed)
+                            && item.pending_publication.is_none()
+                    })
+                    && let Err(error) = queue.stop_state(&id, Some(Control::Cancel))
+                {
+                    queue.report_failure(&id, &error);
+                }
                 running.remove(&id);
             }
         });
@@ -738,18 +762,70 @@ impl Queue {
         self.control(id, Control::Pause).await
     }
     pub async fn cancel(&self, id: &str) -> io::Result<()> {
-        self.control(id, Control::Cancel).await
+        match self.cancel_stopped(id) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                self.control(id, Control::Cancel).await
+            }
+            Err(error) => Err(error),
+        }
+    }
+    fn cancel_stopped(&self, id: &str) -> io::Result<()> {
+        // Serialize with resume: a new worker cannot start between validating
+        // the stopped state and retiring its source grant.
+        let _running = self
+            .0
+            .running
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        let item = self
+            .items()
+            .into_iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| io::Error::other("download not found"))?;
+        if matches!(
+            item.state,
+            State::Queued | State::Downloading | State::Processing
+        ) {
+            return Err(io::Error::new(io::ErrorKind::WouldBlock, "not_running"));
+        }
+        if item.pending_publication.is_some() {
+            return Err(io::Error::other("publication_pending"));
+        }
+        if item.state == State::Canceled {
+            return Ok(());
+        }
+        if !matches!(item.state, State::Paused | State::Failed) {
+            return Err(io::Error::other("not_running"));
+        }
+        self.stop_state(id, Some(Control::Cancel))
     }
     async fn control(&self, id: &str, request: Control) -> io::Result<()> {
+        let cancelling = matches!(request, Control::Cancel);
         let sender = self
             .0
             .running
             .lock()
             .map_err(|_| io::Error::other("queue unavailable"))?
             .get(id)
-            .cloned()
-            .ok_or_else(|| io::Error::other("not_running"))?;
-        sender.send(request).await.map_err(io::Error::other)
+            .map(|worker| {
+                if cancelling {
+                    worker.cancelled.store(true, Ordering::Release);
+                }
+                worker.sender.clone()
+            });
+        let Some(sender) = sender else {
+            return if cancelling {
+                self.cancel_stopped(id)
+            } else {
+                Err(io::Error::other("not_running"))
+            };
+        };
+        match sender.send(request).await {
+            Ok(()) => Ok(()),
+            Err(_) if cancelling => self.cancel_stopped(id),
+            Err(_) => Err(io::Error::other("not_running")),
+        }
     }
     pub fn resume(&self, id: &str) -> io::Result<()> {
         self.start(id.into(), true)
@@ -770,7 +846,11 @@ impl Queue {
             .0
             .running
             .lock()
-            .map(|r| r.values().cloned().collect::<Vec<_>>())
+            .map(|r| {
+                r.values()
+                    .map(|worker| worker.sender.clone())
+                    .collect::<Vec<_>>()
+            })
             .unwrap_or_default();
         for sender in controls {
             let _ = sender.send(Control::Pause).await;
@@ -826,6 +906,31 @@ mod tests {
             output: None,
             pending_publication: None,
         }
+    }
+    #[tokio::test]
+    async fn cancelling_stopped_work_never_discards_a_pending_publication() {
+        let (queue, root) = fixture();
+        let source = root.join("synthetic.mp4");
+        fs::write(&source, b"synthetic media").unwrap();
+        let output = publish_recorded(&source, &root.join("output"), "clip.mp4", |publication| {
+            let mut item = sample();
+            item.state = State::Failed;
+            item.pending_publication = Some(publication.clone());
+            queue.0.items.lock().unwrap().push(item);
+            queue.0.store.save(&queue.items())
+        })
+        .unwrap();
+        assert_eq!(
+            queue.cancel("test-id").await.unwrap_err().to_string(),
+            "publication_pending"
+        );
+        assert_eq!(queue.items()[0].state, State::Failed);
+        assert!(queue.items()[0].pending_publication.is_some());
+        assert!(output.strong_matches().unwrap());
+        queue.resume("test-id").unwrap();
+        assert_eq!(queue.items()[0].state, State::Done);
+        assert!(queue.items()[0].pending_publication.is_none());
+        assert_eq!(queue.items()[0].output.as_ref().unwrap().path, output.path);
     }
     #[tokio::test]
     async fn queued_and_progress_events_carry_only_the_changed_item() {
