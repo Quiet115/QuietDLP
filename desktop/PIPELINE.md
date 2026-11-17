@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 02:06 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 02:31 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control 02:31: instalador de cinco motores generado (102,40 MiB), sin ejecutar. Integridad real del artefacto y ensayo sin publicar comprobados; firma del archivo 0.1.0 con clave de prueba aceptada por actualizador oficial y alteraciones rechazadas. `tools/check.ps1 -Shell`: 164 Rust, 8 nativas, 25 UI, 7 herramientas, release/manifiesto. Falta reproducibilidad tras reenlazar e instalación/actualización/desinstalación, además de M1–M8. Siguiente ficha: marca temporal determinista y comprobación de reconstrucción, sin tocar reloj ni herramientas globales.
 
 Control 02:06: originales sin identidad estable admitidos con handle retenido de lectura y aviso explícito, sin reabrir rutas ni permisos destructivos. Cancelación y fallo retiran el permiso; copia privada rebobina y conserva origen/vecino. Tres pruebas simuladas y regresión roja/verde del permiso retenido tras fallo. `tools/check.ps1 -Shell`: 164 Rust, 8 nativas, 25 UI, 4 política, release/manifiesto; tres conversiones reales repetidas 02:05. No unidades externas/red ni ventana. Se continúa preparación de instalador/candidata mientras se aplazan esas comprobaciones.
 
