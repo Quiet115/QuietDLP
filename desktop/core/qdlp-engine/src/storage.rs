@@ -167,11 +167,55 @@ pub struct OwnedOutput {
     pub bytes: u64,
     #[serde(default)]
     pub identity: Option<FileIdentity>,
+    #[serde(default)]
+    pub created_by_app: bool,
 }
 #[derive(Debug, Clone, Copy, Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct FileIdentity {
     pub volume: u32,
     pub index: u64,
+    #[serde(default)]
+    pub wide: Option<WideIdentity>,
+    #[serde(default)]
+    pub filesystem: IdentityFilesystem,
+}
+#[derive(Debug, Clone, Copy, Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct WideIdentity {
+    pub volume: u64,
+    pub id: [u8; 16],
+}
+#[derive(Debug, Default, Clone, Copy, Serialize, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum IdentityFilesystem {
+    #[default]
+    Legacy,
+    Ntfs,
+    Refs,
+    Other,
+}
+impl FileIdentity {
+    pub fn can_track_rename(&self) -> bool {
+        match self.filesystem {
+            IdentityFilesystem::Ntfs => self.index != 0 || self.wide.is_some(),
+            IdentityFilesystem::Refs => self.wide.is_some(),
+            _ => false,
+        }
+    }
+    pub fn same_file(&self, current: &Self) -> bool {
+        if !current.can_track_rename() {
+            return false;
+        }
+        if let (Some(a), Some(b)) = (self.wide, current.wide) {
+            return self.can_track_rename() && a == b;
+        }
+        matches!(
+            self.filesystem,
+            IdentityFilesystem::Legacy | IdentityFilesystem::Ntfs
+        ) && current.filesystem == IdentityFilesystem::Ntfs
+            && self.index != 0
+            && self.volume == current.volume
+            && self.index == current.index
+    }
 }
 pub(crate) fn identity(path: &Path) -> io::Result<Option<FileIdentity>> {
     #[cfg(windows)]
@@ -196,16 +240,56 @@ pub(crate) fn handle_identity(file: &File) -> io::Result<Option<FileIdentity>> {
         use std::os::windows::io::AsRawHandle;
         use windows::Win32::{
             Foundation::HANDLE,
-            Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle},
+            Storage::FileSystem::{
+                BY_HANDLE_FILE_INFORMATION, FILE_ID_INFO, FileIdInfo, GetFileInformationByHandle,
+                GetFileInformationByHandleEx, GetVolumeInformationByHandleW,
+            },
         };
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        let handle = HANDLE(file.as_raw_handle());
+        let mut extended = FILE_ID_INFO::default();
+        let mut filesystem = [0_u16; 64];
         unsafe {
-            GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info)
-                .map_err(io::Error::other)?;
+            let _ = GetFileInformationByHandle(handle, &mut info);
         }
+        let wide = unsafe {
+            GetFileInformationByHandleEx(
+                handle,
+                FileIdInfo,
+                &mut extended as *mut _ as _,
+                std::mem::size_of_val(&extended) as u32,
+            )
+        }
+        .ok()
+        .filter(|_| extended.FileId.Identifier.iter().any(|byte| *byte != 0))
+        .map(|_| WideIdentity {
+            volume: extended.VolumeSerialNumber,
+            id: extended.FileId.Identifier,
+        });
+        let filesystem = if unsafe {
+            GetVolumeInformationByHandleW(handle, None, None, None, None, Some(&mut filesystem))
+        }
+        .is_ok()
+        {
+            let name = String::from_utf16_lossy(
+                &filesystem[..filesystem
+                    .iter()
+                    .position(|v| *v == 0)
+                    .unwrap_or(filesystem.len())],
+            );
+            match name.to_ascii_uppercase().as_str() {
+                "NTFS" => IdentityFilesystem::Ntfs,
+                "REFS" => IdentityFilesystem::Refs,
+                _ => IdentityFilesystem::Other,
+            }
+        } else {
+            IdentityFilesystem::Other
+        };
         Ok(Some(FileIdentity {
             volume: info.dwVolumeSerialNumber,
             index: ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64,
+            wide,
+            filesystem,
         }))
     }
     #[cfg(not(windows))]
@@ -220,10 +304,33 @@ pub struct Publication {
     pub staging: PathBuf,
 }
 pub fn hash_file(path: &Path) -> io::Result<(String, u64)> {
+    hash_reader(verification_file(path)?)
+}
+fn verification_file(path: &Path) -> io::Result<File> {
     if fs::symlink_metadata(path)?.file_type().is_symlink() {
         return Err(io::Error::other("output is a link"));
     }
-    let mut file = File::open(path)?;
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(1).custom_flags(0x00200000);
+    }
+    let file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other("output is not a regular file"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if file.metadata()?.file_attributes() & 0x400 != 0 {
+            return Err(io::Error::other("output is a reparse point"));
+        }
+    }
+    Ok(file)
+}
+fn hash_reader(mut file: impl Read) -> io::Result<(String, u64)> {
     let mut hash = Sha256::new();
     let mut size = 0;
     let mut buffer = [0_u8; 65536];
@@ -238,17 +345,37 @@ pub fn hash_file(path: &Path) -> io::Result<(String, u64)> {
     Ok((format!("{:x}", hash.finalize()), size))
 }
 impl OwnedOutput {
-    pub fn matches(&self) -> io::Result<bool> {
-        let (hash, size) = hash_file(&self.path)?;
-        Ok(hash == self.sha256
-            && size == self.bytes
-            && (self.identity.is_none() || identity(&self.path)? == self.identity))
+    pub fn warning_key(&self) -> Option<&'static str> {
+        (!self.identity.is_some_and(|id| id.can_track_rename())).then_some("file_identity_limited")
     }
-    pub fn strong_matches(&self) -> io::Result<bool> {
-        if self.identity.is_none() {
+    pub fn matches(&self) -> io::Result<bool> {
+        let file = verification_file(&self.path)?;
+        let current = handle_identity(&file)?;
+        let (hash, size) = hash_reader(file)?;
+        if hash != self.sha256 || size != self.bytes {
             return Ok(false);
         }
-        match self.matches() {
+        if let (Some(recorded), Some(current)) = (self.identity, current)
+            && recorded.same_file(&current)
+        {
+            return Ok(true);
+        }
+        // This recognizes content only. It never grants cleanup or destructive file actions.
+        Ok(self.created_by_app && self.warning_key().is_some())
+    }
+    pub fn strong_matches(&self) -> io::Result<bool> {
+        let Some(recorded) = self.identity else {
+            return Ok(false);
+        };
+        let verify = || -> io::Result<bool> {
+            let file = verification_file(&self.path)?;
+            if !handle_identity(&file)?.is_some_and(|current| recorded.same_file(&current)) {
+                return Ok(false);
+            }
+            let (hash, bytes) = hash_reader(file)?;
+            Ok(hash == self.sha256 && bytes == self.bytes)
+        };
+        match verify() {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
             result => result,
         }
@@ -295,6 +422,7 @@ pub fn publish_recorded(
             sha256: hash.clone(),
             bytes: size,
             identity,
+            created_by_app: true,
         };
         if let Err(error) = before_move(&Publication {
             output: output.clone(),

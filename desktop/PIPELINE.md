@@ -75,6 +75,8 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 
 ## Inferencias y cobertura actual (2026-11-16)
 
+- Control 20:22 Bogotá: C1–C3 de Claude corregidos, commits separados; `tools/check.ps1 -Shell` correcto con 126 Rust + 19 UI + 4 política. Identidades completas/volumen y compatibilidad antigua NTFS comprobadas; degradación de reconocimiento de contenido con aviso, sin permiso destructivo. C4 se mide antes de modificar. Dependencias aprobadas aún sin incorporar; continúan conexiones de conversión y M3.
+
 - Control posterior a revisión de Claude 17:40: aprobadas las cuatro dependencias propuestas con condiciones. C1 y C3 reproducidos y corregidos en commits separados; `tools/check.ps1 -Shell` correcto con 123 Rust + 19 UI + 4 política. C2 (identidad por volumen) y C4 (medición antes de optimizar publicación) siguen abiertos. La segunda reanudación solicitada ya se ejecutó; se eliminó su programación de un solo uso para evitar repeticiones. Se continúa trabajo M1–M9.
 
 - Control 17:34 Bogotá: `tools/check.ps1 -Shell`, 121 Rust + 19 UI + 4 política correctos, release/manifiesto. Adaptador local de conversión probado con motores reales y clip AV generado: códecs/duración/hash, colisiones, limpieza y rechazo sin red de una lista disfrazada. Aún sin conexión a cola/UI. Inferencia de confianza alta: procesar copia privada desde un handle de lectura validado para no reabrir rutas mutables del usuario; cuesta una copia adicional y espacio temporal, avisar/medir al conectar UI. Cambiarlo requiere otra vía que mantenga la identidad del origen. Hitos abiertos.

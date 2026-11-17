@@ -54,6 +54,7 @@ impl SelectedInput {
         Ok(Self {
             path,
             identity: handle_identity(&file)?
+                .filter(|id| id.can_track_rename())
                 .ok_or_else(|| io::Error::other("input_identity_unavailable"))?,
             bytes: metadata.len(),
             modified: metadata.modified()?,
@@ -62,7 +63,7 @@ impl SelectedInput {
     fn lock(&self) -> io::Result<File> {
         let file = read_locked(&self.path)?;
         let metadata = file.metadata()?;
-        if handle_identity(&file)? != Some(self.identity)
+        if !handle_identity(&file)?.is_some_and(|current| self.identity.same_file(&current))
             || metadata.len() != self.bytes
             || metadata.modified()? != self.modified
         {

@@ -131,8 +131,8 @@ impl Queue {
                         .unwrap_or_default()
                         .to_string_lossy()
                         .into_owned();
+                    item.message = output.warning_key().map(str::to_owned);
                     item.output = Some(output);
-                    item.message = None;
                 } else {
                     item.state = State::Paused;
                     item.message = Some("interrupted".into());
@@ -304,9 +304,9 @@ impl Queue {
                                     .unwrap_or_default()
                                     .to_string_lossy()
                                     .into_owned();
+                                item.message = output.warning_key().map(str::to_owned);
                                 item.output = Some(output);
                                 item.pending_publication = None;
-                                item.message = None;
                             },
                             true,
                         )?;
@@ -452,6 +452,7 @@ impl Queue {
                 item.title = name;
                 item.state = State::Done;
                 item.progress = 100.0;
+                item.message = output.warning_key().map(str::to_owned);
                 item.output = Some(output);
                 item.pending_publication = None;
             },

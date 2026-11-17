@@ -1,4 +1,5 @@
 export default {
+  file_identity_limited:'This drive cannot provide a stable file identifier. The app recognizes its saved content, but automatic recovery and file removal are limited.',
   scratch_quarantined:'Some temporary ownership records were unreadable and have been set aside. Their files were preserved; processing can continue.',
   invalid_settings:'These settings contain an unsupported value.',settings_save_failed:"Couldn't save the settings. The previous settings are preserved. Free space or close any program locking the data and retry.",
   progressAnnouncement:'{title}: {percent}%',stateAnnouncement:'{title}: {state}',

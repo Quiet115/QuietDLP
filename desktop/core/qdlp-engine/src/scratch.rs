@@ -118,9 +118,11 @@ impl ScratchPool {
             let owner = Owner {
                 app: MAGIC.into(),
                 format: 1,
-                identity: crate::storage::identity(&path)?.ok_or_else(|| {
-                    io::Error::new(io::ErrorKind::Unsupported, "scratch identity unavailable")
-                })?,
+                identity: crate::storage::identity(&path)?
+                    .filter(|id| id.can_track_rename())
+                    .ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::Unsupported, "scratch identity unavailable")
+                    })?,
             };
             record.write_all(&serde_json::to_vec(&owner).map_err(io::Error::other)?)?;
             record.sync_all()?;
@@ -215,7 +217,8 @@ fn cleanup(root: &Path, id: &str, skip_active: bool) -> io::Result<()> {
             if !metadata.is_dir()
                 || metadata.file_type().is_symlink()
                 || path.canonicalize()?.parent() != Some(root)
-                || crate::storage::identity(&path)? != Some(ownership.identity)
+                || !crate::storage::identity(&path)?
+                    .is_some_and(|current| ownership.identity.same_file(&current))
             {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
