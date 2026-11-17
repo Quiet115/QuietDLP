@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {normalize,searchEntries} from '../js/model.js';
+test('native and interface search share Kotlin vectors and preserve spacing marks',()=>{const fixture=JSON.parse(readFileSync(new URL('../../../spec/vectors/settings-search.json',import.meta.url),'utf8'));for(const [query,expected]of fixture.queries)assert.deepEqual(searchEntries(query,fixture.entries).map(entry=>entry.id),expected);assert.deepEqual(searchEntries('battery',fixture.ranking).map(entry=>entry.id),['b','a']);assert.deepEqual(searchEntries('wi-fi',fixture.tabs).map(entry=>entry.id),['queue-wifi','follow-wifi']);for(const [input,expected]of fixture.normalize)assert.equal(normalize(input),expected);});
 import {availableVideoHeights,currentInspection} from '../js/model.js';
 import {mergeDownloadChange,downloadAnnouncement} from '../js/model.js';
 import {applyQueueSnapshot,applyQueueChange} from '../js/model.js';

@@ -26,8 +26,9 @@ export const REGISTRY=[
   {id:'language',page:'language',title:'language',kind:'language',keywords:'english spanish ingles espanol'},
   {id:'app_update_check',page:'updates',title:'notifyUpdates',kind:'boolean',keywords:'avisos update actualizar'},
 ];
-export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').replace(/\p{M}/gu,'');
-export function searchSettings(query){const words=normalize(query).trim().split(/\s+/).filter(Boolean);return words.length?REGISTRY.filter(item=>words.every(word=>normalize([item.keywords,en[item.title],es[item.title],en[item.page],es[item.page]].join(' ')).includes(word))):[];}
+export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').replace(/\p{Mn}/gu,'');
+export function searchEntries(query,entries){const words=normalize(query).trim().split(/\s+/).filter(Boolean);if(!words.length)return [];return entries.map(entry=>{const title=normalize(entry.titles.join(' ')),all=title+' '+normalize(entry.keywords.join(' '));return {entry,matches:words.every(word=>all.includes(word)),score:words.every(word=>title.includes(word))?0:1};}).filter(item=>item.matches).sort((a,b)=>a.score-b.score).map(item=>item.entry);}
+export function searchSettings(query){const entries=REGISTRY.map(item=>({id:item.id,titles:[en[item.title],es[item.title],en[item.page],es[item.page]],keywords:[item.keywords]}));return searchEntries(query,entries).map(entry=>REGISTRY.find(item=>item.id===entry.id));}
 export function effectivePalette(settings,systemDark){
   const fallback=systemDark?'obsidian':'paper';
   if(!settings.follow_system_mode)return palettes[settings.palette]?settings.palette:'obsidian';

@@ -16,4 +16,5 @@ pub mod profile;
 pub mod releases;
 pub mod selection;
 pub mod settings;
+pub mod settings_search;
 pub mod sites;
