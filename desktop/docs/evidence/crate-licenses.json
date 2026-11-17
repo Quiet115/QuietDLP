@@ -48,6 +48,86 @@
     "manifestFetched": true
   },
   {
+    "name": "async-broadcast",
+    "version": "0.7.2",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "435a87a52755b8f27fcf321ac4f04b2802e337c8c4872923137471ec39c37532",
+    "source": "https://crates.io/crates/async-broadcast/0.7.2",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-channel",
+    "version": "2.5.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "924ed96dd52d1b75e9c1a3e6275715fd320f5f9439fb5a4a11fa51f4221158d2",
+    "source": "https://crates.io/crates/async-channel/2.5.0",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-executor",
+    "version": "1.14.1",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "f426a31126c735126297bc5ea7a521263c9faff4f63ca415267ee625651c4f37",
+    "source": "https://crates.io/crates/async-executor/1.14.1",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-io",
+    "version": "2.6.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "456b8a8feb6f42d237746d4b3e9a178494627745c3c56c6ea55d92ba50d026fc",
+    "source": "https://crates.io/crates/async-io/2.6.0",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-lock",
+    "version": "3.5.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "0876700b0d007ad25d5508865a4259c3af9af6d296bf663a0d586d0bc3369f6f",
+    "source": "https://crates.io/crates/async-lock/3.5.0",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-process",
+    "version": "2.5.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "fc50921ec0055cdd8a16de48773bfeec5c972598674347252c0399676be7da75",
+    "source": "https://crates.io/crates/async-process/2.5.0",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-recursion",
+    "version": "1.2.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "4f8abc12baad266b1c8cec146854c195b5864b4221d4b2ca7296a7ae82d9e451",
+    "source": "https://crates.io/crates/async-recursion/1.2.0",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-signal",
+    "version": "0.2.14",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "52b5aaafa020cf5053a01f2a60e8ff5dccf550f0f77ec54a4e47285ac2bab485",
+    "source": "https://crates.io/crates/async-signal/0.2.14",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-task",
+    "version": "4.7.1",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "8b75356056920673b02621b35afd0f7dda9306d03c79a30f5c56c44cf256e3de",
+    "source": "https://crates.io/crates/async-task/4.7.1",
+    "manifestFetched": false
+  },
+  {
+    "name": "async-trait",
+    "version": "0.1.92",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667",
+    "source": "https://crates.io/crates/async-trait/0.1.92",
+    "manifestFetched": false
+  },
+  {
     "name": "atk",
     "version": "0.18.2",
     "license": "UNVERIFIED: published manifest not available",
@@ -157,6 +237,14 @@
     "license": "UNVERIFIED: published manifest not available",
     "sha256": "cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5",
     "source": "https://crates.io/crates/block2/0.6.2",
+    "manifestFetched": false
+  },
+  {
+    "name": "blocking",
+    "version": "1.7.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "a70e4329df6cb94385eed412ec92375c3cdd8a6e502493d1229b6414e4036dfa",
+    "source": "https://crates.io/crates/blocking/1.7.0",
     "manifestFetched": false
   },
   {
@@ -326,6 +414,14 @@
     "sha256": "4356eba6976435498d05a311ee9fc486da3bc81c200d3f0d7dd9703b41913f92",
     "source": "https://crates.io/crates/combine/4.6.9",
     "manifestFetched": true
+  },
+  {
+    "name": "concurrent-queue",
+    "version": "2.5.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "4ca0197aee26d1ae37445ee532fefce43251d24cc7c166799f4d46817f1d3973",
+    "source": "https://crates.io/crates/concurrent-queue/2.5.0",
+    "manifestFetched": false
   },
   {
     "name": "constant_time_eq",
@@ -640,6 +736,30 @@
     "manifestFetched": true
   },
   {
+    "name": "endi",
+    "version": "1.1.1",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099",
+    "source": "https://crates.io/crates/endi/1.1.1",
+    "manifestFetched": false
+  },
+  {
+    "name": "enumflags2",
+    "version": "0.7.12",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "1027f7680c853e056ebcec683615fb6fbbc07dbaa13b4d5d9442b146ded4ecef",
+    "source": "https://crates.io/crates/enumflags2/0.7.12",
+    "manifestFetched": false
+  },
+  {
+    "name": "enumflags2_derive",
+    "version": "0.7.12",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "67c78a4d8fdf9953a5c9d458f9efe940fd97a0cab0941c075a813ac594733827",
+    "source": "https://crates.io/crates/enumflags2_derive/0.7.12",
+    "manifestFetched": false
+  },
+  {
     "name": "equivalent",
     "version": "1.0.3",
     "license": "Apache-2.0 OR MIT",
@@ -662,6 +782,22 @@
     "sha256": "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776",
     "source": "https://crates.io/crates/errno/0.3.15",
     "manifestFetched": true
+  },
+  {
+    "name": "event-listener",
+    "version": "5.4.2",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2",
+    "source": "https://crates.io/crates/event-listener/5.4.2",
+    "manifestFetched": false
+  },
+  {
+    "name": "event-listener-strategy",
+    "version": "0.5.4",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93",
+    "source": "https://crates.io/crates/event-listener-strategy/0.5.4",
+    "manifestFetched": false
   },
   {
     "name": "fastrand",
@@ -790,6 +926,14 @@
     "sha256": "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed",
     "source": "https://crates.io/crates/futures-io/0.3.34",
     "manifestFetched": true
+  },
+  {
+    "name": "futures-lite",
+    "version": "2.6.1",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "f78e10609fe0e0b3f4157ffab1876319b5b0db102a2c60dc4626306dc46b44ad",
+    "source": "https://crates.io/crates/futures-lite/2.6.1",
+    "manifestFetched": false
   },
   {
     "name": "futures-macro",
@@ -1022,6 +1166,14 @@
     "sha256": "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
     "source": "https://crates.io/crates/heck/0.5.0",
     "manifestFetched": true
+  },
+  {
+    "name": "hermit-abi",
+    "version": "0.5.3",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284",
+    "source": "https://crates.io/crates/hermit-abi/0.5.3",
+    "manifestFetched": false
   },
   {
     "name": "hex",
@@ -1792,6 +1944,14 @@
     "manifestFetched": true
   },
   {
+    "name": "ordered-stream",
+    "version": "0.2.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50",
+    "source": "https://crates.io/crates/ordered-stream/0.2.0",
+    "manifestFetched": false
+  },
+  {
     "name": "osakit",
     "version": "0.3.1",
     "license": "UNVERIFIED: published manifest not available",
@@ -1813,6 +1973,14 @@
     "license": "UNVERIFIED: published manifest not available",
     "sha256": "436737e391a843e5933d6d9aa102cb126d501e815b83601365a948a518555dc5",
     "source": "https://crates.io/crates/pango-sys/0.18.0",
+    "manifestFetched": false
+  },
+  {
+    "name": "parking",
+    "version": "2.2.1",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba",
+    "source": "https://crates.io/crates/parking/2.2.1",
     "manifestFetched": false
   },
   {
@@ -1928,6 +2096,14 @@
     "manifestFetched": true
   },
   {
+    "name": "piper",
+    "version": "0.2.5",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "c835479a4443ded371d6c535cbfd8d31ad92c5d23ae9770a61bc155e4992a3c1",
+    "source": "https://crates.io/crates/piper/0.2.5",
+    "manifestFetched": false
+  },
+  {
     "name": "pkg-config",
     "version": "0.3.34",
     "license": "MIT OR Apache-2.0",
@@ -1950,6 +2126,14 @@
     "sha256": "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61",
     "source": "https://crates.io/crates/png/0.18.1",
     "manifestFetched": true
+  },
+  {
+    "name": "polling",
+    "version": "3.11.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "5d0e4f59085d47d8241c88ead0f274e8a0cb551f3625263c05eb8dd897c34218",
+    "source": "https://crates.io/crates/polling/3.11.0",
+    "manifestFetched": false
   },
   {
     "name": "portable-atomic",
@@ -2784,6 +2968,14 @@
     "manifestFetched": true
   },
   {
+    "name": "tauri-plugin-single-instance",
+    "version": "2.5.5",
+    "license": "Apache-2.0 OR MIT",
+    "sha256": "726b6da0dd5bd1344f84f4108a622c07d01923baacb5c803a605189672c5352f",
+    "source": "https://crates.io/crates/tauri-plugin-single-instance/2.5.5",
+    "manifestFetched": true
+  },
+  {
     "name": "tauri-plugin-updater",
     "version": "2.14.1",
     "license": "Apache-2.0 OR MIT",
@@ -3056,6 +3248,14 @@
     "manifestFetched": true
   },
   {
+    "name": "tracing-attributes",
+    "version": "0.1.31",
+    "license": "MIT",
+    "sha256": "7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da",
+    "source": "https://crates.io/crates/tracing-attributes/0.1.31",
+    "manifestFetched": true
+  },
+  {
     "name": "tracing-core",
     "version": "0.1.36",
     "license": "MIT",
@@ -3102,6 +3302,14 @@
     "sha256": "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20",
     "source": "https://crates.io/crates/typenum/1.20.1",
     "manifestFetched": true
+  },
+  {
+    "name": "uds_windows",
+    "version": "1.2.1",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e",
+    "source": "https://crates.io/crates/uds_windows/1.2.1",
+    "manifestFetched": false
   },
   {
     "name": "unicode-ident",
@@ -3760,6 +3968,38 @@
     "manifestFetched": true
   },
   {
+    "name": "zbus",
+    "version": "5.19.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907",
+    "source": "https://crates.io/crates/zbus/5.19.0",
+    "manifestFetched": false
+  },
+  {
+    "name": "zbus_macros",
+    "version": "5.19.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "2990635d09ade6df1868f72f8cac69a876a90981e8bd3c40b1be413f8dc88f40",
+    "source": "https://crates.io/crates/zbus_macros/5.19.0",
+    "manifestFetched": false
+  },
+  {
+    "name": "zbus_names",
+    "version": "4.3.5",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "812a12be4ead7a59e18ea8f047d08add0066b73bc62fc1467066a2472ae088dd",
+    "source": "https://crates.io/crates/zbus_names/4.3.5",
+    "manifestFetched": false
+  },
+  {
+    "name": "zcheapstr",
+    "version": "1.2.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "939f186d9ecebe044315a5cb6d6f78568bbc21152adc954d5a0c2f58bdbc9920",
+    "source": "https://crates.io/crates/zcheapstr/1.2.0",
+    "manifestFetched": false
+  },
+  {
     "name": "zerofrom",
     "version": "0.1.8",
     "license": "Unicode-3.0",
@@ -3838,5 +4078,29 @@
     "sha256": "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b",
     "source": "https://crates.io/crates/zmij/1.0.23",
     "manifestFetched": true
+  },
+  {
+    "name": "zvariant",
+    "version": "5.15.1",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "80bf6d6cd6a4b601acb64cfb8284cdc643fcfa75ef26ae3c46ec8aa4e8a1fbb7",
+    "source": "https://crates.io/crates/zvariant/5.15.1",
+    "manifestFetched": false
+  },
+  {
+    "name": "zvariant_derive",
+    "version": "5.15.1",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "ef2672456ba1cb54b5eaec136e63135b3c7495fb938e53b28a62e633496d486d",
+    "source": "https://crates.io/crates/zvariant_derive/5.15.1",
+    "manifestFetched": false
+  },
+  {
+    "name": "zvariant_utils",
+    "version": "4.2.0",
+    "license": "UNVERIFIED: published manifest not available",
+    "sha256": "bad0294361a320b694a328460dc73add56c306150f5cb6bfafc44446120008a3",
+    "source": "https://crates.io/crates/zvariant_utils/4.2.0",
+    "manifestFetched": false
   }
 ]

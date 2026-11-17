@@ -7,6 +7,8 @@ Inspected 2026-11-16. The application inherits GPL-3.0 from the repository. Inde
 | Rust domain/application | 0.1.0 | repository LICENSE | Original desktop implementation based on the same application's Android behavior |
 | Tauri / build / CLI | 2.12.5 / 2.7.4 / 2.12.4 | [official MIT license](https://github.com/tauri-apps/tauri/blob/dev/LICENSE-MIT), published Cargo manifests | Local WebView shell; direct versions match the existing family setup |
 | Tauri dialog / updater | 2.8.4 / 2.14.1 | MIT OR Apache-2.0 in fetched published manifests | Local dialogs; signed updater mechanism. No real signing key loaded |
+| Tauri single instance | =2.5.5 | Apache-2.0 OR MIT in the verified published package | Approved by Claude 2026-11-16 17:40; `.crate` SHA-256 `726b6da0dd5bd1344f84f4108a622c07d01923baacb5c803a605189672c5352f` checked before integration. Native IPC names separate test data from production; no deep-link plugin feature enabled |
+| WebView2 loader (native helper) | 1.0.3800.47 x64, from locked webview2-com-sys 0.39.1 | Microsoft Corporation in PE metadata; complete SDK redistribution notice still to verify in V6/M8 | 160880 bytes; SHA-256 `86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5`, extracted from the checksum-verified registry archive for isolated fixtures. This is not a claim that the Rust crate's MIT expression covers the vendor DLL |
 | serde / serde_json | 1.0.229 / 1.0.154 | MIT OR Apache-2.0, published manifests | Versioned domain data |
 | tokio | 1.54.1 | MIT, published manifest | Process, channels, I/O, scheduling |
 | windows | 0.62.2 | MIT OR Apache-2.0, published manifest | Job Objects, DPAPI, shell integration |

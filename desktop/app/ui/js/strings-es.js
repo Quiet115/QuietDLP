@@ -1,4 +1,5 @@
 export default {
+  incomingCount:'Enlaces recibidos: {count}',useNextLink:'Usar siguiente enlace',clearLink:'Limpiar este enlace',incoming_links_limit:'Pueden esperar hasta 64 enlaces recibidos. Procesa algunos antes de enviar de nuevo este grupo.',incoming_link_too_long:'Un enlace recibido supera el límite de 8192 bytes.',incoming_unavailable:'No se pudieron leer los enlaces recibidos. Reinicia la app y envíalos de nuevo.',featureIncoming:'Revisa los enlaces recibidos al abrir otra instancia antes de descargarlos.',
   forbidden_window:'Esta acción solo está disponible en la ventana principal de la app.',
   file_identity_limited:'Esta unidad no ofrece una identidad estable de archivo. La app reconoce el contenido que guardó, pero la recuperación automática y la eliminación de archivos están limitadas.',
   scratch_quarantined:'Algunos registros de temporales no se podían leer y se han apartado. Sus archivos se conservaron; puedes seguir trabajando.',

@@ -10,6 +10,16 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | alloc-stdlib | 0.3.0 | BSD-3-Clause | 0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1 |
 | android_system_properties | 0.1.6 | MIT OR Apache-2.0 | ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc |
 | anyhow | 1.0.104 | MIT OR Apache-2.0 | 330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470 |
+| async-broadcast | 0.7.2 | UNVERIFIED: published manifest not available | 435a87a52755b8f27fcf321ac4f04b2802e337c8c4872923137471ec39c37532 |
+| async-channel | 2.5.0 | UNVERIFIED: published manifest not available | 924ed96dd52d1b75e9c1a3e6275715fd320f5f9439fb5a4a11fa51f4221158d2 |
+| async-executor | 1.14.1 | UNVERIFIED: published manifest not available | f426a31126c735126297bc5ea7a521263c9faff4f63ca415267ee625651c4f37 |
+| async-io | 2.6.0 | UNVERIFIED: published manifest not available | 456b8a8feb6f42d237746d4b3e9a178494627745c3c56c6ea55d92ba50d026fc |
+| async-lock | 3.5.0 | UNVERIFIED: published manifest not available | 0876700b0d007ad25d5508865a4259c3af9af6d296bf663a0d586d0bc3369f6f |
+| async-process | 2.5.0 | UNVERIFIED: published manifest not available | fc50921ec0055cdd8a16de48773bfeec5c972598674347252c0399676be7da75 |
+| async-recursion | 1.2.0 | UNVERIFIED: published manifest not available | 4f8abc12baad266b1c8cec146854c195b5864b4221d4b2ca7296a7ae82d9e451 |
+| async-signal | 0.2.14 | UNVERIFIED: published manifest not available | 52b5aaafa020cf5053a01f2a60e8ff5dccf550f0f77ec54a4e47285ac2bab485 |
+| async-task | 4.7.1 | UNVERIFIED: published manifest not available | 8b75356056920673b02621b35afd0f7dda9306d03c79a30f5c56c44cf256e3de |
+| async-trait | 0.1.92 | UNVERIFIED: published manifest not available | 82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667 |
 | atk | 0.18.2 | UNVERIFIED: published manifest not available | 241b621213072e993be4f6f3a9e4b45f65b7e6faad43001be957184b7bb1824b |
 | atk-sys | 0.18.2 | UNVERIFIED: published manifest not available | c5e48b684b0ca77d2bbadeef17424c2ea3c897d44d566a1617e7e8f30614d086 |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT | 1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0 |
@@ -24,6 +34,7 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | 3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06 |
 | block-buffer | 0.10.4 | MIT OR Apache-2.0 | 3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71 |
 | block2 | 0.6.2 | UNVERIFIED: published manifest not available | cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5 |
+| blocking | 1.7.0 | UNVERIFIED: published manifest not available | a70e4329df6cb94385eed412ec92375c3cdd8a6e502493d1229b6414e4036dfa |
 | brotli | 9.1.3 | BSD-3-Clause AND MIT | 9071f285ed78f04f37d675abaaef5de7689e2f30a216c8dc6795465d81910a13 |
 | brotli-decompressor | 6.3.2 | BSD-3-Clause/MIT | cc031cd87c6529082b0b65c604e86af0ed7744841b17ccfe60b1e31fa606179e |
 | bs58 | 0.5.1 | MIT/Apache-2.0 | bf88ba1141d185c399bee5288d850d63b8369520c1eafc32a0430b5b6c287bf4 |
@@ -45,6 +56,7 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | 4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600 |
 | chrono | 0.4.45 | MIT OR Apache-2.0 | 1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327 |
 | combine | 4.6.9 | MIT | 4356eba6976435498d05a311ee9fc486da3bc81c200d3f0d7dd9703b41913f92 |
+| concurrent-queue | 2.5.0 | UNVERIFIED: published manifest not available | 4ca0197aee26d1ae37445ee532fefce43251d24cc7c166799f4d46817f1d3973 |
 | constant_time_eq | 0.6.1 | CC0-1.0 OR MIT-0 OR Apache-2.0 | 9eb6feb175df65d0a3ccd3e73484e940d0ac664e8034f0519fd49a93db3071d9 |
 | cookie | 0.18.2 | MIT OR Apache-2.0 | 1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87 |
 | core-foundation | 0.10.1 | UNVERIFIED: published manifest not available | b2a6cd9ae233e7f62ba4e9353e81a88df7fc8a5987b8d445b4d90c879bd156f6 |
@@ -84,9 +96,14 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 | d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555 |
 | embed_plist | 1.2.2 | UNVERIFIED: published manifest not available | 4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7 |
 | embed-resource | 3.0.12 | MIT | 6168487b5e7eb2673e6efe1200b1848016e436a6ca0b8031bf04bd9d493a249f |
+| endi | 1.1.1 | UNVERIFIED: published manifest not available | 66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099 |
+| enumflags2 | 0.7.12 | UNVERIFIED: published manifest not available | 1027f7680c853e056ebcec683615fb6fbbc07dbaa13b4d5d9442b146ded4ecef |
+| enumflags2_derive | 0.7.12 | UNVERIFIED: published manifest not available | 67c78a4d8fdf9953a5c9d458f9efe940fd97a0cab0941c075a813ac594733827 |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT | 00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826 |
 | erased-serde | 0.4.11 | MIT OR Apache-2.0 | 1e59b668157f32d3459d4bd634861a06ffa2503a461ca5f0916b9f0252605e66 |
 | errno | 0.3.15 | MIT OR Apache-2.0 | e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776 |
+| event-listener | 5.4.2 | UNVERIFIED: published manifest not available | 5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2 |
+| event-listener-strategy | 0.5.4 | UNVERIFIED: published manifest not available | 8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93 |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223 |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | 1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c |
 | field-offset | 0.3.6 | UNVERIFIED: published manifest not available | 38e2275cc4e4fc009b0669731a1e5ab7ebf11f469eaede2bab9309a5b4d6057f |
@@ -103,6 +120,7 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | futures-core | 0.3.34 | MIT OR Apache-2.0 | 92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e |
 | futures-executor | 0.3.34 | UNVERIFIED: published manifest not available | 031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432 |
 | futures-io | 0.3.34 | MIT OR Apache-2.0 | 53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed |
+| futures-lite | 2.6.1 | UNVERIFIED: published manifest not available | f78e10609fe0e0b3f4157ffab1876319b5b0db102a2c60dc4626306dc46b44ad |
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 | 9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44 |
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 | 1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd |
@@ -132,6 +150,7 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 | ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a |
 | heck | 0.4.1 | UNVERIFIED: published manifest not available | 95505c38b4572b2d910cecb0281560f54b440a19336cbbcb27bf6ce6adc6f5a8 |
 | heck | 0.5.0 | MIT OR Apache-2.0 | 2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea |
+| hermit-abi | 0.5.3 | UNVERIFIED: published manifest not available | e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284 |
 | hex | 0.4.3 | MIT OR Apache-2.0 | 7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70 |
 | html5ever | 0.39.0 | MIT OR Apache-2.0 | 46a1761807faccc9a19e86944bbf40610014066306f96edcdedc2fb714bcb7b8 |
 | html5ever | 0.40.1 | MIT OR Apache-2.0 | 456a1a377e608e555d22ddab27ac0114bc7a7b4199078108e34c2aeae6c9b130 |
@@ -228,9 +247,11 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | 9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50 |
 | openssl-probe | 0.2.2 | UNVERIFIED: published manifest not available | 7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1 |
 | option-ext | 0.2.0 | MPL-2.0 | 04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d |
+| ordered-stream | 0.2.0 | UNVERIFIED: published manifest not available | 9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50 |
 | osakit | 0.3.1 | UNVERIFIED: published manifest not available | 732c71caeaa72c065bb69d7ea08717bd3f4863a4f451402fc9513e29dbd5261b |
 | pango | 0.18.3 | UNVERIFIED: published manifest not available | 7ca27ec1eb0457ab26f3036ea52229edbdb74dee1edd29063f5b9b010e7ebee4 |
 | pango-sys | 0.18.0 | UNVERIFIED: published manifest not available | 436737e391a843e5933d6d9aa102cb126d501e815b83601365a948a518555dc5 |
+| parking | 2.2.1 | UNVERIFIED: published manifest not available | f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | 93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | 2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | 9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220 |
@@ -245,9 +266,11 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | phf_shared | 0.13.1 | MIT | e57fef6bc5981e38c2ce2d63bfa546861309f875b8a75f092d1d54ae2d64f266 |
 | phf_shared | 0.14.0 | MIT | c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89 |
 | pin-project-lite | 0.2.17 | Apache-2.0 OR MIT | a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd |
+| piper | 0.2.5 | UNVERIFIED: published manifest not available | c835479a4443ded371d6c535cbfd8d31ad92c5d23ae9770a61bc155e4992a3c1 |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 | f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548 |
 | plist | 1.10.3 | MIT | 327a4cb2ad49dc48adfdc9da89e22c64d488b508c67a044d71ba729e4521a285 |
 | png | 0.18.1 | MIT OR Apache-2.0 | 60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61 |
+| polling | 3.11.0 | UNVERIFIED: published manifest not available | 5d0e4f59085d47d8241c88ead0f274e8a0cb551f3625263c05eb8dd897c34218 |
 | portable-atomic | 1.15.0 | UNVERIFIED: published manifest not available | 05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85 |
 | portable-atomic-util | 0.2.8 | UNVERIFIED: published manifest not available | 10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715 |
 | potential_utf | 0.1.6 | Unicode-3.0 | d83eb9bc6d8e5cf568e7a1101d60ee05e81ed50ea106026f3d18deeb046d7661 |
@@ -352,6 +375,7 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | tauri-plugin | 2.7.2 | Apache-2.0 OR MIT | 67fb21a77e8f94e8beb3325e583102488659365af0a3948b7ea244c5b779c291 |
 | tauri-plugin-dialog | 2.8.4 | Apache-2.0 OR MIT | ce0fb9c2b6d34a9720627ed930ebc8af26f61e648695aecaeb03d5c33c5896f5 |
 | tauri-plugin-fs | 2.7.1 | Apache-2.0 OR MIT | 5d58eb1d4984e535f47a642ffec09a2da6f5c18a12b5902d12126cb7626d628b |
+| tauri-plugin-single-instance | 2.5.5 | Apache-2.0 OR MIT | 726b6da0dd5bd1344f84f4108a622c07d01923baacb5c803a605189672c5352f |
 | tauri-plugin-updater | 2.14.1 | Apache-2.0 OR MIT | d957abbcb3f9f6c76d22a3a0f012f30880640d0bccb5634d2b12a9937e4c872b |
 | tauri-runtime | 2.12.2 | Apache-2.0 OR MIT | 7c55766d99cea69055904d1735b93c2049302b2e09effd462120deb5581d78e9 |
 | tauri-runtime-wry | 2.12.3 | Apache-2.0 OR MIT | e1aa9d8b7a120f879f44fdc1053f7b7dbf416bf0bbc6a72b714dec46b782b52f |
@@ -386,12 +410,14 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | tower-layer | 0.3.3 | MIT | 121c2a6cda46980bb0fcd1647ffaf6cd3fc79a013de288782836f6df9c48780e |
 | tower-service | 0.3.3 | MIT | 8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3 |
 | tracing | 0.1.44 | MIT | 63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100 |
+| tracing-attributes | 0.1.31 | MIT | 7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da |
 | tracing-core | 0.1.36 | MIT | db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a |
 | tray-icon | 0.25.1 | MIT OR Apache-2.0 | b2b9c52859a94554803ccd4a24b98f74148ebc73b90676d783f3490b1bff9d72 |
 | try-lock | 0.2.5 | MIT | e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b |
 | typed-path | 0.13.0 | MIT OR Apache-2.0 | 9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e |
 | typeid | 1.0.3 | MIT OR Apache-2.0 | bc7d623258602320d5c55d1bc22793b57daff0ec7efc270ea7d55ce1d5f5471c |
 | typenum | 1.20.1 | MIT OR Apache-2.0 | b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20 |
+| uds_windows | 1.2.1 | UNVERIFIED: published manifest not available | f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563 |
 | unicode-normalization | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | 75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d |
 | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8 |
@@ -474,6 +500,10 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | xattr | 1.7.0 | UNVERIFIED: published manifest not available | 963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08 |
 | yoke | 0.8.4 | Unicode-3.0 | 417ef3fcf6c300b7dbd25c85531a746931c02ad536f3cf4786ed1e88223340b3 |
 | yoke-derive | 0.8.4 | Unicode-3.0 | ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71 |
+| zbus | 5.19.0 | UNVERIFIED: published manifest not available | 5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907 |
+| zbus_macros | 5.19.0 | UNVERIFIED: published manifest not available | 2990635d09ade6df1868f72f8cac69a876a90981e8bd3c40b1be413f8dc88f40 |
+| zbus_names | 4.3.5 | UNVERIFIED: published manifest not available | 812a12be4ead7a59e18ea8f047d08add0066b73bc62fc1467066a2472ae088dd |
+| zcheapstr | 1.2.0 | UNVERIFIED: published manifest not available | 939f186d9ecebe044315a5cb6d6f78568bbc21152adc954d5a0c2f58bdbc9920 |
 | zerofrom | 0.1.8 | Unicode-3.0 | 0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272 |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 | f75b4683f6c7f45248d4d64056a24298c6281e0993356d7d1b4a1a962ef10d4a |
 | zeroize | 1.9.1 | Apache-2.0 OR MIT | e13084392c5e4bc371903e2935a5eaeed24905a7511356b883835e18a78f6879 |
@@ -484,8 +514,11 @@ Generated from Cargo.lock and locally fetched published Cargo manifests. Archive
 | zip | 9.6.0 | MIT | 80cc68510ea7553c30a69c732de5278e94183f68765af6c642dbccefd6ec777e |
 | zlib-rs | 0.6.8 | Zlib | b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112 |
 | zmij | 1.0.23 | MIT | 29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b |
+| zvariant | 5.15.1 | UNVERIFIED: published manifest not available | 80bf6d6cd6a4b601acb64cfb8284cdc643fcfa75ef26ae3c46ec8aa4e8a1fbb7 |
+| zvariant_derive | 5.15.1 | UNVERIFIED: published manifest not available | ef2672456ba1cb54b5eaec136e63135b3c7495fb938e53b28a62e633496d486d |
+| zvariant_utils | 4.2.0 | UNVERIFIED: published manifest not available | bad0294361a320b694a328460dc73add56c306150f5cb6bfafc44446120008a3 |
 
-Manifest license metadata not yet verified: 134 of 480 registry packages. The final Windows distribution graph and full applicable license texts still require review.
+Manifest license metadata not yet verified: 165 of 513 registry packages. The final Windows distribution graph and full applicable license texts still require review.
 
 ## Unicode normalization data — Unicode-3.0
 

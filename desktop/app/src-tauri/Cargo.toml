@@ -11,6 +11,7 @@ tauri-build = { version = "=2.7.4", features = [] }
 [dependencies]
 tauri = { version = "=2.12.5", features = ["custom-protocol", "tray-icon"] }
 tauri-plugin-dialog = "=2.8.4"
+tauri-plugin-single-instance = "=2.5.5"
 tauri-plugin-updater = "=2.14.1"
 qdlp-core = { path = "../../core/qdlp-core" }
 qdlp-engine = { path = "../../core/qdlp-engine" }
@@ -20,3 +21,11 @@ tokio.workspace = true
 
 [dev-dependencies]
 tauri = { version = "=2.12.5", features = ["test"] }
+
+[features]
+desktop-fixtures = ["tauri/test", "qdlp-engine/desktop-fixtures"]
+
+[[example]]
+name = "instance-fixture"
+path = "examples/instance-fixture.rs"
+required-features = ["desktop-fixtures"]

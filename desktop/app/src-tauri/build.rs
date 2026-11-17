@@ -30,6 +30,7 @@ fn main() {
                 path.display()
             );
             println!("cargo:rustc-link-arg-tests=-specs={}", path.display());
+            println!("cargo:rustc-link-arg-examples=-specs={}", path.display());
         }
     }
     let windows =
@@ -59,5 +60,6 @@ fn main() {
             .expect("compile test manifest");
         assert!(status.success(), "test manifest resource compilation");
         println!("cargo:rustc-link-arg-tests={}", object.display());
+        println!("cargo:rustc-link-arg-examples={}", object.display());
     }
 }

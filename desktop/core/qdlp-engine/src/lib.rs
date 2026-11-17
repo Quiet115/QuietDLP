@@ -2,6 +2,7 @@
 mod capture;
 pub mod conversion;
 pub mod engines;
+pub mod instance;
 pub mod probe;
 pub mod process;
 pub mod queue;
@@ -9,3 +10,5 @@ pub mod scratch;
 pub mod secrets;
 pub mod space;
 pub mod storage;
+#[cfg(all(windows, feature = "desktop-fixtures"))]
+pub mod windows_fixture;

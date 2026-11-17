@@ -1,13 +1,33 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod access;
 mod commands;
-use tauri::Manager;
+mod startup;
+use tauri::{Emitter, Manager};
 fn main() {
+    let mut context = tauri::generate_context!();
+    let startup =
+        startup::Startup::parse(std::env::args_os().skip(1), &context.config().identifier)
+            .expect("Invalid QuietDLP startup arguments");
+    startup.configure(&mut context);
+    let incoming = startup::LaunchState::new(startup.links.clone());
     tauri::Builder::default()
+        .manage(startup)
+        .manage(incoming)
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if app.state::<startup::LaunchState>().offer(&args) {
+                let _ = app.emit_to("main", "launch-links-available", ());
+            }
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .setup(commands::setup)
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
+            commands::incoming,
+            commands::ack_incoming,
             commands::probe_link,
             commands::enqueue,
             commands::pause,
@@ -15,7 +35,7 @@ fn main() {
             commands::resume,
             commands::save_settings
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("QuietDLP failed to start")
         .run(|handle, event| {
             if let tauri::RunEvent::ExitRequested { api, .. } = event {

@@ -18,6 +18,23 @@ fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 #[tauri::command]
+pub fn incoming(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, crate::startup::LaunchState>,
+) -> Result<qdlp_core::launch::IncomingBatch, String> {
+    crate::access::require_main(&window)?;
+    state.snapshot()
+}
+#[tauri::command]
+pub fn ack_incoming(
+    window: tauri::WebviewWindow,
+    url: Option<String>,
+    state: tauri::State<'_, crate::startup::LaunchState>,
+) -> Result<qdlp_core::launch::IncomingBatch, String> {
+    crate::access::require_main(&window)?;
+    state.acknowledge(url.as_deref())
+}
+#[tauri::command]
 pub fn snapshot(
     window: tauri::WebviewWindow,
     state: tauri::State<'_, Application>,
@@ -104,14 +121,8 @@ pub fn save_settings(
     Ok(())
 }
 fn data_directory(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let mut arguments = std::env::args();
-    while let Some(argument) = arguments.next() {
-        if argument == "--data-dir" {
-            return arguments
-                .next()
-                .map(PathBuf::from)
-                .ok_or("missing isolated data directory".into());
-        }
+    if let Some(data) = &app.state::<crate::startup::Startup>().data {
+        return Ok(data.clone());
     }
     Ok(app.path().app_data_dir()?)
 }
@@ -128,7 +139,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     {
         return Err("bundled engine checksum mismatch".into());
     }
-    let destination = if std::env::args().any(|v| v == "--data-dir") {
+    let destination = if app.state::<crate::startup::Startup>().data.is_some() {
         data.join("outputs")
     } else {
         app.path().video_dir()?.join("QuietDLP")

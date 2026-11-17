@@ -1,4 +1,5 @@
 export default {
+  incomingCount:'Incoming links: {count}',useNextLink:'Use next link',clearLink:'Clear this link',incoming_links_limit:'Up to 64 incoming links can wait at once. Process some before sending this batch again.',incoming_link_too_long:'An incoming link exceeds the supported length of 8,192 bytes.',incoming_unavailable:"Couldn't read incoming links. Restart the app and send them again.",featureIncoming:'Review links received from another launch before downloading them.',
   forbidden_window:'This action is available only in the main app window.',
   file_identity_limited:'This drive cannot provide a stable file identifier. The app recognizes its saved content, but automatic recovery and file removal are limited.',
   scratch_quarantined:'Some temporary ownership records were unreadable and have been set aside. Their files were preserved; processing can continue.',
