@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 03:54 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 03:57 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Inventario de funciones: el generador crea exclusivamente archivos nuevos y rechaza sustituir una matriz existente. Dos pruebas de CSV UTF-8/escape y preservación de revisión pasan; ejecución sobre la matriz actual rechazada, SHA idéntico antes/después. tools/check.ps1: 172 Rust, 27 UI, 9 herramientas correctas; -Shell previo sigue con 12 nativas y release correcto. No se alteró el CSV ni su paridad; todos los hitos abiertos.
 
 - Arranque: ajustes/cola ilegibles o futuros producen estado bloqueado sin sustituir por defaults. Diez comandos requieren servicios disponibles; snapshot entrega clave fija, salir admite ausencia de cola y UI EN/ES preparada sin controles de procesamiento. Tres pruebas nativas agrupadas conservan bytes, prueban datos nuevos y backup válido; modelo UI limita claves sin eco del contenido. tools/check.ps1 -Shell: 172 Rust, 12 nativas, 27 UI, 7 herramientas correctas, release/PE correctos. docs/evidence/M4-ARRANQUE-DATOS.md; ventana y accesibilidad de esta pantalla aún sin probar.
 
