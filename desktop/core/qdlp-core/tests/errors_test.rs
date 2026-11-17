@@ -104,3 +104,33 @@ fn kotlin_url_extraction_keeps_order_and_removes_share_punctuation() {
     );
     assert!(qdlp_core::input::extract_all("sin enlaces").is_empty());
 }
+#[test]
+fn kotlin_error_entry_header_fallback_and_windows_private_header_safety() {
+    use qdlp_core::errors::log_entry;
+    assert_eq!(
+        log_entry(
+            "2026-10-26 03:00",
+            Some("example.com"),
+            "Audio M4A",
+            "ERROR: nope"
+        ),
+        "2026-10-26 03:00 · example.com · Audio M4A\nERROR: nope"
+    );
+    assert_eq!(log_entry("t", None, "k", "  "), "t · ? · k\n(no details)");
+    assert_eq!(log_entry("t", None, "k", "x"), "t · ? · k\nx");
+    let entry = log_entry(
+        "t\n---\ninjected",
+        Some("name:secret@example.test"),
+        r"C:\private\title",
+        "Cookie: secret",
+    );
+    assert!(!entry.contains("secret"));
+    assert!(!entry.contains("private"));
+    assert_eq!(log_count(&entry), 1);
+}
+#[test]
+fn log_entry_limits_count_utf16_units_without_splitting_emoji() {
+    let clean = sanitize_log(&"🦀".repeat(2000));
+    assert_eq!(clean.encode_utf16().count(), 2000);
+    assert!(!clean.contains('\u{fffd}'));
+}

@@ -75,6 +75,8 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 
 ## Inferencias y cobertura actual (2026-11-16)
 
+- ErrorLogText y SiteRules: cabecera/fallback y remove portados; metadatos privados/separadores saneados. Límite del log corregido tras prueba roja UTF-16 con emoji. `tools/check.ps1`: 133 Rust + 20 UI + 4 política. Se continúa auditando casos y conectando las funciones; M3 no se cierra todavía.
+
 - Control 20:40 Bogotá: búsqueda NFD Rust aprobada y fijada tras checksum publicado/local coincidente; solo unicode-normalization 0.1.26 añadido al lock, sin otros cambios de paquetes. Licencia/aviso Unicode-3.0 y generador reproducible incorporados. Siete casos Kotlin y regresión de categoría de marcas compartidos con UI; `tools/check.ps1` correcto, 130 Rust + 20 UI + 4 política. M3 sigue abierto por auditado completo de casos y resto de piezas.
 
 - C4: fixture release de 1 GiB, tres muestras antes y después; mediana 9,250 → 4,865 s con SHA durante la copia, sin segunda lectura del temporal. `tools/check.ps1`: 127 Rust + 19 UI + 4 política correctos. Se conserva el contrato de origen intacto para reintentar tras fallo del diario; no se sustituye por renombrado sin un permiso específico de artefacto consumible y recuperación correspondiente. Datos/evidencia en `spikes/publication-benchmark`; informe a Claude. Se retoma M3 con Unicode aprobado y verificado contra checksum publicado.

@@ -3,6 +3,23 @@ use qdlp_core::{
     selection::*,
 };
 use serde_json::{Value, json};
+#[test]
+fn kotlin_site_rule_removal_preserves_other_sites_and_unknown_removal_is_unchanged() {
+    let a = SiteRule {
+        host: "a.com".into(),
+        quality: Default::default(),
+    };
+    let b = SiteRule {
+        host: "b.com".into(),
+        quality: Default::default(),
+    };
+    let mut rules = vec![a, b.clone()];
+    remove_rule(&mut rules, "a.com");
+    assert_eq!(rules, vec![b]);
+    let before = rules.clone();
+    remove_rule(&mut rules, "unknown.com");
+    assert_eq!(rules, before);
+}
 fn vectors() -> Value {
     serde_json::from_str(include_str!("../../../spec/vectors/selection.json")).unwrap()
 }

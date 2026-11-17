@@ -113,6 +113,40 @@ pub fn friendly_key(raw: &str) -> &'static str {
     }
 }
 pub const SEPARATOR: &str = "\n---\n";
+fn utf16_prefix(text: &str, limit: usize) -> String {
+    let mut used = 0;
+    text.chars()
+        .take_while(|character| {
+            used += character.len_utf16();
+            used <= limit
+        })
+        .collect()
+}
+pub fn log_entry(stamp: &str, host: Option<&str>, kind: &str, raw: &str) -> String {
+    let header = |value: &str| {
+        let flattened = value
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .collect::<String>();
+        utf16_prefix(&sanitize_log(&flattened), 100)
+    };
+    let host = host
+        .and_then(|value| url::Host::parse(value).ok())
+        .map(|host| host.to_string())
+        .unwrap_or_else(|| "?".into());
+    let clean = sanitize_log(raw);
+    format!(
+        "{} · {} · {}\n{}",
+        header(stamp),
+        host,
+        header(kind),
+        if clean.is_empty() {
+            "(no details)"
+        } else {
+            &clean
+        }
+    )
+}
 pub fn sanitize_log(raw: &str) -> String {
     static URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)https?://[^\s<>]+").unwrap());
     static LOCAL: LazyLock<Regex> =
@@ -147,12 +181,7 @@ pub fn sanitize_log(raw: &str) -> String {
             "[web address]".into()
         }
     });
-    LOCAL
-        .replace_all(&text, "[local path]")
-        .trim()
-        .chars()
-        .take(2000)
-        .collect()
+    utf16_prefix(LOCAL.replace_all(&text, "[local path]").trim(), 2000)
 }
 pub fn append_log(existing: &str, entry: &str) -> String {
     let mut all = if existing.trim().is_empty() {

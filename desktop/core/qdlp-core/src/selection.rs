@@ -175,6 +175,9 @@ pub fn upsert_rule(rules: &mut Vec<SiteRule>, rule: SiteRule) {
         rules.drain(..rules.len() - 50);
     }
 }
+pub fn remove_rule(rules: &mut Vec<SiteRule>, host: &str) {
+    rules.retain(|rule| rule.host != host);
+}
 pub fn encode_rules(rules: &[SiteRule]) -> String {
     Value::Array(rules.iter().take(50).map(|r|json!({"host":r.host,"kind":format!("{:?}",r.quality.kind).to_uppercase(),"height":r.quality.height,"fmt":r.quality.audio_format,"br":r.quality.audio_bitrate})).collect()).to_string()
 }
