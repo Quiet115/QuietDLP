@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 05:34 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 05:51 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -220,3 +220,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control 2026-11-18 01:36 Bogotá: inventario trazable M3 de 45 clases/320 casos Android, hashes y referencias; 47 portados/42 adaptados/7 no aplicables/224 pendientes. Diagnóstico de espacio restante ausente reproducido/corregido y vectores/aserciones de nombres, calidad y medios ampliados. -Shell 221 Rust/19 nativas/71 UI/12 herramientas/release/PE; tras solo pruebas, check base 222 Rust/71 UI/12 herramientas. Ver docs/M3-COBERTURA.md. Verificador estricto bloquea por incompleto; M3 abierto, continuar las revisiones.
 
 - Control 2026-11-18 05:34 Bogotá: publicación adelantada de un miembro de grupo reproducida en rojo y corregida, con espera solo ante anteriores activos. Seis pruebas de procesos cubren orden/parada/reintento/independencia; -Shell 231 Rust ordinarias/19 nativas/72 UI/12 herramientas/release/PE y lint correctos. Ensayo real de tres medios repetido con bytes/identidades/historial correctos. docs/evidence/M4-ORDEN-GRUPOS.md. Sin ventana, instalador anterior, ocho huecos de la matriz y todos los hitos abiertos.
+
+- Control 2026-11-18 05:51 Bogotá: parser puro release estable/último JSON/candidata NSIS x64, con origen exacto, integridad y límites; rojo por módulo ausente y cinco pruebas verdes. -Shell 236 Rust ordinarias/19 nativas/72 UI/12 herramientas/release/PE. docs/evidence/M3-M6-CANDIDATO-ACTUALIZACION.md. Matriz 320: 94 portados/214 adaptados/8 no aplicables/4 huecos de índice UI. Sin transporte/firma de producto/instalación; proveedor TLS aún pendiente. M3 sigue abierto por comprobación de métodos fuera del corpus de pruebas; próximo UrlUtils.

@@ -1,0 +1,35 @@
+{
+  "provenance": {
+    "schemaReference": "Android test resource release_sample.json; clipped public API response",
+    "referenceSha256": "56021f5ccea95b5eb4f713c5b22ac8ebee30baf66891c7d11c1f0b366414294c",
+    "note": "Release identity, URLs, notes, sizes, hashes and signature are synthetic Windows fixtures, not a published release or signed installer."
+  },
+  "repository": "Quiet115/QuietDLP",
+  "release": {
+    "tag_name": "desktop-v0.2.0",
+    "draft": false,
+    "prerelease": false,
+    "body": "Synthetic parser fixture",
+    "assets": [
+      {
+        "name": "QuietDLP_0.2.0_x64-debug.exe",
+        "browser_download_url": "https://github.com/Quiet115/QuietDLP/releases/download/desktop-v0.2.0/QuietDLP_0.2.0_x64-debug.exe",
+        "size": 8,
+        "digest": "sha256:5a830153679ba3cd5ea85e8b27aa0f6b8415ecaaee692c793eec65b54cbc5188"
+      },
+      {
+        "name": "QuietDLP_0.2.0_x64-setup.exe",
+        "browser_download_url": "https://github.com/Quiet115/QuietDLP/releases/download/desktop-v0.2.0/QuietDLP_0.2.0_x64-setup.exe",
+        "size": 32,
+        "digest": "sha256:12925e7613f25d4261074fd0629b78649ce507b10386c28d9a8302829bab3fd4"
+      },
+      {
+        "name": "latest.json",
+        "browser_download_url": "https://github.com/Quiet115/QuietDLP/releases/download/desktop-v0.2.0/latest.json",
+        "size": 302,
+        "digest": "sha256:5eb8c96fd8c3182bdf9d6af5ceb6b0bae2c5f466d11d81db7cf729d8ea088760"
+      }
+    ]
+  },
+  "manifestText": "{\"version\":\"0.2.0\",\"notes\":\"# Synthetic Windows release\\n- Generated solely for parser tests.\",\"platforms\":{\"windows-x86_64\":{\"url\":\"https://github.com/Quiet115/QuietDLP/releases/download/desktop-v0.2.0/QuietDLP_0.2.0_x64-setup.exe\",\"signature\":\"synthetic-signature-not-a-valid-production-signature\"}}}"
+}

@@ -5649,15 +5649,25 @@
         },
         {
           "name": "parsesARealGithubRelease",
-          "status": "gap",
-          "note": "M6/M8: falta el parser de candidato Windows que seleccione activos NSIS y valide repositorio/origen/modo dev. Las pruebas separadas de firma no prueban este parser; no se portan APK como producto Windows.",
-          "checks": []
+          "status": "adapted",
+          "note": "Windows usa release estable y latest.json íntegro antes de seleccionar x64 final; fixture de forma API derivada pero datos Windows sintéticos. Origen/repo/dev/versión/hash/tamaño comprobados; sin transporte, clave real ni instalación integrados. Ver M3-M6-CANDIDATO-ACTUALIZACION.md.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/release_candidate_test.rs",
+              "test": "windows_release_selects_latest_json_then_only_its_final_x64_installer"
+            }
+          ]
         },
         {
           "name": "rejectsDownloadsThatDoNotBelongToTheRepo",
-          "status": "gap",
-          "note": "M6/M8: falta el parser de candidato Windows que seleccione activos NSIS y valide repositorio/origen/modo dev. Las pruebas separadas de firma no prueban este parser; no se portan APK como producto Windows.",
-          "checks": []
+          "status": "adapted",
+          "note": "Windows usa release estable y latest.json íntegro antes de seleccionar x64 final; fixture de forma API derivada pero datos Windows sintéticos. Origen/repo/dev/versión/hash/tamaño comprobados; sin transporte, clave real ni instalación integrados. Ver M3-M6-CANDIDATO-ACTUALIZACION.md.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/release_candidate_test.rs",
+              "test": "manifest_and_installer_origins_are_bound_to_the_expected_repository_and_version"
+            }
+          ]
         },
         {
           "name": "ignoresDraftsAndPrereleases",
@@ -5672,15 +5682,25 @@
         },
         {
           "name": "acceptsTheLocalDevSourceOnlyWhenAskedTo",
-          "status": "gap",
-          "note": "M6/M8: falta el parser de candidato Windows que seleccione activos NSIS y valide repositorio/origen/modo dev. Las pruebas separadas de firma no prueban este parser; no se portan APK como producto Windows.",
-          "checks": []
+          "status": "adapted",
+          "note": "Windows usa release estable y latest.json íntegro antes de seleccionar x64 final; fixture de forma API derivada pero datos Windows sintéticos. Origen/repo/dev/versión/hash/tamaño comprobados; sin transporte, clave real ni instalación integrados. Ver M3-M6-CANDIDATO-ACTUALIZACION.md.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/release_candidate_test.rs",
+              "test": "only_an_explicit_loopback_source_can_supply_a_development_candidate"
+            }
+          ]
         },
         {
           "name": "prefersTheReleaseApkOverADebugOne",
-          "status": "gap",
-          "note": "M6/M8: falta el parser de candidato Windows que seleccione activos NSIS y valide repositorio/origen/modo dev. Las pruebas separadas de firma no prueban este parser; no se portan APK como producto Windows.",
-          "checks": []
+          "status": "adapted",
+          "note": "Windows usa release estable y latest.json íntegro antes de seleccionar x64 final; fixture de forma API derivada pero datos Windows sintéticos. Origen/repo/dev/versión/hash/tamaño comprobados; sin transporte, clave real ni instalación integrados. Ver M3-M6-CANDIDATO-ACTUALIZACION.md.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/release_candidate_test.rs",
+              "test": "windows_release_selects_latest_json_then_only_its_final_x64_installer"
+            }
+          ]
         }
       ]
     }

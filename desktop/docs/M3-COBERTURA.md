@@ -31,3 +31,9 @@ La reanudación puntual de las 05:05 llegó mientras había cambios locales del 
 ## Integración posterior de grupos · 05:34 Bogotá
 
 El hallazgo de publicación pasó de lectura a regresión roja y corrección en la cola. Seis pruebas de procesos cubren orden de miembros activos, parada, fallo, reintento y archivos independientes; ensayo real de tres medios repetido. Ver evidence/M4-ORDEN-GRUPOS.md. La clasificación de casos puros se mantiene y sus referencias de integración se amplían; los ocho huecos de ajustes/actualización siguen abiertos.
+
+## Parser de candidatas · 05:51 Bogotá
+
+Los cuatro casos de AppUpdater pendientes tienen ahora adaptación Windows ejecutada: release estable → latest.json con hash/tamaño → candidato x64 de origen/versiones acotados. Ver evidence/M3-M6-CANDIDATO-ACTUALIZACION.md. Estado de la matriz: 94 portados, 214 adaptados, ocho no aplicables y cuatro huecos, todos de SettingsIndex. No se confunde el parser puro con la actualización integrada o la verificación criptográfica del instalador.
+
+La matriz enumera pruebas existentes, no todos los métodos del código Android. La lectura adicional de UrlUtils detectó ayudantes todavía sin contraparte explícita (extracción del primer enlace, presentación/host y clasificación de enlace individual). Se revisarán y portarán antes de declarar completo el módulo. M3 sigue abierto; una clasificación de 320 casos por sí sola no es cierre.
