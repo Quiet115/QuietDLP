@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 15:33 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 15:49 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 15:49: FollowStore/controlador conectados al arranque/cierre nativos, canales de red/ajustes y snapshot. Motor ausente/alterado bloquea el servicio antes de sondear/admitir; datos futuros o dañados no se sobrescriben. -Shell 290 Rust/24 nativas/78 UI/16 herramientas/release/PE correcto. Ventana real del release 122b6eeb... abierta/cerrada con fixture aislado: ES, historial y pausado conservados, vídeo SHA intacto, cero procesos de esa instancia al terminar, sin follows.json vacío. docs/evidence/M4-SEGUIDOS-CICLO-NATIVO.md. No es seguimiento remoto ni E1/instalación; M4 abierto y M3 único cerrado. Próxima ficha: reducir las escrituras de los estados de espera sin debilitar persistencia; luego seguir los criterios de M4.
 
 - Control M4 15:33: planificador del motor por vencimientos, red, cambios y parada, con exclusión de revisiones simultáneas e informes observables. Nueve integraciones correctas: interrupción segura, fallo de una página sin detener otras, reconciliación y 1.001 pendientes en tandas de 1.000+1 sin pérdida/duplicados. Lectura con búfer en AtomicStore reduce la reapertura local de 5.000 registros de 1,859 s a 88,783 ms; presupuesto explícito separado pasó. -Shell 290 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-PLANIFICADOR-SEGUIDOS.md. Caso grande y parada aún tardan 106,77 s en debug: muchas escrituras por fila, pendiente de optimizar. Siguiente ficha: integrar almacén/ciclo/informes con arranque y cierre nativos; después controles y avisos. M4 abierto, instalador anterior. Reanudación única solicitada hoy para las 20:31:58 Bogotá en este mismo chat.
 

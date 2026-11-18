@@ -1,0 +1,334 @@
+//! Native lifecycle for the engine controller; no UI or direct network transport.
+
+use qdlp_core::{connectivity::NetworkState, settings::Settings};
+use qdlp_engine::{
+    follow_scheduler::{FollowScheduler, TickReport},
+    following::FollowStore,
+    probe::ProbeService,
+    queue::Queue,
+};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
+use tokio::sync::watch;
+struct Lifecycle {
+    scheduler: Option<FollowScheduler>,
+    task: Option<tauri::async_runtime::JoinHandle<()>>,
+    stopped: bool,
+}
+struct Active(Arc<AtomicBool>);
+impl Drop for Active {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+pub struct Worker {
+    store: Arc<FollowStore>,
+    settings: watch::Sender<Settings>,
+    network: watch::Sender<NetworkState>,
+    stop: watch::Sender<bool>,
+    reports: watch::Receiver<Arc<TickReport>>,
+    error: watch::Sender<Option<&'static str>>,
+    running: Arc<AtomicBool>,
+    queue: Queue,
+    closing: AtomicBool,
+    closed: AtomicBool,
+    shutdown_lock: tokio::sync::Mutex<()>,
+    lifecycle: Mutex<Lifecycle>,
+}
+impl Worker {
+    pub fn new(
+        store: Arc<FollowStore>,
+        probes: ProbeService,
+        queue: Queue,
+        settings: Settings,
+    ) -> Self {
+        let scheduler = FollowScheduler::new(store.clone(), probes, queue.clone());
+        let reports = scheduler.subscribe_reports();
+        Self {
+            store,
+            settings: watch::channel(settings).0,
+            network: watch::channel(NetworkState::Unknown).0,
+            stop: watch::channel(false).0,
+            reports,
+            error: watch::channel(None).0,
+            running: Arc::new(AtomicBool::new(false)),
+            queue,
+            closing: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
+            shutdown_lock: tokio::sync::Mutex::new(()),
+            lifecycle: Mutex::new(Lifecycle {
+                scheduler: Some(scheduler),
+                task: None,
+                stopped: false,
+            }),
+        }
+    }
+    pub fn update_settings(&self, settings: Settings) {
+        self.settings.send_replace(settings);
+    }
+    pub fn update_network(&self, network: NetworkState) {
+        self.network.send_if_modified(|old| {
+            if *old == network {
+                false
+            } else {
+                *old = network;
+                true
+            }
+        });
+    }
+    pub fn start(&self, bundle: Arc<crate::integrity::Bundle>) -> Result<(), String> {
+        let mut lifecycle = self.lifecycle.lock().map_err(|_| "follow_service_failed")?;
+        if lifecycle.stopped {
+            return Err("follow_service_stopped".into());
+        }
+        let scheduler = lifecycle.scheduler.take().ok_or("follow_service_started")?;
+        let stop = self.stop.subscribe();
+        let running = self.running.clone();
+        let error = self.error.clone();
+        let store = self.store.clone();
+        let settings = self.settings.subscribe();
+        let network = self.network.subscribe();
+        running.store(true, Ordering::Release);
+        let active = Active(running);
+        lifecycle.task = Some(tauri::async_runtime::spawn(async move {
+            let _active = active;
+            if let Err(key) = run_verified(store, scheduler, bundle, settings, network, stop).await
+            {
+                error.send_replace(Some(key));
+            }
+        }));
+        Ok(())
+    }
+    pub async fn shutdown(&self) -> Result<(), String> {
+        let _shutdown = self.shutdown_lock.lock().await;
+        if self.closed() {
+            return Ok(());
+        }
+        self.closing.store(true, Ordering::Release);
+        let task = {
+            let mut lifecycle = self
+                .lifecycle
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            lifecycle.stopped = true;
+            self.stop.send_replace(true);
+            lifecycle.scheduler.take();
+            lifecycle.task.take()
+        };
+        let joined = if let Some(task) = task {
+            task.await.map_err(|_| "follow_service_failed".to_owned())
+        } else {
+            Ok(())
+        };
+        self.queue.shutdown().await;
+        self.closed.store(true, Ordering::Release);
+        joined
+    }
+    pub fn begin_shutdown(&self) -> bool {
+        self.closing
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    }
+    pub fn closed(&self) -> bool {
+        self.closed.load(Ordering::Acquire)
+    }
+    pub fn snapshot(&self) -> serde_json::Value {
+        let report = self.reports.borrow();
+        serde_json::json!({"running":self.running.load(Ordering::Acquire),"error":*self.error.borrow(),"checked":report.checked,"accepted":report.accepted,"blocked":report.blocked,"failures":report.failures.iter().map(|failure|serde_json::json!({"pageId":failure.page_id,"key":failure.key})).collect::<Vec<_>>()})
+    }
+}
+impl Drop for Worker {
+    fn drop(&mut self) {
+        self.stop.send_replace(true);
+    }
+}
+async fn wait_for_stop(stop: &mut watch::Receiver<bool>) {
+    loop {
+        if *stop.borrow_and_update() || stop.changed().await.is_err() {
+            return;
+        }
+    }
+}
+async fn run_verified(
+    store: Arc<FollowStore>,
+    scheduler: FollowScheduler,
+    bundle: Arc<crate::integrity::Bundle>,
+    settings: watch::Receiver<Settings>,
+    network: watch::Receiver<NetworkState>,
+    mut stop: watch::Receiver<bool>,
+) -> Result<(), &'static str> {
+    let mut changes = store.subscribe_changes();
+    loop {
+        if *stop.borrow() {
+            return Ok(());
+        }
+        if !store
+            .snapshot()
+            .map_err(|_| "follow_service_failed")?
+            .is_empty()
+        {
+            break;
+        }
+        tokio::select! {biased;
+            _=wait_for_stop(&mut stop)=>return Ok(()),
+            changed=changes.changed()=>changed.map_err(|_|"follow_service_failed")?,
+        }
+    }
+    tokio::select! {biased;
+        _=wait_for_stop(&mut stop)=>return Ok(()),
+        result=bundle.ensure()=>result.map_err(|key| match key.as_str(){"engine_missing"=>"engine_missing","engine_checksum_mismatch"=>"engine_checksum_mismatch",_=>"engine_verification_failed"})?,
+    }
+    scheduler
+        .run(settings, network, stop)
+        .await
+        .map_err(|_| "follow_service_failed")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qdlp_core::{connectivity::NetworkState, settings::Settings};
+    use std::{fs, path::PathBuf, sync::Arc, time::Duration};
+    fn fixture() -> (
+        PathBuf,
+        Arc<qdlp_engine::following::FollowStore>,
+        qdlp_engine::probe::ProbeService,
+        qdlp_engine::queue::Queue,
+    ) {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-fixtures")
+            .join(format!(
+                "follow-native-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ));
+        fs::create_dir_all(&root).unwrap();
+        let store = Arc::new(qdlp_engine::following::FollowStore::open(&root).unwrap());
+        let probes = qdlp_engine::probe::ProbeService::open(
+            root.join("unverified-engine.exe"),
+            root.join("probe-work"),
+        )
+        .unwrap();
+        let queue = qdlp_engine::queue::Queue::open(
+            root.join("queue"),
+            root.join("outputs"),
+            root.join("unverified-engine.exe"),
+            1,
+        )
+        .unwrap();
+        queue.configure_network(true, NetworkState::Offline);
+        (root, store, probes, queue)
+    }
+    #[tokio::test]
+    async fn an_empty_native_worker_can_start_once_and_stop_without_launching_engines() {
+        let (root, store, probes, queue) = fixture();
+        let worker = Worker::new(store, probes.clone(), queue.clone(), Settings::default());
+        worker
+            .start(Arc::new(crate::integrity::Bundle::new(
+                root.join("missing-engines"),
+            )))
+            .unwrap();
+        assert_eq!(
+            worker
+                .start(Arc::new(crate::integrity::Bundle::new(
+                    root.join("missing-engines")
+                )))
+                .unwrap_err(),
+            "follow_service_started"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(worker.snapshot()["error"].is_null());
+        assert!(!probes.busy());
+        assert!(!worker.closed());
+        assert!(worker.begin_shutdown());
+        assert!(!worker.begin_shutdown());
+        assert!(!worker.closed());
+        tokio::time::timeout(Duration::from_secs(5), worker.shutdown())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(worker.snapshot()["running"], false);
+        assert!(worker.closed());
+        assert!(worker.snapshot()["error"].is_null());
+        assert_eq!(
+            worker
+                .start(Arc::new(crate::integrity::Bundle::new(root)))
+                .unwrap_err(),
+            "follow_service_stopped"
+        );
+        assert!(queue.items().is_empty());
+        queue.shutdown().await;
+    }
+    #[tokio::test]
+    async fn adding_a_page_requires_the_verified_bundle_before_any_check_or_admission() {
+        for altered in [false, true] {
+            let (root, store, probes, queue) = fixture();
+            let engines = root.join("engines");
+            if altered {
+                fs::create_dir(&engines).unwrap();
+                fs::write(
+                    engines.join("ffmpeg.exe"),
+                    b"not an executable or a trusted engine",
+                )
+                .unwrap();
+            }
+            let worker = Worker::new(
+                store.clone(),
+                probes.clone(),
+                queue.clone(),
+                Settings::default(),
+            );
+            worker.update_network(NetworkState::Unmetered);
+            worker
+                .start(Arc::new(crate::integrity::Bundle::new(engines)))
+                .unwrap();
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert!(worker.snapshot()["error"].is_null());
+            store
+                .add(
+                    qdlp_core::follow::FollowedPage {
+                        id: "synthetic".into(),
+                        url: "https://fixture.invalid/channel".into(),
+                        title: "Synthetic".into(),
+                        thumbnail: None,
+                        engine: qdlp_core::follow::FollowEngine::YtDlp,
+                        quality: qdlp_core::media::Quality::default(),
+                        auto: true,
+                        days: 1.0,
+                        last_check: 0,
+                        last_error: None,
+                        counter: 0,
+                        pending: vec![],
+                    },
+                    &[],
+                )
+                .unwrap();
+            let before = store.snapshot().unwrap();
+            let bytes = fs::read(root.join("follows.json")).unwrap();
+            tokio::time::timeout(Duration::from_secs(3), async {
+                while worker.snapshot()["error"].is_null() || worker.snapshot()["running"] == true {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(
+                worker.snapshot()["error"],
+                if altered {
+                    "engine_checksum_mismatch"
+                } else {
+                    "engine_missing"
+                }
+            );
+            assert!(!probes.busy());
+            assert!(queue.items().is_empty());
+            assert_eq!(store.snapshot().unwrap(), before);
+            assert_eq!(fs::read(root.join("follows.json")).unwrap(), bytes);
+            worker.shutdown().await.unwrap();
+            queue.shutdown().await;
+        }
+    }
+}

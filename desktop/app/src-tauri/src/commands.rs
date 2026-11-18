@@ -10,12 +10,14 @@ pub struct Application {
 }
 struct Services {
     queue: Queue,
+    follows: std::sync::Arc<qdlp_engine::following::FollowStore>,
+    follow_worker: std::sync::Arc<crate::following::Worker>,
     probes: qdlp_engine::probe::ProbeService,
     settings: Mutex<Settings>,
     settings_store: AtomicStore,
     recovered_settings: bool,
     local: crate::local::Selections,
-    integrity: crate::integrity::Bundle,
+    integrity: std::sync::Arc<crate::integrity::Bundle>,
     network: Mutex<Option<qdlp_engine::network::NetworkMonitor>>,
 }
 impl Application {
@@ -35,6 +37,12 @@ impl Application {
     pub fn queue(&self) -> Option<&Queue> {
         self.services.as_ref().ok().map(|state| &state.queue)
     }
+    pub fn follow_worker(&self) -> Option<&std::sync::Arc<crate::following::Worker>> {
+        self.services
+            .as_ref()
+            .ok()
+            .map(|state| &state.follow_worker)
+    }
 }
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -50,6 +58,7 @@ fn change_site_rules(
         .save(&next)
         .map_err(|_| "settings_save_failed".to_owned())?;
     let rules = next.site_rules();
+    state.follow_worker.update_settings(next.clone());
     *current = next;
     Ok(rules)
 }
@@ -116,8 +125,9 @@ pub fn snapshot(
     let queue = state.queue.snapshot();
     let settings = state.settings.lock().map_err(failure)?.clone();
     let site_rules = settings.site_rules();
+    let following = state.follow_worker.snapshot();
     Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"following":following,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -353,6 +363,7 @@ fn remember_quality(state: &Services, quality: &Quality) -> Result<Option<Qualit
         .settings_store
         .save(&next)
         .map_err(|_| "settings_save_failed".to_owned())?;
+    state.follow_worker.update_settings(next.clone());
     *current = next;
     Ok(Some(quality.clone()))
 }
@@ -554,6 +565,7 @@ pub fn save_settings(
     state
         .queue
         .set_avoid_metered(next.values()["win_metered"] == true);
+    state.follow_worker.update_settings(next.clone());
     *current = next;
     Ok(())
 }
@@ -572,6 +584,7 @@ fn open_services(
     let loaded_settings = settings_store.load::<Settings>()?;
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
     let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
+    let follows = std::sync::Arc::new(qdlp_engine::following::FollowStore::open(&data)?);
     let engine = engines.join("yt-dlp.exe");
     let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), data.join("probe-work"))?;
     let queue = Queue::open_with_conversion(
@@ -582,14 +595,22 @@ fn open_services(
         engines.join("ffprobe.exe"),
         settings.max_parallel(),
     )?;
+    let follow_worker = std::sync::Arc::new(crate::following::Worker::new(
+        follows.clone(),
+        probes.clone(),
+        queue.clone(),
+        settings.clone(),
+    ));
     Ok(Services {
         queue,
+        follows,
+        follow_worker,
         probes,
         settings: Mutex::new(settings),
         settings_store,
         recovered_settings,
         local: crate::local::Selections::default(),
-        integrity: crate::integrity::Bundle::new(engines),
+        integrity: std::sync::Arc::new(crate::integrity::Bundle::new(engines)),
         network: Mutex::new(None),
     })
 }
@@ -616,8 +637,11 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             qdlp_core::connectivity::NetworkState::Unknown,
         );
         let queue = services.queue.clone();
+        services.follow_worker.start(services.integrity.clone())?;
+        let follow_worker = services.follow_worker.clone();
         if let Ok(monitor) = qdlp_engine::network::NetworkMonitor::start(move |network| {
-            queue.update_network(network)
+            queue.update_network(network);
+            follow_worker.update_network(network);
         }) {
             *services.network.lock().map_err(failure)? = Some(monitor);
         }
@@ -906,5 +930,68 @@ mod tests {
             assert!(app.queue().is_some());
             assert!(services.queue.items().is_empty());
         }
+    }
+    #[test]
+    fn startup_loads_followed_pages_recovers_their_backup_and_rejects_future_data() {
+        for recovered in [false, true] {
+            let root = fixture();
+            let store = qdlp_engine::following::FollowStore::open(&root).unwrap();
+            let page = qdlp_core::follow::FollowedPage {
+                id: "synthetic-follow".into(),
+                url: "https://fixture.invalid/channel".into(),
+                title: "Synthetic".into(),
+                thumbnail: None,
+                engine: qdlp_core::follow::FollowEngine::YtDlp,
+                quality: Quality::default(),
+                auto: false,
+                days: 1.0,
+                last_check: 0,
+                last_error: None,
+                counter: 0,
+                pending: vec![],
+            };
+            store.add(page, &[]).unwrap();
+            if recovered {
+                store.discover("synthetic-follow", &[], 1000).unwrap();
+                fs::write(root.join("follows.json"), b"damaged").unwrap();
+            }
+            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            let services = app.ready().unwrap();
+            assert_eq!(services.follows.recovered_from_backup(), recovered);
+            let pages = services.follows.snapshot().unwrap();
+            assert_eq!(pages.len(), 1);
+            assert_eq!(pages[0].page.id, "synthetic-follow");
+            assert!(services.queue.items().is_empty());
+        }
+        let root = fixture();
+        let bytes = b"{\"version\":999,\"value\":\"future followed pages\"}";
+        fs::write(root.join("follows.json"), bytes).unwrap();
+        let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+        assert_eq!(app.ready().err().as_deref(), Some("startup_data_newer"));
+        assert!(app.queue().is_none());
+        assert_eq!(fs::read(root.join("follows.json")).unwrap(), bytes);
+        assert!(!root.join("data/queue.json").exists());
+    }
+    #[test]
+    fn damaged_followed_page_files_are_kept_and_startup_does_not_replace_them_with_defaults() {
+        let root = fixture();
+        fs::write(root.join("follows.json"), b"damaged primary").unwrap();
+        fs::write(root.join("follows.bak"), b"damaged backup").unwrap();
+        let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+        assert_eq!(
+            app.ready().err().as_deref(),
+            Some("startup_data_unavailable")
+        );
+        assert!(app.follow_worker().is_none());
+        assert!(app.queue().is_none());
+        assert_eq!(
+            fs::read(root.join("follows.json")).unwrap(),
+            b"damaged primary"
+        );
+        assert_eq!(
+            fs::read(root.join("follows.bak")).unwrap(),
+            b"damaged backup"
+        );
+        assert!(!root.join("data/queue.json").exists());
     }
 }

@@ -3,6 +3,7 @@ mod access;
 #[cfg(test)]
 mod assets;
 mod commands;
+mod following;
 mod integrity;
 mod local;
 mod startup;
@@ -54,23 +55,18 @@ fn main() {
         .run(|handle, event| {
             if let tauri::RunEvent::ExitRequested { api, .. } = event {
                 let state = handle.state::<commands::Application>();
-                let Some(queue) = state.queue().cloned() else {
+                let Some(following) = state.follow_worker().cloned() else {
                     return;
                 };
-                if queue.items().iter().any(|item| {
-                    matches!(
-                        item.state,
-                        qdlp_engine::queue::State::Downloading
-                            | qdlp_engine::queue::State::Queued
-                            | qdlp_engine::queue::State::Processing
-                    )
-                }) {
+                if !following.closed() {
                     api.prevent_exit();
-                    let app = handle.clone();
-                    tauri::async_runtime::spawn(async move {
-                        queue.shutdown().await;
-                        app.exit(0);
-                    });
+                    if following.begin_shutdown() {
+                        let app = handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = following.shutdown().await;
+                            app.exit(0);
+                        });
+                    }
                 }
             }
         });

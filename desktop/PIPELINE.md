@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 15:33 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 15:49 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control M4 15:49: almacén/controlador conectados al arranque/cierre nativos, red/ajustes y snapshot. Integridad obligatoria antes de ejecutar y recuperación/rechazo de datos probados. -Shell 290 Rust/24 nativas/78 UI/16 herramientas/release/PE correcto; apertura/cierre de ventana real aislada conserva ES/historial/pausa/SHA, sin procesos restantes ni almacén vacío persistido. docs/evidence/M4-SEGUIDOS-CICLO-NATIVO.md. No acredita seguimiento remoto, E1 ni instalación. Foco M4; próximo reducir escrituras de estados de espera. M3 cerrado (1 de 9). Reanudación única de 20:31:58 Bogotá sigue vigente.
 
 Control M4 15:33: planificador del motor por vencimientos/red/cambios/parada e informes, nueve integraciones y 1.001 pendientes entregados en dos tandas sin pérdida/duplicado. Lectura con búfer reduce reapertura local de 5.000 registros de 1,859 s a 88,783 ms; no acredita GUI. -Shell 290 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto, más presupuesto temporal explícito. docs/evidence/M4-PLANIFICADOR-SEGUIDOS.md. Caso grande/parada 106,77 s en debug: escrituras por fila pendientes de optimizar. Siguiente: integrar almacén y controlador con arranque/cierre nativos; aún sin controles/avisos. M3 cerrado (1 de 9), M4 abierto. Permiso de PC vigente confirmado; reanudación única creada en este chat para hoy 20:31:58 Bogotá.
 
