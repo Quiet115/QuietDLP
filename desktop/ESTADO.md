@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 00:30 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 00:35 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Guía Windows creada en README.md con alcance comprobado, uso previsto, compilación, límites y enlaces (13 destinos locales verificados). Revisión de rutas detecta temporales derivados de app_data_dir en vez de raíz local separada según DESIGN; propuesta de layout/migración enviada a Claude en docs/evidence/M4-RUTAS-PENDIENTES.md, sin inspeccionar ni mover datos reales. Documentación, sin nuevo cambio de producto ni repetición de suite.
 
 - Instalador de ensayo actualizado a a04b1bd, sin cambios sin guardar: 107603442 bytes (102,62 MiB), SHA 7c95f708b178a8653c14f6e9208ae26241402debec4111da0c9b4e0115e31164. Dos empaquetados idénticos con caché existente; no entorno limpio. -Shell 212 Rust ordinarias, 19 nativas, 68 UI y 12 herramientas; firma de prueba del artefacto con cuatro rechazos y ensayo de publicación bloqueado M1–M9/latest=false correctos. docs/evidence/M9-INSTALADOR-ACTUALIZADO.md. Incidencia de carga NSIS/marcador de trabajo registrada y comprobada, sin cambios de Windows. No instalado, ventana abierta ni publicado; ningún hito cerrado.
 
