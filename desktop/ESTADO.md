@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 12:34 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 12:46 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 12:46: entrega de pendientes a cola con recibos durables por página/enlace, sin adoptar trabajos manuales ni duplicar/reiniciar recibos al reconciliar un guardado fallido. Counter avanza con la confirmación; siete integraciones nuevas, fallo de disco/reinicio/concurrencia/opciones/ocultación/corrupción comprobados. -Shell 273 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-ENTREGA-SEGUIDOS.md. Todavía sin Services/IPC/UI/sondeo/scheduler; Gallery aplazado antes de marcar visto. Foco M4, M3 cerrado (1 de 9); instalador anterior.
 
 - Control M4 12:34: FollowStore persiste configuración/vistos/pendientes conjuntamente; 501 y 560 novedades concurrentes sobreviven reapertura, fallo de escritura no avanza memoria, corrupción/futura/no-op/repetición de confirmación cubiertos. Nueve pruebas dirigidas y -Shell 266 Rust/20 nativas/78 UI/16 herramientas/release/PE correctos. docs/evidence/M4-ALMACEN-SEGUIDOS.md. Adaptador aún sin IPC/UI/sondeo/cola; siguiente ficha: entrega idempotente a cola y reconciliación. M3 cerrado (1 de 9), M4 sigue como foco único.
 
@@ -166,7 +168,7 @@ Actualizado el 2026-11-18, 12:34 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 ## Siguiente trabajo ejecutable
 
-Completar módulos puros con vectores de Android, reforzar perfiles y adaptar motor/almacenes; después conectar funciones a comandos/UI y continuar M7–M9. Revisar el intercambio de Claude antes de cada bloque grande. Las dos reanudaciones solicitadas ya se ejecutaron; la segunda programación de un solo uso se retiró tras consumirse.
+M3 cerrado. Foco único M4: seguir la lista docs/M4-CIERRE-PENDIENTES.md; persistencia y entrega idempotente de seguidos ya probadas. Próximo: sondeo acotado/cancelable y planificador, después ejecutor de galería/sesiones y cadena multimedia restante. Aplazar GUI/TLS/layout/limpieza bloqueados y continuar lo independiente; no abrir fichas de otros hitos mientras M4 avance. Revisar el intercambio de Claude antes de cada bloque grande. Las dos reanudaciones solicitadas ya se ejecutaron; la segunda programación de un solo uso se retiró tras consumirse.
 
 - Control 2026-11-18 01:07 Bogotá: catálogo local Windows conectado a nombres ingleses de subtítulos, con respaldo puro y códigos originales intactos. Ejemplo OS y regresiones correctos; sin paquetes/lock/avisos nuevos. -Shell 216 Rust ordinarias/19 nativas/69 UI/12 herramientas/release/PE. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md. Sin ventana, instalador previo y nueve hitos abiertos.
 

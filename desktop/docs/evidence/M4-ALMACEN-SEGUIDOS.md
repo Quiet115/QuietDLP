@@ -17,3 +17,5 @@ Pruebas dirigidas: API ausente primero roja; nueve casos después verdes, inclui
 tools/check.ps1 -Shell completo correcto: 266 Rust ordinarias, 20 nativas, 78 UI y 16 herramientas; formato/Clippy, sintaxis, release x64/manifiesto/PE timestamp cero. Logs ignorados m4-follow-store-red.log, m4-follow-rich-red.log, m4-follow-ack-red.log, m4-follow-store-final-targeted.log y m4-follow-store-check.log.
 
 Siguiente ficha M4: entrega a cola con recibo durable/idempotente; después sondeo y planificador dentro de la app. Counter, indicador Nuevo y acciones de seguimiento no se dan por completos. No se mueve la app real a un layout nuevo ni se limpia work. M4 abierto; M3 cerrado. Sin UI, dependencia, datos privados, instalación, firma real, push ni publicación.
+
+Continuación 12:46: entrega durable/idempotente a cola y contador conectados como servicio de motor, con fallos/reinicio probados; ver M4-ENTREGA-SEGUIDOS.md. No hay todavía Services/IPC/UI ni sondeo/planificador; no se cambia retrospectivamente la evidencia de esta ficha.

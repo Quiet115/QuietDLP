@@ -53,6 +53,8 @@ pub enum Job {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Download {
     #[serde(default)]
+    pub follow_id: Option<String>,
+    #[serde(default)]
     pub history_hidden: bool,
     pub id: String,
     pub url: String,
@@ -157,9 +159,27 @@ impl Queue {
         let mut quarantined_scratch = false;
         let mut changed = false;
         let mut known = std::collections::HashSet::new();
+        let mut follow_receipts = std::collections::HashSet::new();
         for item in &mut items {
-            if !qdlp_core::follow::safe_id(&item.id) || !known.insert(item.id.clone()) {
+            if !qdlp_core::follow::safe_id(&item.id)
+                || item
+                    .follow_id
+                    .as_deref()
+                    .is_some_and(|id| !qdlp_core::follow::safe_id(id))
+                || !known.insert(item.id.clone())
+            {
                 return Err(io::Error::other("invalid queue identity"));
+            }
+            if let Some(page_id) = item.follow_id.as_deref()
+                && (!matches!(item.job, Job::Download)
+                    || item
+                        .group
+                        .as_ref()
+                        .is_none_or(|group| group.id != format!("follow-{page_id}"))
+                    || web_url(&item.url).as_deref() != Some(item.url.as_str())
+                    || !follow_receipts.insert((page_id.to_owned(), item.url.clone())))
+            {
+                return Err(io::Error::other("invalid_follow_receipt"));
             }
             let work = stage.join(&item.id);
             match fs::symlink_metadata(&work) {
@@ -509,6 +529,7 @@ impl Queue {
                 0,
                 Download {
                     history_hidden: false,
+                    follow_id: None,
                     id: id.clone(),
                     title: url.clone(),
                     url,
@@ -543,6 +564,27 @@ impl Queue {
         entries: Vec<GroupEntry>,
         title: String,
     ) -> io::Result<GroupAccepted> {
+        self.enqueue_group_inner(entries, title, None)
+    }
+    /// Durable receipt per subscription and canonical source URL. Replays return the
+    /// original IDs without restarting, rewriting, or adopting manual downloads.
+    pub fn enqueue_follow_group(
+        &self,
+        page_id: &str,
+        entries: Vec<GroupEntry>,
+        title: String,
+    ) -> io::Result<GroupAccepted> {
+        if !qdlp_core::follow::safe_id(page_id) {
+            return Err(io::Error::other("invalid_follow_identity"));
+        }
+        self.enqueue_group_inner(entries, title, Some(page_id))
+    }
+    fn enqueue_group_inner(
+        &self,
+        entries: Vec<GroupEntry>,
+        title: String,
+        follow_id: Option<&str>,
+    ) -> io::Result<GroupAccepted> {
         if entries.is_empty()
             || entries.len() > 1000
             || title.chars().count() > 200
@@ -554,7 +596,10 @@ impl Queue {
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(io::Error::other)?
             .as_nanos();
-        let group_id = format!("group-{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+        let group_id = follow_id.map_or_else(
+            || format!("group-{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed)),
+            |id| format!("follow-{id}"),
+        );
         let mut urls = std::collections::HashSet::new();
         let mut added = Vec::with_capacity(entries.len());
         for (index, entry) in entries.into_iter().enumerate() {
@@ -577,6 +622,7 @@ impl Queue {
             let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
             added.push(Download {
                 history_hidden: false,
+                follow_id: follow_id.map(str::to_owned),
                 id,
                 url: url.clone(),
                 title: if entry.title.trim().is_empty() {
@@ -600,28 +646,59 @@ impl Queue {
                 pending_publication: None,
             });
         }
-        if !self.0.engine.is_file() {
-            return Err(io::Error::other("engine_missing"));
-        }
-        self.check_space()?;
-        let ids = added.iter().map(|item| item.id.clone()).collect::<Vec<_>>();
+        let mut ids = Vec::with_capacity(added.len());
+        let mut start_ids = Vec::new();
         {
             let mut items = self
                 .0
                 .items
                 .lock()
                 .map_err(|_| io::Error::other("queue unavailable"))?;
-            let mut next = added.clone();
-            next.extend(items.iter().cloned());
-            self.0.store.save(&next)?;
-            *items = next;
-            for item in added {
-                let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
-                let _ = self.0.events.send(QueueChange { sequence, item });
+            let mut fresh = Vec::new();
+            let mut last_index = items
+                .iter()
+                .filter(|item| follow_id.is_some() && item.follow_id.as_deref() == follow_id)
+                .filter_map(|item| item.group.as_ref().map(|g| g.index))
+                .max();
+            for mut item in added {
+                if let Some(page_id) = follow_id {
+                    let mut receipts = items.iter().filter(|old| {
+                        old.follow_id.as_deref() == Some(page_id) && old.url == item.url
+                    });
+                    if let Some(receipt) = receipts.next() {
+                        if receipts.next().is_some() || !matches!(receipt.job, Job::Download) {
+                            return Err(io::Error::other("invalid_follow_receipt"));
+                        }
+                        ids.push(receipt.id.clone());
+                        continue;
+                    }
+                    let index = last_index
+                        .map_or(Some(0), |n| n.checked_add(1))
+                        .ok_or_else(|| io::Error::other("follow_counter_full"))?;
+                    item.group.as_mut().expect("prepared group").index = index;
+                    last_index = Some(index);
+                }
+                ids.push(item.id.clone());
+                fresh.push(item);
+            }
+            if !fresh.is_empty() {
+                if !self.0.engine.is_file() {
+                    return Err(io::Error::other("engine_missing"));
+                }
+                self.check_space()?;
+                start_ids = fresh.iter().map(|item| item.id.clone()).collect();
+                let mut next = fresh.clone();
+                next.extend(items.iter().cloned());
+                self.0.store.save(&next)?;
+                *items = next;
+                for item in fresh {
+                    let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
+                    let _ = self.0.events.send(QueueChange { sequence, item });
+                }
             }
         }
         let mut warning = None;
-        for id in &ids {
+        for id in &start_ids {
             if let Err(error) = self.start(id.clone(), false) {
                 warning = Some("group_start_failed");
                 self.report_failure(id, &error);
@@ -650,6 +727,7 @@ impl Queue {
         let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
         let item = Download {
             history_hidden: false,
+            follow_id: None,
             id: id.clone(),
             url: "quietdlp-convert:".into(),
             title: selected.title(),
@@ -1468,6 +1546,7 @@ mod tests {
     fn sample() -> Download {
         Download {
             history_hidden: false,
+            follow_id: None,
             id: "test-id".into(),
             url: "https://example.test/a".into(),
             title: "T".into(),

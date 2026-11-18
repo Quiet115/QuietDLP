@@ -148,6 +148,14 @@ pub struct FollowSnapshot {
     pub seen_count: usize,
     pub overflow: bool,
 }
+#[derive(Debug)]
+pub struct FollowDelivery {
+    pub ids: Vec<String>,
+    pub queue_warning: Option<&'static str>,
+    pub acknowledgment_pending: bool,
+    pub pending_remaining: usize,
+    pub overflow: bool,
+}
 pub struct FollowStore {
     store: AtomicStore,
     book: Mutex<Book>,
@@ -254,12 +262,89 @@ impl FollowStore {
             {
                 return Err(invalid());
             }
+            let new_count = record
+                .page
+                .pending
+                .iter()
+                .filter(|entry| accepted.contains(&entry.url))
+                .count();
+            record.page.counter = record
+                .page
+                .counter
+                .checked_add(i32::try_from(new_count).map_err(|_| invalid())?)
+                .ok_or_else(invalid)?;
             record
                 .page
                 .pending
                 .retain(|entry| !accepted.contains(&entry.url));
             record.seen.extend(accepted);
             Ok(record.snapshot())
+        })
+    }
+    /// Queue admission is committed first. A failed follow commit leaves pending intact;
+    /// replay uses durable queue receipts, so it cannot create a second download.
+    pub fn deliver_pending(
+        &self,
+        id: &str,
+        queue: &crate::queue::Queue,
+        settings: &qdlp_core::settings::Settings,
+    ) -> io::Result<FollowDelivery> {
+        let snapshot = self
+            .snapshot()?
+            .into_iter()
+            .find(|s| s.page.id == id)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))?;
+        if snapshot.page.engine == qdlp_core::follow::FollowEngine::Gallery {
+            return Err(io::Error::other("follow_photo_engine_required"));
+        }
+        if snapshot.page.pending.is_empty() {
+            return Ok(FollowDelivery {
+                ids: vec![],
+                queue_warning: None,
+                acknowledgment_pending: false,
+                pending_remaining: 0,
+                overflow: false,
+            });
+        }
+        // The queue's explicit batch limit is 1000. Report the remainder instead of
+        // silently discarding it; later calls continue from the same durable page.
+        let urls: Vec<_> = snapshot
+            .page
+            .pending
+            .iter()
+            .take(1000)
+            .map(|e| e.url.clone())
+            .collect();
+        let entries = snapshot
+            .page
+            .pending
+            .iter()
+            .take(1000)
+            .map(|entry| crate::queue::GroupEntry {
+                url: entry.url.clone(),
+                title: entry.title.clone(),
+                quality: snapshot.page.quality.clone(),
+                processing: settings.processing_for_link(&snapshot.page.quality, None, &entry.url),
+            })
+            .collect::<Vec<_>>();
+        let accepted = queue.enqueue_follow_group(
+            id,
+            entries,
+            snapshot.page.title.chars().take(200).collect(),
+        )?;
+        let confirmation = self.acknowledge_accepted(id, &urls);
+        let acknowledgment_pending = confirmation.is_err();
+        let current = self
+            .snapshot()?
+            .into_iter()
+            .find(|s| s.page.id == id)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))?;
+        Ok(FollowDelivery {
+            ids: accepted.ids,
+            queue_warning: accepted.warning,
+            acknowledgment_pending,
+            pending_remaining: current.page.pending.len(),
+            overflow: current.overflow,
         })
     }
 }
