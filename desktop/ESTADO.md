@@ -1,10 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 12:18 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 12:25 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
 
-- Control actual M3: núcleo puro cerrado tras contraste por módulo/método y vectores JSON consumidos. Subconjunto exigido: 290 casos (92 portados, 197 adaptados, Wallpaper no aplicable); dos huecos globales siguen en UI de perfil/M6. tools/check.ps1 -Shell: 255 Rust ordinarias/20 nativas/78 UI/16 herramientas, formato/Clippy/release/PE correctos. docs/M3-CIERRE.md. Nuevo foco único M4, comenzando por su lista de cierre; bloqueos reales GUI/TLS/limpieza se mantienen. Instalador anterior.
+- Control M4 12:25: pérdida de backup válido tras recuperación de estructura dañada reproducida en dos pruebas y corregida. Guardado valida principal con el tipo del registro antes de promoverlo. -Shell 257 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-BACKUP-TIPADO.md; lista de cierre docs/M4-CIERRE-PENDIENTES.md. M3 cerrado (1 de 9); siguiente ficha M4: persistencia de páginas seguidas, sin UI/scheduler todavía.
+
+- Cierre M3: núcleo puro cerrado tras contraste por módulo/método y vectores JSON consumidos. Subconjunto exigido: 290 casos (92 portados, 197 adaptados, Wallpaper no aplicable); dos huecos globales siguen en UI de perfil/M6. tools/check.ps1 -Shell: 255 Rust ordinarias/20 nativas/78 UI/16 herramientas, formato/Clippy/release/PE correctos. docs/M3-CIERRE.md. Nuevo foco único M4, comenzando por su lista de cierre; bloqueos reales GUI/TLS/limpieza se mantienen. Instalador anterior.
 
 - Control previo M4/M5: ocultar/restaurar historial conectado, persistente y reversible, con archivos/propiedad/duplicados conservados; tareas activas/pausadas o con diario pendiente protegidas. Reintentar restaura visibilidad. -Shell: 252 Rust ordinarias/20 nativas/78 UI/16 herramientas/release/PE/formato/Clippy correctos; pruebas dirigidas/78 UI/release repetidos tras ajustes mínimos de textos y aserciones. docs/evidence/M4-M5-VISIBILIDAD-HISTORIAL.md. Instalador 07:03 anterior a esta ficha. Se concentra el siguiente bloque en M3 y su lista de cierre; otros hitos quedan aparcados salvo bloqueo real.
 

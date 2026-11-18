@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 12:18 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 12:25 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control M4 12:25: pérdida de backup válido tras recuperación de estructura dañada reproducida en dos pruebas y corregida. Guardado valida principal con el tipo del registro antes de promoverlo. -Shell 257 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-BACKUP-TIPADO.md; lista de cierre docs/M4-CIERRE-PENDIENTES.md. M3 cerrado (1 de 9); siguiente ficha M4: persistencia de páginas seguidas, sin UI/scheduler todavía.
 
 Control 12:18: M3 cerrado; docs/M3-CIERRE.md contiene correspondencia completa por módulo, vectores y adaptaciones. Subconjunto puro 290 casos (92 portados, 197 adaptados, uno no aplicable); el global conserva dos huecos de UI de perfil/M6. Check -Shell 255 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. 1 de 9 hitos cerrado. Siguiente foco único M4 con lista de cierre y fichas secuenciales; GUI/TLS/limpieza siguen aplazados.
 

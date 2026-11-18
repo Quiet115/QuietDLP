@@ -112,10 +112,10 @@ impl AtomicStore {
             },
         }
     }
-    pub fn save<T: Serialize>(&self, value: &T) -> io::Result<()> {
+    pub fn save<T: Serialize + DeserializeOwned>(&self, value: &T) -> io::Result<()> {
         self.save_with(value, || Ok(()))
     }
-    pub fn save_with<T: Serialize>(
+    pub fn save_with<T: Serialize + DeserializeOwned>(
         &self,
         value: &T,
         before_commit: impl FnOnce() -> io::Result<()>,
@@ -138,13 +138,15 @@ impl AtomicStore {
             drop(file);
             let primary = self.path("json");
             if primary.exists() {
-                if let Err(error) = self.read::<serde_json::Value>(&primary)
+                // A parseable envelope can still contain the wrong record type.
+                // Preserve a recovered backup until a typed primary is committed.
+                let current = self.read::<T>(&primary);
+                if let Err(error) = &current
                     && error.kind() == io::ErrorKind::Unsupported
                 {
-                    return Err(error);
+                    return Err(io::Error::new(error.kind(), "unsupported store version"));
                 }
-                // Never promote a damaged primary over the last valid backup.
-                if self.read::<serde_json::Value>(&primary).is_ok() {
+                if current.is_ok() {
                     let backup = temporary(&self.root, "backup");
                     copy_new(&primary, &backup)?;
                     replace(&backup, &self.path("bak"))?;

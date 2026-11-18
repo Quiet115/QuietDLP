@@ -101,3 +101,46 @@ fn publishing_never_overwrites_an_existing_output_and_records_identity() {
 fn a_store_name_cannot_escape_its_application_directory() {
     assert!(AtomicStore::new(&directory(), "../elsewhere").is_err());
 }
+
+#[test]
+fn failed_save_after_typed_recovery_keeps_the_only_valid_backup() {
+    use qdlp_core::settings::Settings;
+    let root = common::directory("typed-backup-failure");
+    let store = AtomicStore::new(&root, "settings").unwrap();
+    store.save(&Settings::default()).unwrap();
+    store
+        .save(&serde_json::json!("syntactically-valid-but-not-settings"))
+        .unwrap();
+    let backup = fs::read(root.join("settings.bak")).unwrap();
+    assert!(store.load::<Settings>().unwrap().unwrap().recovered);
+    let injected = std::cell::Cell::new(false);
+    assert!(
+        store
+            .save_with(&Settings::default(), || {
+                injected.set(true);
+                Err(std::io::Error::other("interrupted before primary commit"))
+            })
+            .is_err()
+    );
+    assert!(injected.get());
+    assert_eq!(fs::read(root.join("settings.bak")).unwrap(), backup);
+    let loaded = store.load::<Settings>().unwrap().unwrap();
+    assert!(loaded.recovered);
+    assert_eq!(loaded.value.max_parallel(), 3);
+}
+
+#[test]
+fn successful_save_after_typed_recovery_does_not_promote_an_invalid_primary() {
+    use qdlp_core::settings::Settings;
+    let root = common::directory("typed-backup-success");
+    let store = AtomicStore::new(&root, "settings").unwrap();
+    store.save(&Settings::default()).unwrap();
+    store.save(&serde_json::json!(["wrong-structure"])).unwrap();
+    let backup = fs::read(root.join("settings.bak")).unwrap();
+    assert!(store.load::<Settings>().unwrap().unwrap().recovered);
+    store.save(&Settings::default()).unwrap();
+    assert!(!store.load::<Settings>().unwrap().unwrap().recovered);
+    assert_eq!(fs::read(root.join("settings.bak")).unwrap(), backup);
+    fs::write(root.join("settings.json"), b"damaged-after-success").unwrap();
+    assert!(store.load::<Settings>().unwrap().unwrap().recovered);
+}
