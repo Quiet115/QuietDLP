@@ -2,3 +2,4 @@
 ; Installed application files receive the installation time. User data is not
 ; an installer input. NSIS manual: Docs/Chapter4.html#4.8.2.7
 SetDateSave off
+!include "${__FILEDIR__}\protocol.nsh"

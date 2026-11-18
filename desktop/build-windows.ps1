@@ -15,6 +15,8 @@ try {
     $product=$metadata.packages | Where-Object name -eq 'quietdlp-desktop'
     if($product.version -ne $config.version){throw 'Desktop package and installer versions differ'}
     & tools/prepare-engines.ps1
+    & $tools.Node tools/windows-notices.mjs $tools.Cargo
+    if($LASTEXITCODE){throw 'Windows dependency notices failed'}
     & tools/check.ps1 -Shell
     Push-Location app
     try {& $tools.Node $TauriCli build --no-sign --bundles nsis; if($LASTEXITCODE){throw 'Installer build failed'}} finally {Pop-Location}

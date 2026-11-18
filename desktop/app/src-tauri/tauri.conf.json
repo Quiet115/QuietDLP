@@ -12,7 +12,7 @@
   "bundle": {
     "active": true, "targets": ["nsis"], "icon": ["icons/icon.ico"], "useLocalToolsDir":true,
     "category": "Utility", "shortDescription": "QuietDLP desktop media downloader",
-    "resources": {"resources/engines/yt-dlp.exe":"engines/yt-dlp.exe","resources/engines/ffmpeg.exe":"engines/ffmpeg.exe","resources/engines/ffprobe.exe":"engines/ffprobe.exe","resources/engines/gallery-dl.exe":"engines/gallery-dl.exe","resources/engines/qjs.exe":"engines/qjs.exe"},
+    "resources": {"resources/engines/yt-dlp.exe":"engines/yt-dlp.exe","resources/engines/ffmpeg.exe":"engines/ffmpeg.exe","resources/engines/ffprobe.exe":"engines/ffprobe.exe","resources/engines/gallery-dl.exe":"engines/gallery-dl.exe","resources/engines/qjs.exe":"engines/qjs.exe","../../AVISOS-RUST-WINDOWS.md":"licenses/RUST-WINDOWS.md","../../docs/evidence/windows-license-files.json":"licenses/RUST-WINDOWS-SOURCES.json","../../../LICENSE":"licenses/QuietDLP-GPL-3.0.txt"},
     "windows": { "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true }, "nsis": { "installMode": "currentUser", "languages": ["English", "Spanish"], "displayLanguageSelector": false, "installerHooks":"windows/reproducible.nsh" } }
   }
 }

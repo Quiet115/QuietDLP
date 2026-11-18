@@ -63,6 +63,20 @@ impl Startup {
                     .map_err(|_| io::Error::other("invalid_startup_arguments"))
             })
             .collect::<io::Result<Vec<_>>>()?;
+        if arguments.first().is_some_and(|value| value == "--protocol") {
+            if arguments.len() != 2
+                || !arguments[1]
+                    .get(..9)
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case("quietdlp:"))
+            {
+                return Err(io::Error::other("invalid_startup_arguments"));
+            }
+            return Ok(Self {
+                data: None,
+                identifier: production.to_owned(),
+                links: qdlp_core::launch::incoming_links([arguments[1].as_str()]),
+            });
+        }
         let mut iterator = arguments.iter();
         let mut data = None;
         let mut links = Vec::new();
@@ -167,6 +181,46 @@ mod tests {
         ));
         std::fs::create_dir(&path).unwrap();
         path
+    }
+    #[test]
+    fn protocol_entry_accepts_one_link_without_interpreting_console_options() {
+        let startup = Startup::parse(
+            [
+                "--protocol".into(),
+                "quietdlp://add?url=https%3A%2F%2Fexample.test%2F%F0%9F%8E%B5".into(),
+            ],
+            "app.quietdlp.fixture",
+        )
+        .unwrap();
+        assert_eq!(
+            startup.links.unwrap(),
+            ["https://example.test/%F0%9F%8E%B5"]
+        );
+        assert!(startup.data.is_none());
+        assert_eq!(startup.identifier, "app.quietdlp.fixture");
+        for value in ["https://example.test/plain", "file:///synthetic"] {
+            assert!(
+                Startup::parse(["--protocol".into(), value.into()], "app.quietdlp.fixture")
+                    .is_err()
+            );
+        }
+    }
+    #[test]
+    fn extra_protocol_arguments_cannot_create_or_adopt_a_fixture_directory() {
+        let root = directory();
+        let attempted = root.join("not-created");
+        let result = Startup::parse(
+            [
+                "--protocol".into(),
+                "quietdlp://add?url=https%3A%2F%2Fexample.test".into(),
+                "--data-dir".into(),
+                attempted.as_os_str().to_owned(),
+            ],
+            "app.quietdlp.fixture",
+        );
+        assert!(result.is_err());
+        assert!(!attempted.exists());
+        assert!(Startup::parse(["--protocol".into()], "app.quietdlp.fixture").is_err());
     }
     #[test]
     fn isolated_data_always_changes_identifier_and_keeps_webview_data_inside_it() {

@@ -1,5 +1,9 @@
 # M9 · comprobaciones previas de instalador
 
+## Snapshot nuevo, 2026-11-17 19:24 Bogotá
+
+Instalador con cinco motores, entrada de protocolo restringida y avisos Rust/procedencias/GPL: 107467423 bytes, SHA e7dcb78c017c999a5684ce67ddcdcbf360f8681affbbdd7fb15b1a5a23b69510. Construcción completa correcta: 180 Rust núcleo/motor, 14 nativas, 35 UI, 12 herramientas; release/PE. Firma del archivo con clave nueva de prueba y plugin oficial repetida 19:23: buena aceptada, firma/bytes/longitud/versión alterados rechazados, sin instalar. Ensayo verifica archivo real, nueve hitos pendientes, latest=false. Receta compilada incluye avisos y hooks HKCU; no registro, extracción, instalación ni ventana reales. Reproducibilidad de 02:43 se conserva como evidencia histórica de aquel snapshot; no se atribuye al nuevo. Detalle M1-PROTOCOLO-INSTALADOR.md.
+
 Actualizado el 2026-11-17, 02:47 Bogotá. Ningún hito cerrado.
 
 ## Última reconstrucción, 02:43

@@ -79,6 +79,7 @@ export function generateWindowsNotices(root,cargo){
   return {packages:rows.length,verifiedArchives:rows.filter(row=>row.archiveVerified).length,uniqueTexts:texts.size,missing:missing.map(row=>`${row.name}@${row.version}`)};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  if(!process.env.QDLP_CARGO)throw Error('Set QDLP_CARGO to the installed Cargo executable');
-  console.log(JSON.stringify(generateWindowsNotices(path.resolve(import.meta.dirname,'..'),process.env.QDLP_CARGO),null,2));
+  const cargo=process.argv[2]??process.env.QDLP_CARGO;
+  if(!cargo)throw Error('Pass the installed Cargo executable or set QDLP_CARGO');
+  console.log(JSON.stringify(generateWindowsNotices(path.resolve(import.meta.dirname,'..'),cargo),null,2));
 }
