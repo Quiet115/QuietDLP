@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 15:58 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 16:09 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 16:09: pausas de cierre agrupadas en un guardado después de detener trabajadores; diarios/cancelaciones/admisiones siguen inmediatos. shutdown_checked devuelve fallo y permite reintento; nativo lo expone en estado. Cinco pruebas de fallo/reinicio/cancelación/concurrencia/vacío/archivo terminado y una nativa nuevas; -Shell 296 Rust/25 nativas/78 UI/16 herramientas/release/PE correctos. Caso de 1.001 reforzado con reapertura sin nueva escritura: 1,21 s en suite, frente a 106–165 s observados antes; no medida de GUI. docs/evidence/M4-CIERRE-COLA-EN-TANDA.md. Falta aviso/reintento de guardado al salir en pantalla; M4 abierto. Siguiente: completar operaciones de seguimiento y sus carreras, manteniendo un solo hito principal.
 
 - Control M4 15:58: fallo real reproducido/corregido: una tarea ya admitida no pasa a Failed al fallar la escritura de un simple aviso de espera de red. Solo los cambios reales de estado se guardan; bytes de admisión intactos, eventos de política y descarga/reapertura posteriores correctos. Seis pruebas de red y -Shell 291 Rust/24 nativas/78 UI/16 herramientas/release/PE correctos. docs/evidence/M4-ESPERA-RED-SIN-ESCRITURAS.md. El caso grande sigue costoso (164,94 s en esta suite, observación sin carga controlada). Siguiente ficha M4: consolidar pausa/cierre sin una escritura por cada fila y comprobar fallos de guardado/reinicio. Sin nueva GUI/instalador; permiso de PC y reanudación de 20:31:58 siguen vigentes.
 

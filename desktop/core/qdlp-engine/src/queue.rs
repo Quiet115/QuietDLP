@@ -135,6 +135,15 @@ struct Inner {
     sequence: AtomicU64,
     events: broadcast::Sender<QueueChange>,
     network: watch::Sender<Option<NetworkPolicy>>,
+    stopping: AtomicBool,
+    deferred_pause: AtomicBool,
+    shutdown: tokio::sync::Mutex<()>,
+}
+struct StopBatch<'a>(&'a AtomicBool);
+impl Drop for StopBatch<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 #[derive(Clone)]
 pub struct Queue(Arc<Inner>);
@@ -261,6 +270,9 @@ impl Queue {
             sequence: AtomicU64::new(0),
             events,
             network: watch::channel(None).0,
+            stopping: AtomicBool::new(false),
+            deferred_pause: AtomicBool::new(false),
+            shutdown: tokio::sync::Mutex::new(()),
         })))
     }
     pub fn open_with_conversion(
@@ -830,6 +842,9 @@ impl Queue {
                 .running
                 .lock()
                 .map_err(|_| io::Error::other("queue unavailable"))?;
+            if self.0.stopping.load(Ordering::Acquire) {
+                return Err(io::Error::other("queue_stopping"));
+            }
             if running.contains_key(&id) {
                 return Err(io::Error::other("already_running"));
             }
@@ -1365,6 +1380,7 @@ impl Queue {
     }
     fn stop_state(&self, id: &str, control: Option<Control>) -> io::Result<()> {
         let paused = matches!(control, Some(Control::Pause));
+        let deferred = paused && self.0.stopping.load(Ordering::Acquire);
         self.change(
             id,
             |item| {
@@ -1390,8 +1406,11 @@ impl Queue {
                     item.message = None;
                 }
             },
-            true,
+            !deferred,
         )?;
+        if deferred {
+            self.0.deferred_pause.store(true, Ordering::Release);
+        }
         if !paused {
             self.0
                 .inputs
@@ -1495,25 +1514,52 @@ impl Queue {
             .await
     }
     pub async fn shutdown(&self) {
+        let _ = self.shutdown_checked().await;
+    }
+    /// Stop workers before committing their pauses together. Journals and cancels
+    /// remain immediate; callers can retry a failed final commit without new work.
+    pub async fn shutdown_checked(&self) -> io::Result<()> {
+        let _shutdown = self.0.shutdown.lock().await;
+        self.0.stopping.store(true, Ordering::Release);
+        let _batch = StopBatch(&self.0.stopping);
         let controls = self
             .0
             .running
             .lock()
-            .map(|r| {
-                r.values()
-                    .map(|worker| worker.sender.clone())
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
+            .map_err(|_| io::Error::other("queue unavailable"))?
+            .values()
+            .map(|worker| worker.sender.clone())
+            .collect::<Vec<_>>();
         for sender in controls {
             let _ = sender.send(Control::Pause).await;
         }
-        for _ in 0..100 {
-            if self.0.running.lock().map(|r| r.is_empty()).unwrap_or(true) {
-                return;
+        for attempt in 0..=100 {
+            let stopped = self
+                .0
+                .running
+                .lock()
+                .map_err(|_| io::Error::other("queue unavailable"))?
+                .is_empty();
+            if stopped {
+                if self.0.deferred_pause.load(Ordering::Acquire) {
+                    let items = self
+                        .0
+                        .items
+                        .lock()
+                        .map_err(|_| io::Error::other("history_save_failed"))?;
+                    self.0
+                        .store
+                        .save(&*items)
+                        .map_err(|error| io::Error::new(error.kind(), "history_save_failed"))?;
+                    self.0.deferred_pause.store(false, Ordering::Release);
+                }
+                return Ok(());
             }
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            if attempt < 100 {
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
         }
+        Err(io::Error::other("queue_shutdown_busy"))
     }
 }
 

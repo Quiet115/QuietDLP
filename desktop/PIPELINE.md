@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 15:58 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 16:09 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control M4 16:09: cierre consolida solo Pause al detener todos los trabajadores; conserva guardados inmediatos de diarios/cancelaciones/admisiones y expone fallo/reintento. -Shell 296 Rust/25 nativas/78 UI/16 herramientas/release/PE correctos. Prueba de 1.001 con reapertura duradera, 1,21 s observado en suite (antes 106–165 s), sin promesa de tiempo de GUI. docs/evidence/M4-CIERRE-COLA-EN-TANDA.md. Sigue pendiente aviso/reintento al salir en pantalla y el resto de M4; siguiente operaciones de seguimiento/carreras. M3 único cerrado; permiso y reanudación de 20:31:58 vigentes.
 
 Control M4 15:58: regresión de disco al cambiar solo el aviso de red reproducida/corregida; tarea ya admitida conserva Queued y bytes, después descarga/reabre correctamente. Seis pruebas de red y -Shell 291 Rust/24 nativas/78 UI/16 herramientas/release/PE correctos. docs/evidence/M4-ESPERA-RED-SIN-ESCRITURAS.md. Cierre grande aún costoso, 164,94 s observado; siguiente ficha de M4: consolidar escrituras de pausa/cierre y probar fallo/reinicio. M3 cerrado (1 de 9), M4 abierto; sin nueva GUI ni instalador. Reanudación única de hoy 20:31:58 y permiso de PC vigentes.
 

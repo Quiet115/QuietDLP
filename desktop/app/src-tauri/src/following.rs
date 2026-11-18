@@ -122,9 +122,17 @@ impl Worker {
         } else {
             Ok(())
         };
-        self.queue.shutdown().await;
+        let saved = self.queue.shutdown_checked().await.map_err(|error| {
+            let key = if error.to_string() == "history_save_failed" {
+                "history_save_failed"
+            } else {
+                "follow_service_failed"
+            };
+            self.error.send_replace(Some(key));
+            key.to_owned()
+        });
         self.closed.store(true, Ordering::Release);
-        joined
+        joined.and(saved)
     }
     pub fn begin_shutdown(&self) -> bool {
         self.closing
@@ -330,5 +338,35 @@ mod tests {
             worker.shutdown().await.unwrap();
             queue.shutdown().await;
         }
+    }
+    #[tokio::test]
+    async fn shutdown_reports_a_queue_flush_failure_through_the_native_status() {
+        let (root, store, probes, queue) = fixture();
+        fs::write(
+            root.join("unverified-engine.exe"),
+            b"synthetic placeholder, never executed",
+        )
+        .unwrap();
+        queue
+            .enqueue(
+                "https://fixture.invalid/wait",
+                qdlp_core::media::Quality::default(),
+            )
+            .unwrap();
+        let before = fs::read(root.join("queue/queue.json")).unwrap();
+        fs::create_dir(root.join("queue/queue.bak")).unwrap();
+        let worker = Worker::new(store, probes.clone(), queue.clone(), Settings::default());
+        worker
+            .start(Arc::new(crate::integrity::Bundle::new(
+                root.join("missing-engines"),
+            )))
+            .unwrap();
+        assert_eq!(worker.shutdown().await.unwrap_err(), "history_save_failed");
+        assert_eq!(worker.snapshot()["error"], "history_save_failed");
+        assert_eq!(worker.snapshot()["running"], false);
+        assert!(!probes.busy());
+        assert_eq!(queue.in_use(), 0);
+        assert_eq!(queue.items()[0].state, qdlp_engine::queue::State::Paused);
+        assert_eq!(fs::read(root.join("queue/queue.json")).unwrap(), before);
     }
 }

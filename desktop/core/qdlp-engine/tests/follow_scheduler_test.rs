@@ -458,7 +458,24 @@ async fn more_than_five_hundred_pending_entries_are_retained_and_admitted_in_bou
         .unwrap();
     assert_eq!(again.accepted, 0);
     assert_eq!(queue.items().len(), 1001);
-    queue.shutdown().await;
+    queue.shutdown_checked().await.unwrap();
+    let saved = std::fs::read(root.join("queue/queue.json")).unwrap();
+    let reopened = Queue::open(
+        root.join("queue"),
+        root.join("outputs"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        2,
+    )
+    .unwrap();
+    assert_eq!(std::fs::read(root.join("queue/queue.json")).unwrap(), saved);
+    assert_eq!(reopened.items().len(), 1001);
+    assert!(
+        reopened
+            .items()
+            .iter()
+            .all(|row| row.state == qdlp_engine::queue::State::Paused
+                && row.follow_id.as_deref() == Some("large"))
+    );
 }
 
 #[tokio::test]
