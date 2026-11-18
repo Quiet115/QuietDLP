@@ -1,6 +1,10 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function processingRequest(advanced,quality,cover,music){
+  return {cover:Boolean(advanced&&cover&&!(quality.kind==='audio'&&quality.audio_format==='wav')),
+    music_tags:Boolean(advanced&&music&&quality.kind==='audio')};
+}
 export function trimRequest(advanced,enabled,start,end,inspection,address){
   if(!advanced||!enabled)return null;
   const duration=currentInspection(inspection,address)?.media?.duration;

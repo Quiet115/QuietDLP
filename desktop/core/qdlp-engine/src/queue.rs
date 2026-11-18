@@ -49,6 +49,8 @@ pub struct Download {
     #[serde(default)]
     pub trim: Option<TrimRange>,
     #[serde(default)]
+    pub processing: qdlp_core::options::DownloadOptions,
+    #[serde(default)]
     pub job: Job,
     pub state: State,
     pub progress: f64,
@@ -301,8 +303,18 @@ impl Queue {
         quality: Quality,
         trim: Option<TrimRange>,
     ) -> io::Result<String> {
+        self.enqueue_configured(url, quality, trim, Default::default())
+    }
+    pub fn enqueue_configured(
+        &self,
+        url: &str,
+        quality: Quality,
+        trim: Option<TrimRange>,
+        processing: qdlp_core::options::DownloadOptions,
+    ) -> io::Result<String> {
         let url = web_url(url).ok_or_else(|| io::Error::other("invalid_url"))?;
         quality.arguments().map_err(io::Error::other)?;
+        processing.arguments(&quality).map_err(io::Error::other)?;
         if let Some(range) = trim {
             range.arguments().map_err(io::Error::other)?;
         }
@@ -330,6 +342,7 @@ impl Queue {
                     url,
                     quality,
                     trim,
+                    processing,
                     job: Job::Download,
                     state: State::Queued,
                     progress: 0.0,
@@ -375,6 +388,7 @@ impl Queue {
             title: selected.title(),
             quality: target.quality,
             trim: None,
+            processing: Default::default(),
             job: Job::Conversion {
                 target: target_id.into(),
             },
@@ -611,12 +625,9 @@ impl Queue {
         let url = web_url(&item.url).ok_or_else(|| io::Error::other("invalid_url"))?;
         fs::create_dir_all(&work)?;
         let mut args = crate::probe::media_arguments(&self.0.engine);
-        let trim_label = if let Some(range) = item.trim {
+        if let Some(range) = item.trim {
             args.extend(range.arguments().map_err(io::Error::other)?);
-            range.file_label()
-        } else {
-            String::new()
-        };
+        }
         args.extend([
             "--no-playlist".into(),
             "--continue".into(),
@@ -624,9 +635,16 @@ impl Queue {
             "--progress-template".into(),
             "download:%(progress)j".into(),
             "-o".into(),
-            format!("%(title).100B [%(id)s]{trim_label}.%(ext)s"),
+            item.processing
+                .filename_template(item.trim)
+                .map_err(io::Error::other)?,
         ]);
         args.extend(item.quality.arguments().map_err(io::Error::other)?);
+        args.extend(
+            item.processing
+                .arguments(&item.quality)
+                .map_err(io::Error::other)?,
+        );
         args.extend(["--".into(), url]);
         let (lines, mut rx) = mpsc::channel(128);
         let mut child = ManagedProcess::spawn(&self.0.engine, &args, &work, lines)?;
@@ -940,6 +958,7 @@ mod tests {
             title: "T".into(),
             quality: Quality::default(),
             trim: None,
+            processing: Default::default(),
             job: Job::Download,
             state: State::Downloading,
             progress: 99.,

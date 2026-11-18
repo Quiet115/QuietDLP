@@ -3,6 +3,75 @@ use qdlp_engine::queue::{Queue, State};
 use std::{fs, path::PathBuf, time::Duration};
 mod common;
 #[tokio::test]
+async fn music_and_cover_choices_are_validated_persisted_and_sent_as_fixed_arguments() {
+    use qdlp_core::{media::Kind, options::DownloadOptions};
+    let root = root();
+    let open = || {
+        Queue::open(
+            root.join("state"),
+            root.join("outputs"),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    let processing = DownloadOptions {
+        cover: true,
+        music_tags: true,
+    };
+    assert!(
+        queue
+            .enqueue_configured(
+                "https://fixture.invalid/trim",
+                Quality::default(),
+                None,
+                processing
+            )
+            .is_err()
+    );
+    assert!(queue.items().is_empty());
+    let quality = Quality {
+        kind: Kind::Audio,
+        audio_format: "mp3".into(),
+        audio_bitrate: 192,
+        ..Default::default()
+    };
+    let mut events = queue.subscribe();
+    let id = queue
+        .enqueue_configured("https://fixture.invalid/trim", quality, None, processing)
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !queue
+            .items()
+            .iter()
+            .any(|item| item.id == id && matches!(item.state, State::Done | State::Failed))
+        {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    let row = queue.items().into_iter().find(|row| row.id == id).unwrap();
+    assert_eq!(row.state, State::Done);
+    assert_eq!(row.processing, processing);
+    let args: Vec<String> =
+        serde_json::from_slice(&fs::read(row.output.unwrap().path).unwrap()).unwrap();
+    for flag in [
+        "--no-plugin-dirs",
+        "--parse-metadata",
+        "--replace-in-metadata",
+        "--embed-thumbnail",
+    ] {
+        assert!(args.iter().any(|arg| arg == flag));
+    }
+    assert!(
+        args[args.iter().position(|arg| arg == "-o").unwrap() + 1].starts_with("%(meta_artist)")
+    );
+    assert_eq!(open().items()[0].processing, processing);
+}
+#[tokio::test]
 async fn trimming_is_persisted_and_invalid_ranges_do_not_create_jobs() {
     use qdlp_core::media::TrimRange;
     let root = root();

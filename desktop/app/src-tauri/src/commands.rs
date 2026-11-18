@@ -99,6 +99,7 @@ pub async fn enqueue(
     url: String,
     quality: Quality,
     trim: Option<TrimInput>,
+    processing: Option<qdlp_core::options::DownloadOptions>,
     state: tauri::State<'_, Application>,
 ) -> Result<String, String> {
     crate::access::require_main(&window)?;
@@ -112,7 +113,7 @@ pub async fn enqueue(
     state.integrity.ensure().await?;
     state
         .queue
-        .enqueue_trimmed(&url, quality, trim)
+        .enqueue_configured(&url, quality, trim, processing.unwrap_or_default())
         .map_err(failure)
 }
 #[derive(serde::Deserialize)]

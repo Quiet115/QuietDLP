@@ -7,6 +7,15 @@ import {audioOptionsView} from '../../ui/js/model.js';
 import {audioOptionsForMode,simpleAudioId,videoHeightForMode} from '../../ui/js/model.js';
 import {videoHeightForChoices} from '../../ui/js/model.js';
 import {trimRequest} from '../../ui/js/model.js';
+import {processingRequest} from '../../ui/js/model.js';
+test('processing options are explicit in Advanced and unavailable cover or tags stay off',()=>{
+  const audio={kind:'audio',audio_format:'mp3'},video={kind:'video',audio_format:'m4a'};
+  assert.deepEqual(processingRequest(false,audio,true,true),{cover:false,music_tags:false});
+  assert.deepEqual(processingRequest(true,audio,true,true),{cover:true,music_tags:true});
+  assert.deepEqual(processingRequest(true,video,true,true),{cover:true,music_tags:false});
+  assert.deepEqual(processingRequest(true,{...audio,audio_format:'wav'},true,true),{cover:false,music_tags:true});
+  for(const key of ['musicNamesTags','musicTagsHelp','coverImage','coverHelp','coverWavUnavailable','featureMusic','featureCover','invalid_processing_options'])for(const strings of Object.values(languages))assert.ok(strings[key]);
+});
 test('trim requires an enabled Advanced choice and metadata for the unchanged link',()=>{
   const inspected={url:'https://example.test/one',info:{media:{duration:200}}};
   assert.deepEqual(trimRequest(true,true,'0:30','0:40',inspected,inspected.url),{start:'0:30',end:'0:40',duration:200});

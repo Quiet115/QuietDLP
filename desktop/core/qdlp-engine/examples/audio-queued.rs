@@ -12,7 +12,7 @@ use std::{collections::HashMap, io, path::PathBuf, time::Duration};
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if !(args.len() == 3 || (args.len() == 4 && args[3] == "trim")) {
+    if !(args.len() == 3 || (args.len() == 4 && (args[3] == "trim" || args[3] == "music"))) {
         return Err(io::Error::other(
             "expected engine directory, fresh fixture directory and loopback URL",
         ));
@@ -27,9 +27,10 @@ async fn main() -> io::Result<()> {
     let address = args[2]
         .to_str()
         .ok_or_else(|| io::Error::other("invalid fixture URL"))?;
+    let music = args.get(3).is_some_and(|value| value == "music");
     let port = address
         .strip_prefix("http://127.0.0.1:")
-        .and_then(|value| value.strip_suffix("/original.mp4"))
+        .and_then(|value| value.strip_suffix(if music { "/page.html" } else { "/original.mp4" }))
         .and_then(|value| value.parse::<u16>().ok());
     if !port.is_some_and(|port| port > 0) {
         return Err(io::Error::other("loopback fixture source required"));
@@ -62,7 +63,20 @@ async fn main() -> io::Result<()> {
     let mut events = queue.subscribe();
     let mut ids = Vec::new();
     let mut states: HashMap<String, Vec<String>> = HashMap::new();
-    let choices: Vec<_> = if args.len() == 4 {
+    let choices: Vec<_> = if music {
+        vec![
+            (
+                Quality {
+                    kind: Kind::Audio,
+                    audio_format: "mp3".into(),
+                    audio_bitrate: 192,
+                    ..Default::default()
+                },
+                None,
+            ),
+            (Quality::default(), None),
+        ]
+    } else if args.len() == 4 {
         vec![
             (Quality::default(), Some(TrimRange { start: 2, end: 5 })),
             (
@@ -93,7 +107,11 @@ async fn main() -> io::Result<()> {
     };
     let expected_count = choices.len();
     for (quality, trim) in choices {
-        ids.push(queue.enqueue_trimmed(address, quality, trim)?);
+        let processing = qdlp_core::options::DownloadOptions {
+            cover: music,
+            music_tags: music && quality.kind == Kind::Audio,
+        };
+        ids.push(queue.enqueue_configured(address, quality, trim, processing)?);
     }
     let result = tokio::time::timeout(Duration::from_secs(180), async {
         while !ids.iter().all(|id| {

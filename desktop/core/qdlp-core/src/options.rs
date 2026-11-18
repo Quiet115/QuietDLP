@@ -3,6 +3,56 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::LazyLock;
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DownloadOptions {
+    pub cover: bool,
+    pub music_tags: bool,
+}
+impl DownloadOptions {
+    pub fn arguments(&self, quality: &crate::media::Quality) -> Result<Vec<String>, String> {
+        if self.music_tags && quality.kind != Kind::Audio {
+            return Err("invalid_processing_options".into());
+        }
+        let mut args = if self.music_tags {
+            music_arguments()
+        } else {
+            Vec::new()
+        };
+        if self.cover {
+            args.extend(cover_arguments(quality.kind, &quality.audio_format));
+            if quality.kind == Kind::Audio && quality.audio_format != "wav" {
+                // A same-format thumbnail conversion is skipped by the pinned engine.
+                // Two fixed built-in stages guarantee that at least one applies the crop.
+                args.extend([
+                    "--convert-thumbnails".into(),
+                    "none".into(),
+                    "--use-postprocessor".into(),
+                    "FFmpegThumbnailsConvertor:format=png;when=before_dl".into(),
+                    "--use-postprocessor".into(),
+                    "FFmpegThumbnailsConvertor:format=jpg;when=before_dl".into(),
+                ]);
+            }
+        }
+        Ok(args)
+    }
+    pub fn filename_template(
+        &self,
+        trim: Option<crate::media::TrimRange>,
+    ) -> Result<String, String> {
+        let label = if let Some(range) = trim {
+            range.arguments()?;
+            range.file_label()
+        } else {
+            String::new()
+        };
+        Ok(if self.music_tags {
+            music_template(&label)
+        } else {
+            format!("%(title).100B [%(id)s]{label}.%(ext)s")
+        })
+    }
+}
 pub const TITLE_NOISE: &str = r"(?i)\s*[\(\[]\s*(official|lyrics?|lyric video|audio|video|music video|hd|hq|\d+k|visualizer|visualiser)[^\)\]]*[\)\]]";
 pub const ARTIST_NOISE: &str = r"(?i)(\s*-\s*topic|vevo|\s+official)$";
 pub fn clean_music_title(text: &str) -> String {

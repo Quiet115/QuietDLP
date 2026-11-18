@@ -15,3 +15,7 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 .audio-hint{flex-basis:100%;max-width:65ch;margin:0;line-height:1.5;overflow-wrap:anywhere}
 
 .trim-controls{flex:none;max-height:25vh;overflow:auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 26px;border-bottom:1px solid var(--line)}.trim-controls>p{flex-basis:100%;margin:0;max-width:65ch}.trim-controls label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.trim-controls input[type=text]{width:10rem;max-width:100%}
+
+.processing-controls{flex:none;max-height:25vh;overflow:auto;padding:12px 26px;border-bottom:1px solid var(--line);line-height:1.5}.processing-controls label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.processing-controls p{margin:4px 0 12px;max-width:65ch}
+
+.advanced-controls{flex:none;max-height:30vh;overflow:auto}.advanced-controls .trim-controls,.advanced-controls .processing-controls{max-height:none;overflow:visible}

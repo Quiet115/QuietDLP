@@ -141,6 +141,7 @@ pub(crate) fn media_arguments(engine: &Path) -> Vec<String> {
         "--no-cache-dir",
         "--no-js-runtimes",
         "--no-remote-components",
+        "--no-plugin-dirs",
     ]
     .into_iter()
     .map(str::to_owned)
