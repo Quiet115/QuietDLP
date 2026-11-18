@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 20:54 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 21:09 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Reintento de conexión integrado: misma fila/opciones/parcial, seis reintentos con pausas 5–30 s, espera acotada y control inmediato. Recuperación y cancelación/pausa/cierre probados, conversión libre durante espera. Presupuesto completo explícito: siete arranques y una fila fallida en 105.97 s. -Shell: 200 Rust + un caso de presupuesto ejecutado aparte, 15 nativas, 44 UI, 12 herramientas y release/PE correctos. docs/evidence/M4-REINTENTO-RED.md. Sin espera real de 30 minutos ni caída de red del equipo.
 
 - Política de conexión conectada al inicio/ajuste/cola: espera sin ocupar huecos, detiene transferencia al pasar a red restringida y conserva parciales. Conversiones locales independientes. Tres integraciones con red simulada y dos pruebas UI de mensajes/anuncios; -Shell final: 197 Rust, 15 nativas, 44 UI, 12 herramientas y release/PE correctos. docs/evidence/M4-M5-POLITICA-RED.md. No se cambió la red real; reintento de errores aún pendiente.
 

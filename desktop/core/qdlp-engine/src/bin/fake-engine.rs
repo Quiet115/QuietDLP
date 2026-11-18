@@ -9,6 +9,25 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args
         .last()
+        .is_some_and(|arg| arg == "https://fixture.invalid/network-retry")
+    {
+        let attempts = std::fs::read_to_string("attempts.json")
+            .ok()
+            .and_then(|value| value.parse::<u32>().ok())
+            .unwrap_or(0)
+            + 1;
+        std::fs::write("attempts.json", attempts.to_string()).unwrap();
+        if attempts == 1 {
+            std::fs::write("Synthetic.part", b"synthetic retried partial").unwrap();
+            eprintln!("ERROR: Connection reset by peer");
+            std::process::exit(2);
+        }
+        assert!(args.iter().any(|arg| arg == "--continue"));
+        std::fs::rename("Synthetic.part", "Synthetic.media").unwrap();
+        return;
+    }
+    if args
+        .last()
         .is_some_and(|arg| arg == "https://fixture.invalid/policy-active")
     {
         let marker = std::path::Path::new("attempts.json");

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {downloadAnnouncement,languages,REGISTRY,rowStatusKey} from '../../ui/js/model.js';
 test('waiting reasons are announced once without announcing private engine messages',()=>{
   const before={title:'Synthetic',state:'queued',message:null};
-  for(const key of ['waiting_connection','waiting_unmetered','network_cost_unknown','network_status_unknown']){
+  for(const key of ['waiting_retry','waiting_connection','waiting_unmetered','network_cost_unknown','network_status_unknown']){
     const next={...before,message:key};
     assert.deepEqual(downloadAnnouncement(before,next),{title:'Synthetic',state:key});
     assert.equal(downloadAnnouncement(next,next),null);
@@ -13,7 +13,7 @@ test('waiting reasons are announced once without announcing private engine messa
   assert.ok(REGISTRY.find(entry=>entry.id==='win_metered').help);
 });
 test('compact rows show the waiting cause without needing the details dialog',()=>{
-  for(const [message,key] of [['waiting_connection','waitingConnectionShort'],['waiting_unmetered','waitingUnmeteredShort'],['network_cost_unknown','unknownCostShort'],['network_status_unknown','unknownConnectionShort']]){
+  for(const [message,key] of [['waiting_retry','waitingRetryShort'],['waiting_connection','waitingConnectionShort'],['waiting_unmetered','waitingUnmeteredShort'],['network_cost_unknown','unknownCostShort'],['network_status_unknown','unknownConnectionShort']]){
     assert.equal(rowStatusKey({state:'queued',message}),key);
     for(const strings of Object.values(languages))assert.ok(strings[key]);
   }

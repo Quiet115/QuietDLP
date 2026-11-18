@@ -6,6 +6,91 @@ use qdlp_engine::{
 use std::{path::PathBuf, time::Duration};
 mod common;
 #[tokio::test]
+async fn cancel_pause_and_shutdown_interrupt_retry_backoff_without_another_attempt() {
+    for operation in ["cancel", "pause", "shutdown"] {
+        let root = common::directory("retry-stop");
+        let queue = open(&root);
+        queue.configure_network(true, NetworkState::Unmetered);
+        let id = queue
+            .enqueue("https://fixture.invalid/network-retry", Quality::default())
+            .unwrap();
+        wait_for(&queue, &id, State::Queued, Some("waiting_retry")).await;
+        match operation {
+            "cancel" => queue.cancel(&id).await.unwrap(),
+            "pause" => queue.pause(&id).await.unwrap(),
+            _ => {}
+        }
+        queue.shutdown().await;
+        queue.update_network(NetworkState::Unmetered);
+        assert_eq!(
+            queue.items()[0].state,
+            if operation == "cancel" {
+                State::Canceled
+            } else {
+                State::Paused
+            }
+        );
+        assert_eq!(queue.in_use(), 0);
+        assert!(queue.items()[0].output.is_none());
+        assert!(
+            queue.items()[0].message.is_none(),
+            "A stopped task must not claim it is waiting to retry"
+        );
+        let work = root.join("state/work").join(&id);
+        assert_eq!(
+            std::fs::read_to_string(work.join("attempts.json")).unwrap(),
+            "1"
+        );
+        assert_eq!(
+            std::fs::read(work.join("Synthetic.part")).unwrap(),
+            b"synthetic retried partial"
+        );
+        assert_eq!(open(&root).items()[0].state, queue.items()[0].state);
+    }
+}
+#[tokio::test]
+async fn a_network_failure_retries_the_same_job_and_reuses_partial_data() {
+    let root = common::directory("network-retry");
+    let queue = open(&root);
+    queue.configure_network(true, NetworkState::Unmetered);
+    let id = queue
+        .enqueue("https://fixture.invalid/network-retry", Quality::default())
+        .unwrap();
+    wait_for(&queue, &id, State::Queued, Some("waiting_retry")).await;
+    assert_eq!(queue.in_use(), 0);
+    let work = root.join("state/work").join(&id);
+    assert_eq!(
+        std::fs::read_to_string(work.join("attempts.json")).unwrap(),
+        "1"
+    );
+    let source = root.join("Synthetic.mp4");
+    std::fs::write(
+        &source,
+        include_bytes!("../../../spec/vectors/local-media.json"),
+    )
+    .unwrap();
+    let local = queue
+        .enqueue_conversion(
+            SelectedInput::from_native_selection(&source).unwrap(),
+            "a-mp3-192",
+        )
+        .unwrap();
+    wait_for(&queue, &local, State::Done, None).await;
+    wait_for(&queue, &id, State::Done, None).await;
+    queue.shutdown().await;
+    let rows = queue.items();
+    assert_eq!(rows.len(), 2);
+    let row = rows.iter().find(|row| row.id == id).unwrap();
+    assert_eq!(
+        std::fs::read(&row.output.as_ref().unwrap().path).unwrap(),
+        b"synthetic retried partial"
+    );
+    assert_eq!(
+        std::fs::read_to_string(work.join("attempts.json")).unwrap(),
+        "2"
+    );
+}
+#[tokio::test]
 async fn an_active_download_stops_on_metered_cost_and_resumes_its_retained_partial() {
     let root = common::directory("network-active");
     let queue = open(&root);

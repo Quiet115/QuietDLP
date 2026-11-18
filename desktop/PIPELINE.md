@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 20:54 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 21:09 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -182,3 +182,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control 20:48 Bogotá: lectura WinRT de conexión/coste ejecutada sin datos identificables ni cambios de Windows; features del binding existente, cero paquetes/lock nuevo y mismos avisos completos. 194 Rust, 15 nativas, 42 UI, 12 herramientas con -Shell/release/PE. Falta integración en cola, en curso. docs/evidence/M4-LECTURA-RED-WINDOWS.md.
 
 - Control 20:54 Bogotá: política de conexión en servicio/cola y ajuste guardado; espera antes del hueco, corte/reanudación con parcial al restringirse la red, conversión independiente. -Shell: 197 Rust, 15 nativas, 44 UI, 12 herramientas; release/PE. Red simulada en pruebas, sin alterar Windows. Cuatro guías visuales aplicadas; sin QA nativa. docs/evidence/M4-M5-POLITICA-RED.md. Reintento por error del motor en siguiente ficha.
+
+- Control 21:09 Bogotá: seis reintentos de conexión con demora creciente, misma fila/parcial, presupuesto de espera y controles priorizados. Recuperación y parada verificadas; límite completo explícito en 105.97 s, siete intentos y una fila fallida. -Shell 200 Rust, 15 nativas, 44 UI, 12 herramientas/release/PE; más un caso Rust explícito. Excluye login/429, sin cambios de red/reloj. docs/evidence/M4-REINTENTO-RED.md. Sigue búsqueda de historial; hitos abiertos.

@@ -712,16 +712,51 @@ impl Queue {
             return self.run_conversion(id, target, permit, control).await;
         }
         let mut network = self.0.network.subscribe();
+        let mut retried = 0;
+        let mut retry_deadline = None;
         loop {
-            let Some(permit) = self.download_permit(id, &mut control, &mut network).await? else {
+            let permitted = self
+                .download_permit(id, &mut control, &mut network, retry_deadline)
+                .await?;
+            let Some(permit) = permitted else {
                 return Ok(());
             };
+            // The deadline bounds waiting after an error, never an active transfer.
+            retry_deadline = None;
             self.check_space()?;
-            if self
+            match self
                 .run_download(id, &item, &mut control, &mut network, permit)
-                .await?
+                .await
             {
-                return Ok(());
+                Ok(true) => return Ok(()),
+                Ok(false) => {}
+                Err(error) => {
+                    let enabled = network.borrow().is_some();
+                    let delay = enabled
+                        .then(|| {
+                            qdlp_core::connectivity::network_retry_delay(
+                                &error.to_string(),
+                                retried,
+                            )
+                        })
+                        .flatten();
+                    let Some(delay) = delay else {
+                        return Err(error);
+                    };
+                    retried += 1;
+                    retry_deadline = Some(
+                        tokio::time::Instant::now()
+                            + std::time::Duration::from_secs(
+                                qdlp_core::connectivity::NETWORK_RETRY_WAIT_SECONDS,
+                            ),
+                    );
+                    self.waiting_state(id, Some("waiting_retry"))?;
+                    tokio::select! {
+                        biased;
+                        request=control.recv()=>{self.stop_state(id,request)?;return Ok(());},
+                        _=tokio::time::sleep(std::time::Duration::from_secs(delay))=>{},
+                    }
+                }
             }
         }
     }
@@ -730,24 +765,43 @@ impl Queue {
         id: &str,
         control: &mut mpsc::Receiver<Control>,
         network: &mut watch::Receiver<Option<NetworkPolicy>>,
+        deadline: Option<tokio::time::Instant>,
     ) -> io::Result<Option<Permit>> {
+        let expired = async {
+            match deadline {
+                Some(deadline) => tokio::time::sleep_until(deadline).await,
+                None => std::future::pending::<()>().await,
+            }
+        };
+        tokio::pin!(expired);
         loop {
+            if let Ok(request) = control.try_recv() {
+                self.stop_state(id, Some(request))?;
+                return Ok(None);
+            }
+            if deadline.is_some_and(|deadline| tokio::time::Instant::now() >= deadline) {
+                return Err(io::Error::other("ERROR: Connection timed out"));
+            }
             let reason = network
                 .borrow_and_update()
                 .and_then(NetworkPolicy::waiting_key);
             if let Some(reason) = reason {
                 self.waiting_state(id, Some(reason))?;
                 tokio::select! {
+                    biased;
+                    request=control.recv()=>{self.stop_state(id,request)?;return Ok(None);},
+                    _=&mut expired=>return Err(io::Error::other("ERROR: Connection timed out")),
                     changed=network.changed()=>changed.map_err(|_|io::Error::other("network_status_unknown"))?,
-                    request=control.recv()=>{self.stop_state(id,request)?;return Ok(None);}
                 }
                 continue;
             }
             self.waiting_state(id, None)?;
             let permit = tokio::select! {
-                slot=self.0.slots.acquire()=>slot,
-                changed=network.changed()=>{changed.map_err(|_|io::Error::other("network_status_unknown"))?;continue;},
+                biased;
                 request=control.recv()=>{self.stop_state(id,request)?;return Ok(None);}
+                _=&mut expired=>return Err(io::Error::other("ERROR: Connection timed out")),
+                changed=network.changed()=>{changed.map_err(|_|io::Error::other("network_status_unknown"))?;continue;},
+                slot=self.0.slots.acquire()=>slot,
             };
             if network
                 .borrow_and_update()
@@ -976,6 +1030,18 @@ impl Queue {
                     State::Canceled
                 };
                 if !paused && item.message.as_deref() == Some("local_input_held") {
+                    item.message = None;
+                }
+                if matches!(
+                    item.message.as_deref(),
+                    Some(
+                        "waiting_retry"
+                            | "waiting_connection"
+                            | "waiting_unmetered"
+                            | "network_cost_unknown"
+                            | "network_status_unknown"
+                    )
+                ) {
                     item.message = None;
                 }
             },
