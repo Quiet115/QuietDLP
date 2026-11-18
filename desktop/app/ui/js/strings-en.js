@@ -1,4 +1,10 @@
 export default {
+  shutdownSaving: "Saving the queue before closing",
+  shutdownSavingHelp: "Stopping downloads safely. QuietDLP will close when the queue is saved.",
+  shutdownFailed: "The queue could not be saved",
+  shutdownRecovery: "QuietDLP is still open. Check free space and write access to the data folder, then retry. Downloaded files are kept.",
+  shutdownRetry: "Retry and close",
+  featureSafeExit: "Closing pauses downloads and saves the queue. If saving fails, the window stays open so you can retry.",
   showHiddenHistory: "Show hidden entries",
   hiddenHistoryEmpty: "No visible history entries",
   hiddenHistoryEmptyHelp: "Use Show hidden entries to see the records you hid. Saved files are kept.",

@@ -1,4 +1,10 @@
 export default {
+  shutdownSaving: "Guardando la cola antes de salir",
+  shutdownSavingHelp: "Deteniendo las descargas de forma segura. QuietDLP se cerrará cuando se guarde la cola.",
+  shutdownFailed: "No se pudo guardar la cola",
+  shutdownRecovery: "QuietDLP sigue abierto. Comprueba el espacio libre y el permiso de escritura de la carpeta de datos; después reintenta. Los archivos descargados se conservan.",
+  shutdownRetry: "Reintentar y salir",
+  featureSafeExit: "Al salir se pausan las descargas y se guarda la cola. Si el guardado falla, la ventana permanece abierta para reintentar.",
   showHiddenHistory: "Mostrar entradas ocultas",
   hiddenHistoryEmpty: "No hay entradas visibles",
   hiddenHistoryEmptyHelp: "Usa Mostrar entradas ocultas para ver los registros que ocultaste. Se conservan los archivos guardados.",

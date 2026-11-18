@@ -47,6 +47,17 @@ impl Application {
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
+#[tauri::command]
+pub fn retry_shutdown(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    let worker = state.ready()?.follow_worker.clone();
+    crate::following::request_exit(app, worker);
+    Ok(())
+}
 fn change_site_rules(
     state: &Services,
     change: impl FnOnce(&Settings) -> Result<Settings, qdlp_core::rules::RuleError>,

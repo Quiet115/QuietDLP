@@ -31,6 +31,7 @@ fn main() {
         .setup(commands::setup)
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
+            commands::retry_shutdown,
             commands::save_site_rule,
             commands::remove_site_rule,
             commands::prepare_filename,
@@ -50,6 +51,20 @@ fn main() {
             commands::resume,
             commands::save_settings
         ])
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<commands::Application>();
+                if let Some(worker) = state.follow_worker().cloned()
+                    && !worker.closed()
+                {
+                    api.prevent_close();
+                    following::request_exit(window.app_handle().clone(), worker);
+                }
+            }
+        })
         .build(context)
         .expect("QuietDLP failed to start")
         .run(|handle, event| {
@@ -60,13 +75,7 @@ fn main() {
                 };
                 if !following.closed() {
                     api.prevent_exit();
-                    if following.begin_shutdown() {
-                        let app = handle.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let _ = following.shutdown().await;
-                            app.exit(0);
-                        });
-                    }
+                    following::request_exit(handle.clone(), following);
                 }
             }
         });

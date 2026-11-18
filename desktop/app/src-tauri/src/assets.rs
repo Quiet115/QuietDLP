@@ -17,6 +17,7 @@ fn packaged_frontend_contains_only_product_assets() {
             "/js/groups.js",
             "/js/job-details.js",
             "/js/model.js",
+            "/js/shutdown.js",
             "/js/site-rules.js",
             "/js/strings-en.js",
             "/js/strings-es.js",

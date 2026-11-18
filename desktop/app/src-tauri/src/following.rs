@@ -11,7 +11,30 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
+use tauri::{Emitter, Manager};
 use tokio::sync::watch;
+
+pub fn request_exit(app: tauri::AppHandle, worker: Arc<Worker>) {
+    if worker.closed() {
+        app.exit(0);
+        return;
+    }
+    if !worker.begin_shutdown() {
+        return;
+    }
+    let _ = app.emit_to("main", "exit-state-changed", worker.shutdown_status());
+    tauri::async_runtime::spawn(async move {
+        if worker.shutdown().await.is_ok() {
+            app.exit(0);
+        } else {
+            let _ = app.emit_to("main", "exit-state-changed", worker.shutdown_status());
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+                let _ = window.as_ref().set_focus();
+            }
+        }
+    });
+}
 struct Lifecycle {
     scheduler: Option<FollowScheduler>,
     task: Option<tauri::async_runtime::JoinHandle<()>>,
@@ -23,6 +46,12 @@ impl Drop for Active {
         self.0.store(false, Ordering::Release);
     }
 }
+struct Closing<'a>(&'a AtomicBool);
+impl Drop for Closing<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
 pub struct Worker {
     store: Arc<FollowStore>,
     settings: watch::Sender<Settings>,
@@ -30,6 +59,7 @@ pub struct Worker {
     stop: watch::Sender<bool>,
     reports: watch::Receiver<Arc<TickReport>>,
     error: watch::Sender<Option<&'static str>>,
+    shutdown_error: watch::Sender<Option<&'static str>>,
     running: Arc<AtomicBool>,
     queue: Queue,
     closing: AtomicBool,
@@ -53,6 +83,7 @@ impl Worker {
             stop: watch::channel(false).0,
             reports,
             error: watch::channel(None).0,
+            shutdown_error: watch::channel(None).0,
             running: Arc::new(AtomicBool::new(false)),
             queue,
             closing: AtomicBool::new(false),
@@ -107,6 +138,7 @@ impl Worker {
             return Ok(());
         }
         self.closing.store(true, Ordering::Release);
+        let _closing = Closing(&self.closing);
         let task = {
             let mut lifecycle = self
                 .lifecycle
@@ -131,8 +163,34 @@ impl Worker {
             self.error.send_replace(Some(key));
             key.to_owned()
         });
-        self.closed.store(true, Ordering::Release);
-        joined.and(saved)
+        match joined.and(saved) {
+            Ok(()) => {
+                self.shutdown_error.send_replace(None);
+                self.error.send_if_modified(|error| {
+                    if matches!(
+                        *error,
+                        Some("history_save_failed" | "follow_service_failed")
+                    ) {
+                        *error = None;
+                        true
+                    } else {
+                        false
+                    }
+                });
+                self.closed.store(true, Ordering::Release);
+                Ok(())
+            }
+            Err(error) => {
+                let key = if error == "history_save_failed" {
+                    "history_save_failed"
+                } else {
+                    "follow_service_failed"
+                };
+                self.shutdown_error.send_replace(Some(key));
+                self.error.send_replace(Some(key));
+                Err(key.into())
+            }
+        }
     }
     pub fn begin_shutdown(&self) -> bool {
         self.closing
@@ -144,7 +202,20 @@ impl Worker {
     }
     pub fn snapshot(&self) -> serde_json::Value {
         let report = self.reports.borrow();
-        serde_json::json!({"running":self.running.load(Ordering::Acquire),"error":*self.error.borrow(),"checked":report.checked,"accepted":report.accepted,"blocked":report.blocked,"failures":report.failures.iter().map(|failure|serde_json::json!({"pageId":failure.page_id,"key":failure.key})).collect::<Vec<_>>()})
+        serde_json::json!({"running":self.running.load(Ordering::Acquire),"error":*self.error.borrow(),"shutdown":self.shutdown_status(),"checked":report.checked,"accepted":report.accepted,"blocked":report.blocked,"failures":report.failures.iter().map(|failure|serde_json::json!({"pageId":failure.page_id,"key":failure.key})).collect::<Vec<_>>()})
+    }
+    pub fn shutdown_status(&self) -> serde_json::Value {
+        let error = *self.shutdown_error.borrow();
+        let phase = if self.closed() {
+            "ready"
+        } else if self.closing.load(Ordering::Acquire) {
+            "saving"
+        } else if error.is_some() {
+            "failed"
+        } else {
+            "open"
+        };
+        serde_json::json!({"phase":phase,"error":error})
     }
 }
 impl Drop for Worker {
@@ -368,5 +439,21 @@ mod tests {
         assert_eq!(queue.in_use(), 0);
         assert_eq!(queue.items()[0].state, qdlp_engine::queue::State::Paused);
         assert_eq!(fs::read(root.join("queue/queue.json")).unwrap(), before);
+        assert!(!worker.closed());
+        assert!(worker.begin_shutdown());
+        assert!(!worker.begin_shutdown());
+        fs::remove_dir(root.join("queue/queue.bak")).unwrap();
+        worker.shutdown().await.unwrap();
+        assert!(worker.closed());
+        assert!(worker.snapshot()["error"].is_null());
+        assert_ne!(fs::read(root.join("queue/queue.json")).unwrap(), before);
+        let reopened = qdlp_engine::queue::Queue::open(
+            root.join("queue"),
+            root.join("outputs"),
+            root.join("unverified-engine.exe"),
+            1,
+        )
+        .unwrap();
+        assert_eq!(reopened.items()[0].state, qdlp_engine::queue::State::Paused);
     }
 }

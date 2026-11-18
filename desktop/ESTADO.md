@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 16:20 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 16:36 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 16:36: salida impide destruir la ventana antes de guardar; fallo mantiene aviso EN/ES y reintento, closed solo tras éxito. -Shell 303 Rust/25 nativas/81 UI/16 herramientas/release/PE correctos, repetido tras recuperar foco nativo. GUI real con vídeo sintético en loopback: fallo de backup conserva principal, primer reintento vuelve a avisar, retirar obstáculo guarda/sale; reapertura conserva ID pausado y vídeo Done/SHA. Repetición en inglés: reanudar mismo ID, fallo de nuevo, Enter reintenta y Enter tras restaurar guarda/sale; cero procesos de instancia, servidor detenido y backup original restaurado. Release 34909061...feb2c. docs/evidence/M4-SALIDA-CON-REINTENTO.md. Sin instalación ni nuevo instalador; M4 abierto. Siguiente ficha: almacén de sesiones con DPAPI y datos exclusivamente sintéticos, sin cuentas/perfiles reales ni borrar datos.
 
 - Control M4 16:20: opciones de automático/intervalo persistidas por campo, sin perder pendientes/vistos/contador ni cambios concurrentes; fallo real y no-op no escriben ni notifican. Controlador despierta sin reiniciar y entrega antes del siguiente sondeo o revisa al acortar intervalo. Regresión de shutdown interrumpido conserva confirmación pendiente para reintentar. -Shell 303 Rust/25 nativas/78 UI/16 herramientas/release/PE correctos. docs/evidence/M4-OPCIONES-SEGUIDOS.md. Aún sin comandos/controles de seguimiento; M4 abierto. Siguiente: mantener ventana y ofrecer reintento ante fallo de guardado al salir. Permiso de PC vigente; reanudación única a las 20:31:58 Bogotá ya programada en este chat.
 
