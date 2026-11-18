@@ -9,6 +9,15 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args
         .last()
+        .is_some_and(|arg| arg.starts_with("https://fixture.invalid/final-error/"))
+    {
+        let text =
+            "WARNING: synthetic diagnostic\n".repeat(4096) + "ERROR: Connection reset by peer\n";
+        io::stderr().lock().write_all(text.as_bytes()).unwrap();
+        std::process::exit(2);
+    }
+    if args
+        .last()
         .is_some_and(|arg| arg == "https://fixture.invalid/trim")
     {
         std::fs::write("Synthetic.media", serde_json::to_vec(&args).unwrap()).unwrap();

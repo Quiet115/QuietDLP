@@ -728,6 +728,13 @@ impl Queue {
                 result=child.wait()=>break result?,
             }
         };
+        // wait() joins the pipe readers, but their final lines can still be queued.
+        // A ready process status must not discard the error behind a diagnostic burst.
+        while let Ok(line) = rx.try_recv() {
+            if line.starts_with("ERROR:") {
+                failure = line.chars().take(500).collect();
+            }
+        }
         if !status.success() {
             return Err(io::Error::other(if failure.is_empty() {
                 "download_failed".into()

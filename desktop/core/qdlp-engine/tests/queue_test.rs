@@ -2,6 +2,44 @@ use qdlp_core::media::Quality;
 use qdlp_engine::queue::{Queue, State};
 use std::{fs, path::PathBuf, time::Duration};
 mod common;
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn final_network_error_is_not_lost_behind_diagnostics_when_the_process_exits() {
+    let root = root();
+    let queue = Queue::open(
+        root.join("state"),
+        root.join("outputs"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        8,
+    )
+    .unwrap();
+    let mut events = queue.subscribe();
+    for n in 0..32 {
+        queue
+            .enqueue(
+                &format!("https://fixture.invalid/final-error/{n}"),
+                Quality::default(),
+            )
+            .unwrap();
+    }
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while !queue
+            .items()
+            .iter()
+            .all(|row| matches!(row.state, State::Failed | State::Done))
+        {
+            let _ = events.recv().await;
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    let rows = queue.items();
+    assert_eq!(rows.len(), 32);
+    for row in rows {
+        assert_eq!(row.state, State::Failed);
+        assert_eq!(row.message.as_deref(), Some("errNetwork"), "{}", row.id);
+    }
+}
 #[tokio::test]
 async fn duplicate_warning_uses_completed_same_kind_files_and_never_changes_history() {
     use qdlp_core::media::Kind;
