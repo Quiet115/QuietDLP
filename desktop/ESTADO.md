@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 20:07 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 20:11 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Omisiones puras M3: opciones/duración total de presentaciones y temporizador/estado de actualización portados con casos Android; sin conexión a funciones de ventana. tools/check.ps1: 190 Rust, 39 UI, 12 herramientas; formato/Clippy correctos. Sin -Shell nuevo: anterior 187 Rust + 15 nativas/release/PE. docs/evidence/M3-PRESENTACION-Y-AVISOS.md. Inventario global e integración pendientes, hitos abiertos.
 
 - Recordar última calidad manual conectado, desactivado por defecto: ajustes validados, guardado tras aceptar, aviso sin reenviar cuando falla y restauración al iniciar. Servicios probados con backup no escribible: conserva memoria y disco. tools/check.ps1 -Shell: 187 Rust, 15 nativas, 39 UI, 12 herramientas; release/PE correctos. docs/evidence/M6-RECORDAR-CALIDAD.md.
 

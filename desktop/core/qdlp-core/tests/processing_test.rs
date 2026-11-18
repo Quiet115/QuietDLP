@@ -4,6 +4,31 @@ fn vectors() -> Value {
     serde_json::from_str(include_str!("../../../spec/vectors/processing.json")).unwrap()
 }
 #[test]
+fn kotlin_slideshow_song_choices_duration_and_silent_fade_are_preserved() {
+    assert_eq!(SLIDESHOW_MAX_IMAGES, 30);
+    assert_eq!(
+        SLIDESHOW_SONG_LENGTHS,
+        &[(0, "Whole song"), (45, "45 s"), (30, "30 s"), (15, "15 s")]
+    );
+    assert_eq!(slideshow_total_ms(5, 6.0), Some(30_000));
+    assert_eq!(slideshow_total_ms(1, 4.5678), Some(4_567));
+    assert_eq!(slideshow_total_ms(0, 4.0), Some(0));
+    assert_eq!(slideshow_total_ms(31, 3.0), None);
+    for seconds in [f64::NAN, f64::INFINITY, -1.0, 90.001] {
+        assert_eq!(slideshow_total_ms(1, seconds), None);
+    }
+    let args =
+        slideshow_command(&["a.jpg".into()], "s.m4a", "o.mp4", 640, 800, 45.0, true).unwrap();
+    assert_eq!(
+        args[args.iter().position(|arg| arg == "-af").unwrap() + 1],
+        "afade=t=out:st=43.000:d=2"
+    );
+    let args =
+        slideshow_command(&["a.jpg".into()], "s.m4a", "o.mp4", 640, 800, 45.0, false).unwrap();
+    assert!(!args.iter().any(|arg| arg == "-af"));
+    assert_eq!(slideshow_canvas(1000, 6000), (320, 1920));
+}
+#[test]
 fn kotlin_storyboard_grid_endpoints_and_safe_parser() {
     let sb = Storyboard {
         width: 320,

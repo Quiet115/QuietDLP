@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 20:07 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 20:11 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -172,3 +172,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control 19:56 Bogotá: plantillas seguras conectadas a cola/IPC/Avanzado/detalle, cuatro presets y ejemplo EN/ES. 186 Rust, 14 nativas, 38 UI, 12 herramientas con -Shell y release/PE; tres trabajos reales con nombres repetidos y recorte sin sobrescritura. Ver docs/evidence/M4-M5-NOMBRES.md. Decisión: plantilla personalizada prevalece sobre nombre musical y conserva etiquetas/recorte; ejemplo con metadatos ficticios, no promesa de nombre final. Hitos abiertos.
 
 - Control 20:07 Bogotá: recordar última calidad manual, desactivado por defecto, con ajuste/buscador/ayuda/Funciones ENES y restauración. Guardado solo tras aceptar en cola; fallo de ajustes avisa sin convertir el trabajo en fallo. Servicios comprobados con fallo de backup. 187 Rust, 15 nativas, 39 UI, 12 herramientas con -Shell/release/PE. Sin nuevas dependencias ni ventana; M6 sigue parcial. Ver docs/evidence/M6-RECORDAR-CALIDAD.md.
+
+- Control 20:11 Bogotá: opciones/duración de presentaciones y diez casos puros del aviso/estado de actualización completados; red→verde en APIs ausentes. check.ps1: 190 Rust, 39 UI, 12 herramientas; última pasada -Shell anterior 187 Rust y 15 nativas. Sin UI/actualizador/presentación integrados ni cierre de hitos. docs/evidence/M3-PRESENTACION-Y-AVISOS.md.

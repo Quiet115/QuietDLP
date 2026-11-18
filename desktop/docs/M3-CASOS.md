@@ -26,3 +26,7 @@ Fuente leída: `PortableSettings.kt` y sus dos casos de tipos y copia completa. 
 ## Verificación ejecutada y límites
 
 `tools/check.ps1` completo: 171 pruebas Rust de núcleo/motor, 25 UI y siete herramientas correctas; formato, Clippy y sintaxis JS correctos. Esta tanda no ejecutó `-Shell`: la última comprobación de aplicación nativa sigue siendo la anterior, con ocho pruebas nativas y 165 de núcleo/motor. No cambia dependencias, Android, datos de usuario, instalador ni aceptación de hitos. Quedan por completar la matriz global de casos Kotlin y los módulos pendientes.
+
+## Presentaciones y avisos (20:11 Bogotá)
+
+Se completaron opciones/cálculo total de Slideshow y diez casos de temporizador/estado de actualización antes no representados por completo. Pruebas agrupadas y límites en `evidence/M3-PRESENTACION-Y-AVISOS.md`; check base: 190 Rust, 39 UI, 12 herramientas. No son funciones de ventana y no cierran la matriz global.

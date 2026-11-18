@@ -137,6 +137,16 @@ pub fn ffmpeg_error(lines: &[&str]) -> String {
         .take(200)
         .collect()
 }
+pub const SLIDESHOW_MAX_IMAGES: usize = 30;
+/// English compatibility labels; application controls use translated resources.
+pub const SLIDESHOW_SONG_LENGTHS: &[(u32, &str)] =
+    &[(0, "Whole song"), (45, "45 s"), (30, "30 s"), (15, "15 s")];
+pub fn slideshow_total_ms(count: usize, seconds: f64) -> Option<i64> {
+    if count > SLIDESHOW_MAX_IMAGES || !seconds.is_finite() || !(0.0..=90.0).contains(&seconds) {
+        return None;
+    }
+    Some((count as f64 * seconds * 1000.0) as i64)
+}
 pub fn seconds_per_image(audio_ms: i64, count: usize, max_seconds: u32) -> f64 {
     if audio_ms <= 0 || count == 0 {
         return 4.0;
@@ -160,7 +170,7 @@ pub fn slideshow_command(
     fade: bool,
 ) -> Result<Vec<String>, String> {
     if images.is_empty()
-        || images.len() > 30
+        || images.len() > SLIDESHOW_MAX_IMAGES
         || !seconds.is_finite()
         || !(0.001..=90.0).contains(&seconds)
         || width < 2
