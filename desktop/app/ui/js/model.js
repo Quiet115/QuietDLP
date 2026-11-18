@@ -1,6 +1,20 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function historyChangeAffectsView(previous,item){
+  return !item||[previous,item].some(row=>row&&['done','failed','canceled'].includes(row.state));
+}
+export function filterHistory(items,query){
+  const words=normalize(String(query).trim().slice(0,200)).split(/\s+/).filter(Boolean);
+  if(!words.length)return items;
+  return items.filter(item=>{
+    let host='';try{const url=new URL(item?.url);if(['http:','https:'].includes(url.protocol))host=url.hostname.replace(/^www\./,'').replace(/^m\./,'');}catch{}
+    const kind=item?.quality?.kind;
+    const type=kind==='video'?'video vídeo':kind==='audio'?'audio':kind==='photo'?'photos fotos':'';
+    const text=[item?.title,item?.details?.group_title,host,type,item?.quality?.audio_format,item?.quality?.height].filter(value=>typeof value==='string'||typeof value==='number').join(' ');
+    const searchable=normalize(text);return words.every(word=>searchable.includes(word));
+  });
+}
 export function rowStatusKey(item){
   const waiting={waiting_retry:'waitingRetryShort',waiting_connection:'waitingConnectionShort',waiting_unmetered:'waitingUnmeteredShort',network_cost_unknown:'unknownCostShort',network_status_unknown:'unknownConnectionShort'};
   if(item.state==='queued'&&Object.hasOwn(waiting,item.message))return waiting[item.message];

@@ -1,0 +1,9 @@
+{
+  "source":"Android HistoryFilterTest: empty query, title case, host/type, all words; fixture addresses anonymized",
+  "items":[
+    {"id":"one","title":"Me at the zoo","url":"https://www.video.example/watch?id=one","state":"done","quality":{"kind":"video","height":720,"audio_format":"m4a"}},
+    {"id":"two","title":"Lofi beats to study","url":"https://audio.example/lofi?private=hidden","state":"done","quality":{"kind":"audio","height":0,"audio_format":"mp3"}},
+    {"id":"three","title":"Árbol de nieve 雪","url":"local:conversion","state":"failed","quality":{"kind":"video","height":1080,"audio_format":"m4a"}}
+  ],
+  "cases":[["",["one","two","three"]],["  ",["one","two","three"]],["ZOO",["one"]],["audio.example",["two"]],["audio",["two"]],["lofi study",["two"]],["lofi zoo",[]],["video 720",["one"]],["mp3",["two"]],["arbol",["three"]],["vídeo nieve",["three"]],["雪",["three"]],["hidden",[]]]
+}

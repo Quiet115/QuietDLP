@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 21:09 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 21:17 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Búsqueda del historial por título/host/tipo/formato/resolución, ENES sin tildes, contador/limpiar/sin coincidencias y consulta solo en memoria. Mantiene virtualización y omite redibujo por progreso activo. Opciones Avanzado en desplegable por pantalla. -Shell: 200 Rust ordinarias, 15 nativas, 47 UI, 12 herramientas y release/PE; ensayo largo ejecutado en ficha anterior. Filtro Node 5000 filas: mediana 6.485 ms/p95 7.813 ms, sin ventana real. docs/evidence/M5-BUSQUEDA-HISTORIAL.md.
 
 - Reintento de conexión integrado: misma fila/opciones/parcial, seis reintentos con pausas 5–30 s, espera acotada y control inmediato. Recuperación y cancelación/pausa/cierre probados, conversión libre durante espera. Presupuesto completo explícito: siete arranques y una fila fallida en 105.97 s. -Shell: 200 Rust + un caso de presupuesto ejecutado aparte, 15 nativas, 44 UI, 12 herramientas y release/PE correctos. docs/evidence/M4-REINTENTO-RED.md. Sin espera real de 30 minutos ni caída de red del equipo.
 
