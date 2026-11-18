@@ -26,7 +26,17 @@ try {
     if($LASTEXITCODE){throw 'Windows dependency notices failed'}
     & tools/check.ps1 -Shell
     Push-Location app
-    try {& $tools.Node $TauriCli build --no-sign --bundles nsis; if($LASTEXITCODE){throw 'Installer build failed'}} finally {Pop-Location}
+    try {
+        & $tools.Node $TauriCli build --no-sign --bundles nsis
+        if($LASTEXITCODE){throw 'Installer build failed'}
+        # Keep the official renderer and binary patching. Its resource-directory
+        # HashSets have unstable order, so rebundle the current rendered script
+        # with only those independent commands sorted. No tool/vendor edits.
+        & $tools.Node (Join-Path $PSScriptRoot 'tools/stable-nsis.mjs')
+        if($LASTEXITCODE){throw 'Deterministic installer template failed'}
+        & $tools.Node $TauriCli bundle --no-sign --bundles nsis --config (Join-Path $PSScriptRoot 'dist/nsis-stable.json')
+        if($LASTEXITCODE){throw 'Deterministic installer bundle failed'}
+    } finally {Pop-Location}
     $installer=Join-Path $PSScriptRoot "target/release/bundle/nsis/QuietDLP_$($config.version)_x64-setup.exe"
     if(!(Test-Path -LiteralPath $installer)){throw 'Expected installer was not produced'}
     $finalRevision=(& git rev-parse HEAD).Trim()
@@ -35,7 +45,7 @@ try {
     if($LASTEXITCODE){throw 'Cannot inspect source changes after the build'}
     $sourceDirty=$sourceDirty -or $finalStatus.Count -gt 0
     New-Item -ItemType Directory -Path dist -Force | Out-Null
-    $record=[ordered]@{version=$config.version;tag="desktop-v$($config.version)";architecture='x64';target='x86_64-pc-windows-gnu';sourceRevision=$sourceRevision;sourceDirty=$sourceDirty;rustVersion=$rustVersion;installer=(Split-Path -Leaf $installer);sha256=(Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant();bytes=(Get-Item -LiteralPath $installer).Length;unsignedTestBuild=$true;acceptanceComplete=$false;published=$false}
+    $record=[ordered]@{version=$config.version;tag="desktop-v$($config.version)";architecture='x64';target='x86_64-pc-windows-gnu';sourceRevision=$sourceRevision;sourceDirty=$sourceDirty;rustVersion=$rustVersion;nsisTemplateSha256=(Get-FileHash -LiteralPath 'dist/installer-stable.nsi' -Algorithm SHA256).Hash.ToLowerInvariant();installer=(Split-Path -Leaf $installer);sha256=(Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant();bytes=(Get-Item -LiteralPath $installer).Length;unsignedTestBuild=$true;acceptanceComplete=$false;published=$false}
     $record | ConvertTo-Json | Set-Content -LiteralPath dist/build.json -Encoding utf8
     $record | ConvertTo-Json
 } finally {Pop-Location; $env:Path=$oldPath; $env:CARGO_NET_OFFLINE=$oldOffline}
