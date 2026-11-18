@@ -18,7 +18,8 @@
     "site_rules": "[]",
     "cover_audio": true,
     "cover_video": false,
-    "music_names": true
+    "music_names": true,
+    "win_speed_kib": 0
   },
   "invalid": [
     null,
@@ -44,6 +45,15 @@
     },
     {
       "win_metered": null
+    },
+    {
+      "win_speed_kib": -1
+    },
+    {
+      "win_speed_kib": 1.5
+    },
+    {
+      "win_speed_kib": 1048577
     }
   ]
 }

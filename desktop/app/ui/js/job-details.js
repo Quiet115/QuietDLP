@@ -17,7 +17,7 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     view.message.hidden=!item.message;
     view.trim.textContent=item.trim?t('trimRangeSummary').replace('{start}',item.trim.start).replace('{end}',item.trim.end):'';
     view.trim.hidden=!item.trim;
-    view.processing.textContent=[item.processing?.music_tags?t('musicNamesTags'):null,item.processing?.cover?t('coverImage'):null,item.processing?.embed_chapters?t('embedChapters'):null,item.processing?.subtitles?t('subtitleSummary').replace('{codes}',item.processing.subtitles.codes.join(', ')).replace('{container}',item.processing.subtitles.mode==='mkv'?'MKV':'MP4'):null].filter(Boolean).join(' · ');
+    view.processing.textContent=[item.processing?.speed_kib?t('jobSpeedLimit').replace('{limit}',item.processing.speed_kib):null,item.processing?.music_tags?t('musicNamesTags'):null,item.processing?.cover?t('coverImage'):null,item.processing?.embed_chapters?t('embedChapters'):null,item.processing?.subtitles?t('subtitleSummary').replace('{codes}',item.processing.subtitles.codes.join(', ')).replace('{container}',item.processing.subtitles.mode==='mkv'?'MKV':'MP4'):null].filter(Boolean).join(' · ');
     view.processing.hidden=!view.processing.textContent;
     view.filename.textContent=item.processing?.filename===undefined||item.processing?.filename===null?'':t('filenamePattern')+': '+item.processing.filename;
     view.filename.hidden=!view.filename.textContent;

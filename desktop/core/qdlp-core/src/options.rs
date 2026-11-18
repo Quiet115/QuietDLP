@@ -11,6 +11,7 @@ pub struct DownloadOptions {
     pub filename: Option<String>,
     pub subtitles: Option<SubtitleChoice>,
     pub embed_chapters: bool,
+    pub speed_kib: u32,
 }
 impl DownloadOptions {
     pub fn validate_timing(&self, trim: Option<crate::media::TrimRange>) -> Result<(), String> {
@@ -33,6 +34,9 @@ impl DownloadOptions {
         Ok(self)
     }
     pub fn arguments(&self, quality: &crate::media::Quality) -> Result<Vec<String>, String> {
+        if self.speed_kib > 1_048_576 {
+            return Err("invalid_speed_limit".into());
+        }
         if (self.subtitles.is_some() || self.embed_chapters) && quality.kind != Kind::Video {
             return Err("invalid_video_options".into());
         }
@@ -44,6 +48,16 @@ impl DownloadOptions {
         } else {
             Vec::new()
         };
+        if self.speed_kib != 0 {
+            // One fragment at a time keeps the engine's per-downloader budget
+            // from multiplying across concurrent fragment workers.
+            args.extend([
+                "--limit-rate".into(),
+                (u64::from(self.speed_kib) * 1024).to_string(),
+                "--concurrent-fragments".into(),
+                "1".into(),
+            ]);
+        }
         if self.cover {
             args.extend(cover_arguments(quality.kind, &quality.audio_format));
             if quality.kind == Kind::Audio && quality.audio_format != "wav" {

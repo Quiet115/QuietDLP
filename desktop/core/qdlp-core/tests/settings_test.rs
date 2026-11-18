@@ -1,6 +1,65 @@
 use qdlp_core::settings::Settings;
 use serde_json::{Value, json};
 #[test]
+fn transfer_limit_is_validated_and_captured_for_new_downloads() {
+    use qdlp_core::{media::Quality, options::DownloadOptions};
+    let original = Settings::default();
+    assert_eq!(original.values()["win_speed_kib"], 0);
+    let limited = original.updated(&json!({"win_speed_kib":64})).unwrap();
+    let options = limited.processing_for_download(
+        &Quality::default(),
+        Some(DownloadOptions {
+            cover: true,
+            speed_kib: 1,
+            ..Default::default()
+        }),
+    );
+    assert!(options.cover);
+    assert_eq!(options.speed_kib, 64);
+    let args = options.arguments(&Quality::default()).unwrap();
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--limit-rate", "65536"])
+    );
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--concurrent-fragments", "1"])
+    );
+    assert_eq!(
+        limited.processing_defaults(&Quality::default()).speed_kib,
+        64
+    );
+    let reopened: Settings =
+        serde_json::from_str(&serde_json::to_string(&limited).unwrap()).unwrap();
+    assert_eq!(reopened.values()["win_speed_kib"], 64);
+    for value in [
+        json!(-1),
+        json!(1.5),
+        json!("64"),
+        json!(true),
+        json!(1_048_577),
+    ] {
+        assert!(original.updated(&json!({"win_speed_kib":value})).is_err());
+    }
+    assert_eq!(original.values()["win_speed_kib"], 0);
+    let unlimited = original.processing_for_download(&Quality::default(), None);
+    assert!(
+        !unlimited
+            .arguments(&Quality::default())
+            .unwrap()
+            .iter()
+            .any(|arg| arg == "--limit-rate")
+    );
+    assert!(
+        DownloadOptions {
+            speed_kib: 1_048_577,
+            ..Default::default()
+        }
+        .arguments(&Quality::default())
+        .is_err()
+    );
+}
+#[test]
 fn audio_processing_defaults_match_android_preferences_and_skip_unavailable_covers() {
     use qdlp_core::media::{Kind, Quality};
     let settings = Settings::default();

@@ -8,6 +8,15 @@ import {audioOptionsForMode,simpleAudioId,videoHeightForMode} from '../../ui/js/
 import {videoHeightForChoices} from '../../ui/js/model.js';
 import {trimRequest} from '../../ui/js/model.js';
 import {processingRequest} from '../../ui/js/model.js';
+test('transfer limit is discoverable with its units, scope and disabled default',()=>{
+  assert.equal(defaults.win_speed_kib,0);
+  const item=REGISTRY.find(item=>item.id==='win_speed_kib');
+  assert.equal(item.min,0);assert.equal(item.max,1048576);
+  for(const strings of Object.values(languages)){
+    assert.ok(strings[item.title]);assert.match(strings[item.help],/KiB\/s/);
+    assert.ok(strings.featureSpeedLimit);assert.ok(strings.invalid_speed_limit);
+  }
+});
 test('music preferences apply in both modes and unavailable cover or tags stay off',()=>{
   const audio={kind:'audio',audio_format:'mp3'},video={kind:'video',audio_format:'m4a'};
   assert.deepEqual(processingRequest(false,audio,true,true),{cover:true,music_tags:true});

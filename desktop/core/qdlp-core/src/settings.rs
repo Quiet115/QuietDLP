@@ -15,7 +15,7 @@ impl std::fmt::Display for InvalidSettings {
 }
 impl std::error::Error for InvalidSettings {}
 fn defaults() -> Map<String, Value> {
-    json!({"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
+    json!({"win_speed_kib":0,"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
 }
 fn valid(key: &str, value: &Value) -> bool {
     match key {
@@ -33,6 +33,7 @@ fn valid(key: &str, value: &Value) -> bool {
             )
         }),
         "max_parallel" => value.as_u64().is_some_and(|n| (1..=8).contains(&n)),
+        "win_speed_kib" => value.as_u64().is_some_and(|n| n <= 1_048_576),
         "last_kind" => value
             .as_str()
             .is_some_and(|v| matches!(v, "VIDEO" | "AUDIO")),
@@ -52,6 +53,16 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    /// Capture the current transfer policy while preserving explicit per-job processing choices.
+    pub fn processing_for_download(
+        &self,
+        quality: &Quality,
+        provided: Option<crate::options::DownloadOptions>,
+    ) -> crate::options::DownloadOptions {
+        let mut processing = provided.unwrap_or_else(|| self.processing_defaults(quality));
+        processing.speed_kib = self.0["win_speed_kib"].as_u64().expect("validated speed") as u32;
+        processing
+    }
     pub fn processing_defaults(&self, quality: &Quality) -> crate::options::DownloadOptions {
         crate::options::DownloadOptions {
             cover: match quality.kind {
@@ -61,6 +72,7 @@ impl Settings {
             },
             music_tags: quality.kind == Kind::Audio && self.0["music_names"] == true,
             filename: None,
+            speed_kib: self.0["win_speed_kib"].as_u64().expect("validated speed") as u32,
             ..Default::default()
         }
     }

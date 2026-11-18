@@ -13,6 +13,7 @@ La versión 0.1.0 está en construcción. Hay un instalador de ensayo de unos 10
 - Conversión de un archivo elegido mediante el selector de Windows, conservando el original. Tras cerrar la aplicación hace falta seleccionarlo otra vez para reanudar una conversión.
 - Preferencias, búsqueda de ajustes, seis paletas y recursos EN/ES. El inglés es el idioma inicial.
 - Espera de conexión y política de red medida, con reintentos de errores de conexión. Las conversiones locales pueden continuar durante esa espera.
+- Límite de transferencia por descarga nueva, guardado en KiB/s y desactivado por defecto. Cada trabajo conserva su valor al reanudar; no es un límite global de la cola ni una garantía para todos los transportes.
 - Preparación de reportes de fallo/sugerencias con revisión y copia explícita de cuatro datos de diagnóstico. La app no envía el reporte ni abre el enlace automáticamente.
 
 Estos flujos tienen pruebas de núcleo, motor, servicios o controlador según se detalla en [las evidencias](docs/evidence). Su compilación no sustituye el recorrido real de la interfaz. Hay ensayos con motores reales y medios generados para audio, recorte, portadas, nombres, subtítulos, capítulos, conversiones, grupos y listas.

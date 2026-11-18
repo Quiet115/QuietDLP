@@ -162,15 +162,12 @@ pub async fn enqueue(
         .transpose()?
         .flatten();
     quality.arguments()?;
-    let processing = match processing {
-        Some(processing) => processing,
-        None => state
-            .settings
-            .lock()
-            .map_err(failure)?
-            .processing_defaults(&quality),
-    }
-    .cleaned()?;
+    let processing = state
+        .settings
+        .lock()
+        .map_err(failure)?
+        .processing_for_download(&quality, processing)
+        .cleaned()?;
     processing.arguments(&quality)?;
     processing.validate_timing(trim)?;
     processing.filename_template(trim)?;

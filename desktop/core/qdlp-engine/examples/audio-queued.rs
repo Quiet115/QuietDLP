@@ -20,6 +20,8 @@ async fn main() -> io::Result<()> {
                 || args[3] == "video-options"
                 || args[3] == "group"
                 || args[3] == "playlist"
+                || args[3] == "speed"
+                || args[3] == "speed-unlimited"
                 || args[3] == "filename")))
     {
         return Err(io::Error::other(
@@ -40,6 +42,9 @@ async fn main() -> io::Result<()> {
     let music_defaults = args.get(3).is_some_and(|value| value == "music-defaults");
     let filename = args.get(3).is_some_and(|value| value == "filename");
     let group = args.get(3).is_some_and(|value| value == "group");
+    let speed = args
+        .get(3)
+        .is_some_and(|value| value == "speed" || value == "speed-unlimited");
     let playlist_mode = args.get(3).is_some_and(|value| value == "playlist");
     let video_options = args.get(3).is_some_and(|value| value == "video-options");
     let port = address
@@ -130,6 +135,8 @@ async fn main() -> io::Result<()> {
             ),
             (Quality::default(), None),
         ]
+    } else if speed {
+        vec![(Quality::default(), None)]
     } else if music_defaults {
         vec![(
             Quality {
@@ -192,6 +199,11 @@ async fn main() -> io::Result<()> {
                 embed_chapters: index == 2,
                 ..Default::default()
             }
+        } else if speed {
+            qdlp_core::settings::Settings::default()
+                .updated(&serde_json::json!({"win_speed_kib":if args[3] == "speed" {64} else {0}}))
+                .map_err(io::Error::other)?
+                .processing_defaults(&quality)
         } else if music_defaults {
             qdlp_core::settings::Settings::default().processing_defaults(&quality)
         } else {

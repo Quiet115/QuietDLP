@@ -96,6 +96,7 @@ async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar
     };
     let queue = open();
     let mut options = DownloadOptions {
+        speed_kib: 64,
         subtitles: Some(SubtitleChoice {
             codes: vec!["es".into(), "en".into()],
             mode: "file".into(),
@@ -148,6 +149,14 @@ async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar
         !args
             .iter()
             .any(|arg| arg == "--write-subs" || arg == "--split-chapters")
+    );
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--limit-rate", "65536"])
+    );
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--concurrent-fragments", "1"])
     );
     assert_eq!(open().items()[0].processing, options);
 }

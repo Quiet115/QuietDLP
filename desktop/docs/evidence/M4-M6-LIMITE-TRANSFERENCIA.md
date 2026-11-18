@@ -1,0 +1,15 @@
+# M4–M6 · Límite de transferencia por descarga
+
+2026-11-18, 01:14 Bogotá. Ficha parcial de W29; proxy pendiente, nueve hitos abiertos.
+
+Nuevo ajuste win_speed_kib, entero entre 0 y 1048576 KiB/s, 0 sin límite por defecto. Aparece en el registro/buscador de ajustes con ayuda EN/ES. Se captura al aceptar una descarga o grupo nuevo, tanto Simple como Avanzado. La petición explícita de procesamiento conserva sus opciones pero recibe la política guardada de transferencia. Reanudar conserva el valor del trabajo; cambiar el ajuste no modifica los trabajos existentes. El detalle muestra el valor capturado.
+
+El motor recibe --limit-rate como número literal de bytes/s y --concurrent-fragments 1 para evitar multiplicarlo entre fragmentos. No es un límite agregado de toda la cola; determinados transportes de emisión pueden no respetarlo, como advierte la ayuda. No añade proxy, límite de conversión, tareas de red o dependencia.
+
+Prueba primero roja por interfaces/campo ausentes, luego verde: validación de tipos/rango, persistencia, defaults, captura sobre opciones explícitas y argumentos. La prueba de cola ampliada verifica argumentos literales y recuperación del valor junto con las opciones de subtítulos/capítulos. El vector común de defaults detectó que faltaba incorporar el campo nuevo; se actualizó después del fallo. La primera prueba UI tenía un import duplicado, corregido antes de reproducir la ausencia real del ajuste. tools/check.ps1 -Shell final: 217 Rust ordinarias de núcleo/motor, 19 nativas, 70 UI, 12 herramientas; formato, Clippy, sintaxis, release x64/manifiesto correctos. Lint de aplicación 0 fallos/avisos. Después solo se amplió el ejemplo de prueba y pasó formato/Clippy dirigido/sintaxis del verificador.
+
+Ensayo con motores oficiales verificados y MP4 generado de 2 s, relleno válido free para un volumen de 533649 bytes. Dos descargas HTTP exclusivamente en loopback, carpetas nuevas aisladas. Límite 64 KiB/s: 15.3535 s de extremo a extremo. Sin límite: 7.2185 s. Mismo SHA-256 de fuente en ambos ensayos: 0e611eb20f63efebd4d06fa8dfc9e5ca3461b292eb42b365e74ab420f6b1f806. Diferencia observada 8.1350 s; transmitir esos bytes a 64 KiB/s corresponde a 8.1428 s. Es una pareja de muestras, no una garantía general ni una medida de interfaz. En ambos casos: contenido final idéntico, duración correcta, fuente intacta, identidad fuerte e historial reabierto con límite guardado.
+
+El intento inicial en el contexto restringido falló con errNetwork. El mismo verificador pasó en el contexto ampliado autorizado, sin cambiar Windows. Evidencias ignoradas speed-limit-check.log, speed-ui-red.log, speed-ui-green.log, speed-limit-real.json y speed-unlimited-real.json. Reproducir con tools/verify-speed-limit.mjs y su opción --unlimited, usando QDLP_CARGO y las herramientas existentes. No abre la aplicación ni instala; no borra las copias de trabajo cuyo contrato sigue pendiente.
+
+Sin comprobar: ventana/teclado real, HLS/DASH, emisiones en directo, varios trabajos simultáneos y garantías de todos los transportes. Instalador anterior. El permiso general de prueba de ventana sigue bloqueado y no se ha sorteado.
