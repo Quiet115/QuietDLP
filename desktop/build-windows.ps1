@@ -9,6 +9,13 @@ try {
     $env:Path="$($tools.Toolchain)/bin;$($tools.GccDirectory);$(Split-Path $tools.Cargo);$env:Path"
     $env:CARGO_NET_OFFLINE='true'
     Push-Location $PSScriptRoot
+    $sourceRevision=(& git rev-parse HEAD).Trim()
+    if($LASTEXITCODE -or $sourceRevision -notmatch '^[a-f0-9]{40,64}$'){throw 'Cannot identify the source revision'}
+    $sourceStatus=@(& git status --porcelain --untracked-files=all -- .)
+    if($LASTEXITCODE){throw 'Cannot inspect source changes'}
+    $sourceDirty=$sourceStatus.Count -gt 0
+    $rustVersion=(& (Join-Path $tools.Toolchain 'bin/rustc.exe') --version).Trim()
+    if($LASTEXITCODE){throw 'Cannot identify the Rust toolchain'}
     $config=Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
     $metadata=(& $tools.Cargo metadata --offline --locked --no-deps --format-version 1 | ConvertFrom-Json)
     if($LASTEXITCODE){throw 'Workspace metadata failed'}
@@ -22,8 +29,13 @@ try {
     try {& $tools.Node $TauriCli build --no-sign --bundles nsis; if($LASTEXITCODE){throw 'Installer build failed'}} finally {Pop-Location}
     $installer=Join-Path $PSScriptRoot "target/release/bundle/nsis/QuietDLP_$($config.version)_x64-setup.exe"
     if(!(Test-Path -LiteralPath $installer)){throw 'Expected installer was not produced'}
+    $finalRevision=(& git rev-parse HEAD).Trim()
+    if($LASTEXITCODE -or $finalRevision -ne $sourceRevision){throw 'Source revision changed during the build; artifact has no final record'}
+    $finalStatus=@(& git status --porcelain --untracked-files=all -- .)
+    if($LASTEXITCODE){throw 'Cannot inspect source changes after the build'}
+    $sourceDirty=$sourceDirty -or $finalStatus.Count -gt 0
     New-Item -ItemType Directory -Path dist -Force | Out-Null
-    $record=[ordered]@{version=$config.version;tag="desktop-v$($config.version)";architecture='x64';installer=(Split-Path -Leaf $installer);sha256=(Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant();bytes=(Get-Item -LiteralPath $installer).Length;unsignedTestBuild=$true;acceptanceComplete=$false;published=$false}
+    $record=[ordered]@{version=$config.version;tag="desktop-v$($config.version)";architecture='x64';target='x86_64-pc-windows-gnu';sourceRevision=$sourceRevision;sourceDirty=$sourceDirty;rustVersion=$rustVersion;installer=(Split-Path -Leaf $installer);sha256=(Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant();bytes=(Get-Item -LiteralPath $installer).Length;unsignedTestBuild=$true;acceptanceComplete=$false;published=$false}
     $record | ConvertTo-Json | Set-Content -LiteralPath dist/build.json -Encoding utf8
     $record | ConvertTo-Json
 } finally {Pop-Location; $env:Path=$oldPath; $env:CARGO_NET_OFFLINE=$oldOffline}
