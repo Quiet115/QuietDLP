@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 15:49 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 15:58 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 15:58: fallo real reproducido/corregido: una tarea ya admitida no pasa a Failed al fallar la escritura de un simple aviso de espera de red. Solo los cambios reales de estado se guardan; bytes de admisión intactos, eventos de política y descarga/reapertura posteriores correctos. Seis pruebas de red y -Shell 291 Rust/24 nativas/78 UI/16 herramientas/release/PE correctos. docs/evidence/M4-ESPERA-RED-SIN-ESCRITURAS.md. El caso grande sigue costoso (164,94 s en esta suite, observación sin carga controlada). Siguiente ficha M4: consolidar pausa/cierre sin una escritura por cada fila y comprobar fallos de guardado/reinicio. Sin nueva GUI/instalador; permiso de PC y reanudación de 20:31:58 siguen vigentes.
 
 - Control M4 15:49: FollowStore/controlador conectados al arranque/cierre nativos, canales de red/ajustes y snapshot. Motor ausente/alterado bloquea el servicio antes de sondear/admitir; datos futuros o dañados no se sobrescriben. -Shell 290 Rust/24 nativas/78 UI/16 herramientas/release/PE correcto. Ventana real del release 122b6eeb... abierta/cerrada con fixture aislado: ES, historial y pausado conservados, vídeo SHA intacto, cero procesos de esa instancia al terminar, sin follows.json vacío. docs/evidence/M4-SEGUIDOS-CICLO-NATIVO.md. No es seguimiento remoto ni E1/instalación; M4 abierto y M3 único cerrado. Próxima ficha: reducir las escrituras de los estados de espera sin debilitar persistencia; luego seguir los criterios de M4.
 

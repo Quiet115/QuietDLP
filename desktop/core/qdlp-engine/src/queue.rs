@@ -1072,7 +1072,7 @@ impl Queue {
         }
     }
     fn waiting_state(&self, id: &str, message: Option<&str>) -> io::Result<()> {
-        let unchanged = {
+        let (unchanged, state_changed) = {
             let items = self
                 .0
                 .items
@@ -1082,7 +1082,10 @@ impl Queue {
                 .iter()
                 .find(|item| item.id == id)
                 .ok_or_else(|| io::Error::other("download not found"))?;
-            item.state == State::Queued && item.message.as_deref() == message
+            (
+                item.state == State::Queued && item.message.as_deref() == message,
+                item.state != State::Queued,
+            )
         };
         if unchanged {
             return Ok(());
@@ -1093,7 +1096,7 @@ impl Queue {
                 item.state = State::Queued;
                 item.message = message.map(str::to_owned);
             },
-            true,
+            state_changed,
         )
     }
     async fn run_download(

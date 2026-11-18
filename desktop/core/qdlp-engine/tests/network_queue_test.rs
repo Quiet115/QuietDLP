@@ -6,6 +6,59 @@ use qdlp_engine::{
 use std::{path::PathBuf, time::Duration};
 mod common;
 #[tokio::test]
+async fn a_derived_network_wait_does_not_fail_an_admitted_job_when_the_backup_cannot_be_written() {
+    let root = common::directory("network-wait-disk");
+    let queue = open(&root);
+    queue.configure_network(true, NetworkState::Offline);
+    let id = queue
+        .enqueue("https://fixture.invalid/trim", Quality::default())
+        .unwrap();
+    let admitted = std::fs::read(root.join("state/queue.json")).unwrap();
+    // No await before the obstacle: the admission is durable, the worker has not run.
+    std::fs::create_dir(root.join("state/queue.bak")).unwrap();
+    let mut changes = queue.subscribe();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let item = queue.items().into_iter().find(|r| r.id == id).unwrap();
+            if item.message.is_some() {
+                assert_eq!(item.state, State::Queued);
+                assert_eq!(item.message.as_deref(), Some("waiting_connection"));
+                break;
+            }
+            changes.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        std::fs::read(root.join("state/queue.json")).unwrap(),
+        admitted
+    );
+    assert_eq!(queue.in_use(), 0);
+    assert!(!root.join("state/work").join(&id).exists());
+    queue.update_network(NetworkState::Metered);
+    wait_for(&queue, &id, State::Queued, Some("waiting_unmetered")).await;
+    assert_eq!(
+        std::fs::read(root.join("state/queue.json")).unwrap(),
+        admitted
+    );
+    std::fs::remove_dir(root.join("state/queue.bak")).unwrap();
+    queue.update_network(NetworkState::Unmetered);
+    wait_for(&queue, &id, State::Done, None).await;
+    queue.shutdown().await;
+    let reopened = open(&root);
+    assert_eq!(reopened.items()[0].id, id);
+    assert_eq!(reopened.items()[0].state, State::Done);
+    assert!(
+        reopened.items()[0]
+            .output
+            .as_ref()
+            .unwrap()
+            .matches()
+            .unwrap()
+    );
+}
+#[tokio::test]
 async fn cancel_pause_and_shutdown_interrupt_retry_backoff_without_another_attempt() {
     for operation in ["cancel", "pause", "shutdown"] {
         let root = common::directory("retry-stop");

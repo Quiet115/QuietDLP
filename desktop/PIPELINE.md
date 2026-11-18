@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 15:49 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 15:58 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control M4 15:58: regresión de disco al cambiar solo el aviso de red reproducida/corregida; tarea ya admitida conserva Queued y bytes, después descarga/reabre correctamente. Seis pruebas de red y -Shell 291 Rust/24 nativas/78 UI/16 herramientas/release/PE correctos. docs/evidence/M4-ESPERA-RED-SIN-ESCRITURAS.md. Cierre grande aún costoso, 164,94 s observado; siguiente ficha de M4: consolidar escrituras de pausa/cierre y probar fallo/reinicio. M3 cerrado (1 de 9), M4 abierto; sin nueva GUI ni instalador. Reanudación única de hoy 20:31:58 y permiso de PC vigentes.
 
 Control M4 15:49: almacén/controlador conectados al arranque/cierre nativos, red/ajustes y snapshot. Integridad obligatoria antes de ejecutar y recuperación/rechazo de datos probados. -Shell 290 Rust/24 nativas/78 UI/16 herramientas/release/PE correcto; apertura/cierre de ventana real aislada conserva ES/historial/pausa/SHA, sin procesos restantes ni almacén vacío persistido. docs/evidence/M4-SEGUIDOS-CICLO-NATIVO.md. No acredita seguimiento remoto, E1 ni instalación. Foco M4; próximo reducir escrituras de estados de espera. M3 cerrado (1 de 9). Reanudación única de 20:31:58 Bogotá sigue vigente.
 
