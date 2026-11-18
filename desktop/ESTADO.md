@@ -1,8 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 19:56 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 20:07 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Recordar última calidad manual conectado, desactivado por defecto: ajustes validados, guardado tras aceptar, aviso sin reenviar cuando falla y restauración al iniciar. Servicios probados con backup no escribible: conserva memoria y disco. tools/check.ps1 -Shell: 187 Rust, 15 nativas, 39 UI, 12 herramientas; release/PE correctos. docs/evidence/M6-RECORDAR-CALIDAD.md.
+
+- Plantillas seguras en Avanzado: cuatro presets, preparación Rust, ejemplo EN/ES y detalle persistido. Tres trabajos reales con recortes de 3 s, sintaxis de rutas/opciones saneada y nombres repetidos sin sobrescritura; hashes/identidades/historial y fuente intactos. docs/evidence/M4-M5-NOMBRES.md. Sin QA visual; instalador anterior, hitos abiertos.
 
 - Música/portada: opciones tipadas y persistidas conectadas a cola/IPC/Avanzado/detalle EN/ES; defaults compatibles, WAV sin portada, Simple desactiva. JPEG ya convertido saltaba el recorte: corregida adaptación Windows con etapas incorporadas PNG/JPG, plugins externos deshabilitados. Ocho trabajos reales locales (JPEG/PNG/WebP/sin miniatura): MP3 360x360, vídeo 640x360, sin imagen termina sin inventarla, etiquetas/nombre limpios, huellas/identidades/historial y originales intactos. tools/check.ps1 -Shell: 184 Rust, 14 nativas, 36 UI, 12 herramientas; release/PE correctos. docs/evidence/M4-M5-MUSICA-PORTADA.md. Sin ventana ni cierre; instalador 19:24 anterior a esta ficha.
 

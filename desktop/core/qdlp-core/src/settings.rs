@@ -1,5 +1,6 @@
 //! Validated application settings. Unknown stored fields survive round trips;
 //! commands may update only the currently supported keys.
+use crate::media::{Kind, Quality};
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 use serde_json::{Map, Value, json};
 #[derive(Clone, Serialize)]
@@ -14,7 +15,7 @@ impl std::fmt::Display for InvalidSettings {
 }
 impl std::error::Error for InvalidSettings {}
 fn defaults() -> Map<String, Value> {
-    json!({"language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false}).as_object().expect("constant settings object").clone()
+    json!({"language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
 }
 fn valid(key: &str, value: &Value) -> bool {
     match key {
@@ -26,9 +27,16 @@ fn valid(key: &str, value: &Value) -> bool {
             )
         }),
         "max_parallel" => value.as_u64().is_some_and(|n| (1..=8).contains(&n)),
-        "advanced" | "follow_system_mode" | "win_metered" | "app_update_check" => {
-            value.is_boolean()
-        }
+        "last_kind" => value
+            .as_str()
+            .is_some_and(|v| matches!(v, "VIDEO" | "AUDIO")),
+        "last_height" => value.as_u64().is_some_and(|v| v <= 16384),
+        "last_audio_format" => value.as_str().is_some_and(|v| {
+            matches!(v, "best" | "m4a" | "mp3" | "opus" | "flac" | "alac" | "wav")
+        }),
+        "last_audio_bitrate" => value.as_u64().is_some_and(|v| u32::try_from(v).is_ok()),
+        "advanced" | "follow_system_mode" | "win_metered" | "app_update_check"
+        | "remember_last" => value.is_boolean(),
         _ => false,
     }
 }
@@ -38,6 +46,33 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    pub fn last_quality(&self) -> Option<Quality> {
+        if self.0["remember_last"] != true {
+            return None;
+        }
+        Some(Quality {
+            kind: if self.0["last_kind"] == "AUDIO" {
+                Kind::Audio
+            } else {
+                Kind::Video
+            },
+            height: self.0["last_height"].as_u64().expect("validated height") as u32,
+            audio_format: self.0["last_audio_format"]
+                .as_str()
+                .expect("validated audio format")
+                .into(),
+            audio_bitrate: self.0["last_audio_bitrate"]
+                .as_u64()
+                .expect("validated bitrate") as u32,
+        })
+    }
+    pub fn remember_quality(&self, quality: &Quality) -> Result<Option<Self>, InvalidSettings> {
+        if self.0["remember_last"] != true {
+            return Ok(None);
+        }
+        quality.arguments().map_err(|_| InvalidSettings)?;
+        self.updated(&json!({"last_kind":if quality.kind==Kind::Audio {"AUDIO"} else {"VIDEO"},"last_height":quality.height,"last_audio_format":quality.audio_format,"last_audio_bitrate":quality.audio_bitrate})).map(Some)
+    }
     fn from_value(value: Value) -> Result<Self, InvalidSettings> {
         let Value::Object(mut values) = value else {
             return Err(InvalidSettings);

@@ -1,6 +1,14 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function initialQuality(settings,groups){
+  if(settings.remember_last!==true)return {kind:'video',height:'0',audioId:'m4a:0'};
+  const all=groups.flatMap(group=>group.options),format=settings.last_audio_format,bitrate=settings.last_audio_bitrate;
+  const audio=all.find(option=>option.format===format&&option.bitrate===bitrate)??all.find(option=>option.format===format);
+  return {kind:settings.last_kind==='AUDIO'?'audio':'video',
+    height:Number.isSafeInteger(settings.last_height)&&settings.last_height>=0&&settings.last_height<=16384?String(settings.last_height):'0',
+    audioId:audio?.id??'m4a:0'};
+}
 export function createFilenamePreview(prepare,show){
   let generation=0;
   return {cancel(){generation++;},async request(value){
@@ -57,7 +65,7 @@ export function mergeDownloadChange(items,change){if(!change||typeof change.id!=
 export function downloadAnnouncement(previous,item){if(!item)return null;if(previous?.state!==item.state&&['queued','paused','done','failed','canceled'].includes(item.state))return {title:item.title,state:item.state};if(!['downloading','processing'].includes(item.state))return null;const bucket=value=>Number.isFinite(value)?Math.max(0,Math.min(75,Math.floor(value/25)*25)):0;const after=bucket(item.progress);return after>bucket(previous?.progress)?{title:item.title,percent:after}:null;}
 export function availableVideoHeights(info){const heights=info?.media?.heights;return Array.isArray(heights)?[...new Set(heights.filter(n=>Number.isSafeInteger(n)&&n>=144&&n<=16384))].sort((a,b)=>b-a):[];}
 export function currentInspection(inspected,address){return inspected?.url===address.trim()?inspected.info:null;}
-export const defaults={language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false};
+export const defaults={language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0};
 export const palettes={
   midnight:{dark:true,bg:'#0B0F14',surface:'#141A22',accent:'#4FD1C5',text:'#E7EBF1'},
   obsidian:{dark:true,bg:'#0D0D0F',surface:'#18181C',accent:'#E2B857',text:'#E7EBF1'},
@@ -67,6 +75,7 @@ export const palettes={
   sky:{dark:false,bg:'#F0F5FF',surface:'#FFFFFF',accent:'#2A5FE0',text:'#14181F'},
 };
 export const REGISTRY=[
+  {id:'remember_last',page:'downloads',title:'rememberLast',help:'rememberLastHelp',kind:'boolean',keywords:'remember last quality recordar ultima calidad predeterminada'},
   {id:'max_parallel',page:'network',title:'maxParallel',kind:'number',min:1,max:8,keywords:'parallel simultaneous simultaneas cola'},
   {id:'win_metered',page:'network',title:'metered',kind:'boolean',keywords:'wifi data datos tarifa network'},
   {id:'palette',page:'appearance',title:'palette',kind:'palette',keywords:'theme colors tema colores'},

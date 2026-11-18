@@ -1,0 +1,11 @@
+# M6 · Recordar calidad manual
+
+Comprobado el 2026-11-17, 20:07 Bogotá. Fuente leída: `Prefs.kt` de Android (opción desactivada por defecto y cinco valores retenidos). `Settings` valida/persiste esos valores sin alterar otros ajustes. La opción visible está en Descargas y en REGISTRY; título, ayuda, búsqueda y Funciones EN/ES. Al iniciar, restaura vídeo/audio, altura y opción de audio admitida por el menú; Simple la aproxima al nivel existente. Una altura guardada permanece disponible sin metadatos nuevos; cuando se inspecciona otro enlace se usan las alturas de ese enlace.
+
+El comando enqueue primero acepta el trabajo en la cola. Solo después intenta recordar calidad si sigue habilitado. Un fallo de ajustes devuelve un resultado aceptado con aviso `quality_not_remembered`; no se convierte en error de descarga ni pide reenviarla. La UI muestra el aviso después de reconocer el enlace entrante. Solicitudes rechazadas y conversiones no llaman a este guardado. No recuerda recortes ni opciones de procesamiento.
+
+Pruebas primero rojas por las API ausentes, después verdes: opción desactivada, cambio vídeo/audio, conservación del idioma, rechazo de valores inválidos y restauración acotada por el menú. Prueba nativa de servicios con datos sintéticos: guardado correcto leído otra vez desde AtomicStore; fallo forzado mediante destino de backup no escribible conserva bytes originales y valores en memoria. Es una prueba de servicios sin ventana, no recorrido IPC/GUI.
+
+`tools/check.ps1 -Shell` completo y repetido tras ajustar presentación de ayudas: 187 Rust núcleo/motor, 15 nativas, 39 UI y 12 herramientas; formato, Clippy, sintaxis, release y manifiesto x64 GUI correctos. Lint de app sobre JS/CSS: cero fallos/avisos. Se corrigió la presentación del texto de ayuda y se añadió espaciado/salto de línea para plantillas. Un primer lint sin modo app marcó divisores permitidos en formularios; con el modo app correcto no los marca. No se afirma QA visual, teclado, lector ni escala.
+
+Sin dependencias nuevas, datos reales, instalador nuevo, firma o publicación. Instalador de 19:24 anterior a estas funciones. Permanecen pendientes calidad predeterminada global/reglas por sitio, resto de ajustes y QA nativa; no cierra M6 ni otros hitos.

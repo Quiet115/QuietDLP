@@ -113,7 +113,7 @@ pub async fn enqueue(
     trim: Option<TrimInput>,
     processing: Option<qdlp_core::options::DownloadOptions>,
     state: tauri::State<'_, Application>,
-) -> Result<String, String> {
+) -> Result<Enqueued, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     let trim = trim
@@ -123,10 +123,31 @@ pub async fn enqueue(
         .transpose()?
         .flatten();
     state.integrity.ensure().await?;
-    state
+    let id = state
         .queue
-        .enqueue_configured(&url, quality, trim, processing.unwrap_or_default())
-        .map_err(failure)
+        .enqueue_configured(&url, quality.clone(), trim, processing.unwrap_or_default())
+        .map_err(failure)?;
+    let warning = remember_quality(state, &quality)
+        .err()
+        .map(|_| "quality_not_remembered");
+    Ok(Enqueued { id, warning })
+}
+#[derive(serde::Serialize)]
+pub struct Enqueued {
+    id: String,
+    warning: Option<&'static str>,
+}
+fn remember_quality(state: &Services, quality: &Quality) -> Result<(), String> {
+    let mut current = state.settings.lock().map_err(failure)?;
+    let Some(next) = current.remember_quality(quality).map_err(failure)? else {
+        return Ok(());
+    };
+    state
+        .settings_store
+        .save(&next)
+        .map_err(|_| "settings_save_failed".to_owned())?;
+    *current = next;
+    Ok(())
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -390,6 +411,48 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn remembering_quality_preserves_memory_and_disk_on_save_failure_and_reopens_on_success() {
+        for fail in [false, true] {
+            let root = fixture();
+            let store = super::AtomicStore::new(&root, "settings").unwrap();
+            let settings = super::Settings::default()
+                .updated(&serde_json::json!({"remember_last":true,"language":"es"}))
+                .unwrap();
+            store.save(&settings).unwrap();
+            let before = std::fs::read(root.join("settings.json")).unwrap();
+            let services =
+                super::open_services(root.clone(), root.join("engines"), root.join("outputs"))
+                    .unwrap();
+            if fail {
+                std::fs::create_dir(root.join("settings.bak")).unwrap();
+            }
+            let quality = qdlp_core::media::Quality {
+                kind: qdlp_core::media::Kind::Audio,
+                height: 0,
+                audio_format: "mp3".into(),
+                audio_bitrate: 192,
+            };
+            let result = super::remember_quality(&services, &quality);
+            if fail {
+                assert_eq!(result.unwrap_err(), "settings_save_failed");
+                assert_eq!(std::fs::read(root.join("settings.json")).unwrap(), before);
+                assert_eq!(
+                    services.settings.lock().unwrap().last_quality().unwrap(),
+                    qdlp_core::media::Quality::default()
+                );
+            } else {
+                result.unwrap();
+                assert_eq!(
+                    services.settings.lock().unwrap().last_quality().unwrap(),
+                    quality
+                );
+                let saved = store.load::<super::Settings>().unwrap().unwrap().value;
+                assert_eq!(saved.last_quality().unwrap(), quality);
+                assert_eq!(saved.values()["language"], "es");
+            }
+        }
+    }
     use super::*;
     use std::{
         fs,

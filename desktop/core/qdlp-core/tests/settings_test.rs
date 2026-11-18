@@ -1,5 +1,53 @@
 use qdlp_core::settings::Settings;
 use serde_json::{Value, json};
+#[test]
+fn last_manual_quality_is_saved_only_when_enabled_and_keeps_unrelated_settings() {
+    use qdlp_core::media::{Kind, Quality};
+    let video = Quality {
+        height: 720,
+        ..Default::default()
+    };
+    let settings = Settings::default();
+    assert!(settings.last_quality().is_none());
+    assert!(settings.remember_quality(&video).unwrap().is_none());
+    let enabled = settings
+        .updated(&json!({"remember_last":true,"language":"es"}))
+        .unwrap();
+    let remembered = enabled.remember_quality(&video).unwrap().unwrap();
+    assert_eq!(remembered.last_quality().unwrap(), video);
+    let audio = Quality {
+        kind: Kind::Audio,
+        height: 0,
+        audio_format: "opus".into(),
+        audio_bitrate: 128,
+    };
+    let next = remembered.remember_quality(&audio).unwrap().unwrap();
+    assert_eq!(next.last_quality().unwrap(), audio);
+    assert_eq!(next.values()["language"], "es");
+    assert_eq!(
+        next.updated(&json!({"remember_last":false}))
+            .unwrap()
+            .last_quality(),
+        None
+    );
+    assert!(
+        enabled
+            .remember_quality(&Quality {
+                kind: Kind::Photo,
+                ..video
+            })
+            .is_err()
+    );
+    for input in [
+        json!({"remember_last":"yes"}),
+        json!({"last_height":16385}),
+        json!({"last_kind":"invalid"}),
+        json!({"last_audio_format":"--exec"}),
+        json!({"last_audio_bitrate":4294967296_u64}),
+    ] {
+        assert!(enabled.updated(&input).is_err());
+    }
+}
 fn vectors() -> Value {
     serde_json::from_str(include_str!("../../../spec/vectors/settings.json")).unwrap()
 }
