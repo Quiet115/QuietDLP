@@ -135,7 +135,7 @@ export function startupFailure(snapshot){
 }
 export function incomingView(current,batch){if(!Number.isSafeInteger(batch?.sequence)||batch.sequence<current.sequence||!Array.isArray(batch.urls))return current;const pending=batch.urls.slice();return {link:current.link.trim()?current.link:(pending[0]??''),pending,error:batch.error??null,sequence:batch.sequence};}
 export const afterSubmittedLink=(current,submitted)=>current.trim()===submitted.trim()?'':current;
-export function rowActions(item){if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];if(['paused','failed','canceled'].includes(item.state))return [item.job?.kind==='conversion'&&!item.pending_publication?'reselectLocalFile':'resume',...(!item.pending_publication&&item.state!=='canceled'?['cancel']:[])];return [];}
+export function rowActions(item){let actions=[];if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];if(['paused','failed','canceled'].includes(item.state))actions=[item.job?.kind==='conversion'&&!item.pending_publication?'reselectLocalFile':'resume',...(!item.pending_publication&&item.state!=='canceled'?['cancel']:[])];if(['done','failed','canceled'].includes(item.state)&&!item.pending_publication)actions.push(item.history_hidden?'show_history_entry':'hide_history_entry');return actions;}
 export function applyQueueSnapshot(current,snapshot){const sequence=snapshot?.sequence??snapshot?.queueSequence;return Number.isSafeInteger(sequence)&&sequence>=current.sequence&&Array.isArray(snapshot.items)?{sequence,items:snapshot.items,needsRefresh:false}:current;}
 export function applyQueueChange(current,event){if(!Number.isSafeInteger(event?.sequence)||event.sequence<=current.sequence||!event.item)return current;if(current.sequence<0||event.sequence!==current.sequence+1)return {...current,needsRefresh:true};return {sequence:event.sequence,items:mergeDownloadChange(current.items,event.item),needsRefresh:false};}
 export function mergeDownloadChange(items,change){if(!change||typeof change.id!=='string'||!change.id)return items;const index=items.findIndex(item=>item.id===change.id);if(index<0)return [change,...items];const next=items.slice();next[index]=change;return next;}
@@ -184,6 +184,6 @@ export function effectivePalette(settings,systemDark){
   return palettes[id]?.dark===systemDark?id:fallback;
 }
 export function quality(kind,height,audioFormat,audioBitrate=audioFormat==='mp3'?192:0){return {kind,height:Number(height)||0,audio_format:audioFormat,audio_bitrate:audioBitrate};}
-export function visibleRows(items,page){return items.filter(item=>page==='queue'?['queued','downloading','processing','paused'].includes(item.state):['done','failed','canceled'].includes(item.state));}
+export function visibleRows(items,page,includeHidden=false){return items.filter(item=>page==='queue'?['queued','downloading','processing','paused'].includes(item.state):['done','failed','canceled'].includes(item.state)&&(includeHidden||item.history_hidden!==true));}
 export function rowWindow(length,scrollTop,rowHeight=88,viewport=600){const start=Math.max(0,Math.floor(scrollTop/rowHeight)-4);return {start,end:Math.min(length,start+Math.ceil(viewport/rowHeight)+8),top:start*rowHeight,total:length*rowHeight};}
 export function remainingNotice(start,now){return Math.max(0,Math.min(20000,20000-(now-start)));}

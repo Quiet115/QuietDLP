@@ -52,6 +52,8 @@ pub enum Job {
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Download {
+    #[serde(default)]
+    pub history_hidden: bool,
     pub id: String,
     pub url: String,
     pub title: String,
@@ -291,6 +293,36 @@ impl Queue {
     pub fn items(&self) -> Vec<Download> {
         self.snapshot().items
     }
+    /// Hide a terminal history row without dropping its ownership/recovery metadata.
+    pub fn set_history_hidden(&self, id: &str, hidden: bool) -> io::Result<()> {
+        let running = self
+            .0
+            .running
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        if running.contains_key(id) {
+            return Err(io::Error::other("history_entry_busy"));
+        }
+        let items = self
+            .0
+            .items
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        let item = items
+            .iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| io::Error::other("download not found"))?;
+        if !matches!(item.state, State::Done | State::Failed | State::Canceled)
+            || item.pending_publication.is_some()
+        {
+            return Err(io::Error::other("history_entry_busy"));
+        }
+        if item.history_hidden == hidden {
+            return Ok(());
+        }
+        drop(items);
+        self.change(id, |item| item.history_hidden = hidden, true)
+    }
     /// Configure the production policy before admitting work. Unconfigured low-level queues
     /// support deterministic injected-engine fixtures without consulting the host network.
     pub fn configure_network(
@@ -476,6 +508,7 @@ impl Queue {
             next.insert(
                 0,
                 Download {
+                    history_hidden: false,
                     id: id.clone(),
                     title: url.clone(),
                     url,
@@ -543,6 +576,7 @@ impl Queue {
                 .map_err(io::Error::other)?;
             let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
             added.push(Download {
+                history_hidden: false,
                 id,
                 url: url.clone(),
                 title: if entry.title.trim().is_empty() {
@@ -615,6 +649,7 @@ impl Queue {
             .as_nanos();
         let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
         let item = Download {
+            history_hidden: false,
             id: id.clone(),
             url: "quietdlp-convert:".into(),
             title: selected.title(),
@@ -771,6 +806,7 @@ impl Queue {
                     &id,
                     |item| {
                         item.state = State::Queued;
+                        item.history_hidden = false;
                         item.message = None;
                     },
                     true,
@@ -1431,6 +1467,7 @@ mod tests {
     }
     fn sample() -> Download {
         Download {
+            history_hidden: false,
             id: "test-id".into(),
             url: "https://example.test/a".into(),
             title: "T".into(),
@@ -1445,6 +1482,36 @@ mod tests {
             output: None,
             pending_publication: None,
         }
+    }
+    #[test]
+    fn history_visibility_preserves_an_unresolved_publication_journal() {
+        let (queue, root) = fixture();
+        let mut row = sample();
+        row.state = State::Failed;
+        row.pending_publication = Some(Publication {
+            output: OwnedOutput {
+                path: root.join("output/clip.bin"),
+                sha256: "0".repeat(64),
+                bytes: 1,
+                identity: None,
+                created_by_app: true,
+            },
+            staging: root.join("output/private-stage"),
+        });
+        queue.0.items.lock().unwrap().push(row);
+        queue.0.store.save(&queue.items()).unwrap();
+        let before = fs::read(root.join("data/queue.json")).unwrap();
+        assert_eq!(
+            queue
+                .set_history_hidden("test-id", true)
+                .unwrap_err()
+                .to_string(),
+            "history_entry_busy"
+        );
+        assert!(!queue.items()[0].history_hidden);
+        assert!(queue.items()[0].pending_publication.is_some());
+        assert_eq!(fs::read(root.join("data/queue.json")).unwrap(), before);
+        assert!(!root.join("output/clip.bin").exists());
     }
     #[tokio::test]
     async fn cancelling_stopped_work_never_discards_a_pending_publication() {

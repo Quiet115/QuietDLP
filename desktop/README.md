@@ -6,6 +6,8 @@ La versión 0.1.0 está en construcción. Hay un instalador de ensayo de unos 10
 
 ## Funciones conectadas
 
+- Ocultar entradas terminadas del historial y recuperarlas con Mostrar entradas ocultas. Conserva los archivos guardados y los avisos de duplicados; no libera espacio en disco.
+
 - En Avanzado, SponsorBlock opcional y desactivado por defecto: quitar segmentos de vídeo/audio admitidos o marcarlos como capítulos en vídeo, con ocho categorías. Consulta un servicio externo y no se combina con recortes. Probado con API simulada y motores reales, sin consultar contenido externo.
 
 - Vídeo y audio, tres niveles en Simple y once presets de audio en Avanzado. Calidad predeterminada, última calidad opcional y reglas por dominio.

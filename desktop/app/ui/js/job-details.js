@@ -26,6 +26,7 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     view.progress.hidden=!['downloading','processing'].includes(item.state);
     view.progress.value=item.progress;view.progress.setAttribute('aria-label',t(item.state));
     const keys=rowActions(item),signature=keys.join('|');
+    view.historyNote.hidden=!keys.some(key=>key==='hide_history_entry'||key==='show_history_entry');
     if(view.signature!==signature){
       view.signature=signature;
       const focused=view.actions.contains(view.dialog.ownerDocument?.activeElement);
@@ -55,11 +56,12 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     const processing=el('p');
     const filename=el('p');
     const group=el('p');
+    const historyNote=el('p',{text:t('historyVisibilityHelp')});
     const closeButton=button(t('close'),close);
     const dialog=el('dialog',{class:'job-details','aria-labelledby':'job-detail-title','aria-describedby':'job-detail-state job-detail-message'},[
-      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,
+      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,
     ]);
-    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,closeButton,busy:false,signature:null};
+    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,closeButton,busy:false,signature:null};
     dialog.addEventListener('close',()=>finish(view));
     active=view;update();append(dialog);dialog.showModal();closeButton.focus({preventScroll:true});
   }

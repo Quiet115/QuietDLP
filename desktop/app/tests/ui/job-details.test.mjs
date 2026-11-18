@@ -37,6 +37,19 @@ test('group membership shows its full descriptive name and original position',()
   assert.equal(f.dialogs[0].children[10].textContent,languages.es.groupSummary.replace('{title}','Música y vídeo').replace('{index}',3));
 });
 
+test('finished history details support hiding and restoring while preserving the row and files',async()=>{
+  let f;f=fixture('es',async()=>{f.set({...f.get(),history_hidden:!f.get().history_hidden});return null;});
+  f.set({...f.get(),state:'done',job:{kind:'download'},output:{path:'synthetic-output'}});
+  f.controller.open('one');const dialog=f.dialogs[0];
+  assert.equal(dialog.children[11].textContent,languages.es.historyVisibilityHelp);
+  assert.equal(dialog.children[11].hidden,false);
+  assert.deepEqual(dialog.children[5].children.map(node=>node.attributes['data-action']),['hide_history_entry']);
+  await dialog.children[5].children[0].click();assert.equal(f.get().history_hidden,true);
+  assert.deepEqual(dialog.children[5].children.map(node=>node.attributes['data-action']),['show_history_entry']);
+  await dialog.children[5].children[0].click();assert.equal(f.get().history_hidden,false);
+  assert.equal(f.get().output.path,'synthetic-output');assert.equal(dialog.removed,undefined);
+});
+
 test('segment details show the captured action and categories and clear when no longer present',()=>{
   for(const language of ['en','es']){
     const f=fixture(language),strings=languages[language];

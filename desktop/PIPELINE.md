@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 07:03 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 11:59 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control 11:59: ficha de visibilidad de historial terminada con ocultación/restauración persistente, propiedad/archivos/duplicados conservados y protección de trabajos/diarios pendientes. -Shell 252 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto, más verificaciones dirigidas tras textos/aserciones. docs/evidence/M4-M5-VISIBILIDAD-HISTORIAL.md. Por indicación de Sebas se pasa a un hito principal con lista de cierre: siguiente bloque M3, contraste por módulo/método y resolución de lo pendiente. No se abren nuevas fichas M4–M9 mientras M3 avance sin bloqueo real. Cierres formales: 0 de 9. El instalador 07:03 sigue como snapshot anterior al historial.
 
 Control 07:03: fallo real de reproducibilidad del paquete por orden de carpetas de Tauri reproducido/corregido; guion temporal estabilizado y empaquetador oficial conservados. Paquete ccf0332, SHA 46627f…d3e, 107648099 bytes; repetición idéntica, firma de prueba y cuatro rechazos correctos, ensayo conserva bloqueo de M1–M9. Suite 247 Rust/20 nativas/76 UI/16 herramientas/release/PE correcta. docs/evidence/M9-ORDEN-DETERMINISTA.md. Se vuelve a M4; GUI/TLS/contrato de limpieza siguen aplazados. Android 0.5.2 sin cambio; guía de pruebas del Redmi en docs/ANDROID-INSTALACION-REDMI.md.
 

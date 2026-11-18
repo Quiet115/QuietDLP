@@ -489,6 +489,23 @@ pub async fn reselect_local(
     state.local.clear(&token)
 }
 #[tauri::command]
+pub async fn set_history_hidden(
+    window: tauri::WebviewWindow,
+    id: String,
+    hidden: bool,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::queue::QueueSnapshot, String> {
+    crate::access::require_main(&window)?;
+    let queue = state.ready()?.queue.clone();
+    tokio::task::spawn_blocking(move || {
+        queue.set_history_hidden(&id, hidden)?;
+        Ok::<_, std::io::Error>(queue.snapshot())
+    })
+    .await
+    .map_err(failure)?
+    .map_err(failure)
+}
+#[tauri::command]
 pub async fn pause(
     window: tauri::WebviewWindow,
     id: String,

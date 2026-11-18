@@ -43,6 +43,7 @@ fn main() {
             commands::clear_local_input,
             commands::enqueue_local,
             commands::reselect_local,
+            commands::set_history_hidden,
             commands::pause,
             commands::cancel,
             commands::resume,

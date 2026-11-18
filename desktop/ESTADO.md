@@ -1,10 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 07:03 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 11:59 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Control actual M9: paquete de ensayo actualizado a ccf0332, 107648099 bytes, SHA 46627f617607ed786ba43ddfd1fd14276f6e59154ac098b2c17dd992aa3d9d3e. Orden aleatorio de carpetas del empaquetador reproducido y estabilizado sin modificar herramientas; repetición oficial idéntica, firma de prueba/alteraciones y ensayo bloqueado correctos. Suite completa: 247 Rust ordinarias/20 nativas/76 UI/16 herramientas, release/PE/formato/Clippy correctos, más una prueba explícita de firma. docs/evidence/M9-ORDEN-DETERMINISTA.md. No instalación ni cierre de hitos. Reanudación 05:05 consumida y eliminada.
+- Control actual M4/M5: ocultar/restaurar historial conectado, persistente y reversible, con archivos/propiedad/duplicados conservados; tareas activas/pausadas o con diario pendiente protegidas. Reintentar restaura visibilidad. -Shell: 252 Rust ordinarias/20 nativas/78 UI/16 herramientas/release/PE/formato/Clippy correctos; pruebas dirigidas/78 UI/release repetidos tras ajustes mínimos de textos y aserciones. docs/evidence/M4-M5-VISIBILIDAD-HISTORIAL.md. Instalador 07:03 anterior a esta ficha. Se concentra el siguiente bloque en M3 y su lista de cierre; otros hitos quedan aparcados salvo bloqueo real.
+
+- Control previo M9, 07:03: paquete de ensayo de ccf0332, 107648099 bytes, SHA 46627f617607ed786ba43ddfd1fd14276f6e59154ac098b2c17dd992aa3d9d3e. Orden aleatorio de carpetas del empaquetador reproducido y estabilizado sin modificar herramientas; repetición oficial idéntica, firma de prueba/alteraciones y ensayo bloqueado correctos. Suite completa: 247 Rust ordinarias/20 nativas/76 UI/16 herramientas, release/PE/formato/Clippy correctos, más una prueba explícita de firma. docs/evidence/M9-ORDEN-DETERMINISTA.md. No incluye la ficha posterior de historial ni acredita instalación/cierre de hitos. Reanudación 05:05 consumida y eliminada.
 
 - Control previo 06:22: -Shell 247 Rust ordinarias de núcleo/motor, 20 nativas, 76 UI y 12 herramientas; release/PE/formato/Clippy correctos. SponsorBlock optativo en Avanzado conectado a ajustes/grupos/cola/detalle; cuatro casos reales con motor fijado, vídeo generado y API local: quitar vídeo/audio, marcar capítulo 2–4 y ausencia de segmentos sin alterar bytes. docs/evidence/M4-M6-SPONSORBLOCK.md. No servicio externo ni extracción remota, ventana o cierre de hitos; su paquete ya queda incluido en el de 07:03.
 
