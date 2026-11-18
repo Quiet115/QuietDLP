@@ -229,6 +229,13 @@ async fn main() -> io::Result<()> {
                 .processing_defaults(&quality)
         } else if music_defaults {
             qdlp_core::settings::Settings::default().processing_defaults(&quality)
+        } else if filename && index != 1 {
+            qdlp_core::settings::Settings::default()
+                .updated(
+                    &serde_json::json!({"advanced":true,"name_template":"..Preview(exec)s{title}"}),
+                )
+                .map_err(io::Error::other)?
+                .processing_for_download(&quality, Some(Default::default()))
         } else {
             qdlp_core::options::DownloadOptions {
                 cover: music,

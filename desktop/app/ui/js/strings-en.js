@@ -1,4 +1,10 @@
 export default {
+  globalFilename: "File names",
+  globalFilenameHelp: "Advanced: default pattern for new downloads and groups. Use {title}, {channel}, {date}, {id} or {resolution}. Up to 80 characters; no path separators, % or control characters. Save to apply; existing tasks keep their name.",
+  globalFilenameMusic: "Music naming takes priority over this default. A custom pattern chosen for one download still takes priority over both. The preview uses example metadata.",
+  globalFilenameInvalid: "Use up to 80 characters without path separators, % or control characters.",
+  globalFilenameSaveFailed: "The pattern was not saved. Check the error below and try again.",
+  featureGlobalFilename: "Advanced: set a default file name pattern in Downloads settings, with a preview and four starting patterns. Music naming and explicit choices for one download take priority.",
   waiting_group_order: "Waiting for an earlier file in this group to finish.",
   waitingGroupOrderShort: "Waiting for group order",
   proxyAddress: "Proxy address",

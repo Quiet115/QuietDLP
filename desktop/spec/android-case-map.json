@@ -5580,27 +5580,53 @@
       "cases": [
         {
           "name": "fileNamesSearchOpensTheTabContainingTheControl",
-          "status": "gap",
-          "note": "M6: faltan controles/indexación de nombre global y perfil y su visibilidad contextual. El algoritmo puro de búsqueda y registro existente no sustituyen esos controles.",
-          "checks": []
+          "status": "adapted",
+          "note": "Nombre global avanzado conectado a ajuste/control de Descargas, plantillas/vista previa/guardado y registro compartido con búsqueda EN/ES. Oculto en Simple tanto en índice como en pantalla; pruebas de modelo y captura por tarea, sin recorrido de ventana.",
+          "checks": [
+            {
+              "file": "app/tests/ui/filename-settings.test.mjs",
+              "test": "global file names are found in the Downloads tab only while their advanced control is visible"
+            },
+            {
+              "file": "core/qdlp-core/tests/filename_settings_test.rs",
+              "test": "advanced_global_names_are_captured_but_explicit_names_and_music_take_precedence"
+            },
+            {
+              "file": "core/qdlp-core/tests/filename_settings_test.rs",
+              "test": "global_name_updates_are_bounded_literal_and_atomic"
+            }
+          ]
         },
         {
           "name": "profileSearchUsesTheTitleShownByTheProfileCard",
           "status": "gap",
-          "note": "M6: faltan controles/indexación de nombre global y perfil y su visibilidad contextual. El algoritmo puro de búsqueda y registro existente no sustituyen esos controles.",
+          "note": "M6: falta tarjeta real de perfil y su título/indexación bilingüe. El nombre global ya está conectado; la búsqueda de ajustes existentes no sustituye los controles de perfil.",
           "checks": []
         },
         {
           "name": "realRegistryFindsEnglishAndSpanishWithoutDependingOnTheShownLanguage",
           "status": "gap",
-          "note": "M6: faltan controles/indexación de nombre global y perfil y su visibilidad contextual. El algoritmo puro de búsqueda y registro existente no sustituyen esos controles.",
+          "note": "M6: falta tarjeta real de perfil y su título/indexación bilingüe. El nombre global ya está conectado; la búsqueda de ajustes existentes no sustituye los controles de perfil.",
           "checks": []
         },
         {
           "name": "fileNamesAreIndexedOnlyWhenTheirAdvancedControlIsVisible",
-          "status": "gap",
-          "note": "M6: faltan controles/indexación de nombre global y perfil y su visibilidad contextual. El algoritmo puro de búsqueda y registro existente no sustituyen esos controles.",
-          "checks": []
+          "status": "adapted",
+          "note": "Nombre global avanzado conectado a ajuste/control de Descargas, plantillas/vista previa/guardado y registro compartido con búsqueda EN/ES. Oculto en Simple tanto en índice como en pantalla; pruebas de modelo y captura por tarea, sin recorrido de ventana.",
+          "checks": [
+            {
+              "file": "app/tests/ui/filename-settings.test.mjs",
+              "test": "global file names are found in the Downloads tab only while their advanced control is visible"
+            },
+            {
+              "file": "core/qdlp-core/tests/filename_settings_test.rs",
+              "test": "advanced_global_names_are_captured_but_explicit_names_and_music_take_precedence"
+            },
+            {
+              "file": "core/qdlp-core/tests/filename_settings_test.rs",
+              "test": "global_name_updates_are_bounded_literal_and_atomic"
+            }
+          ]
         }
       ]
     },

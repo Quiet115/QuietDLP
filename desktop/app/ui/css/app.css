@@ -41,3 +41,4 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 
 .row>div:first-child{min-width:0}
 .setting input[type=url]{min-width:0;width:32ch;max-width:100%;flex-shrink:1}
+.filename-setting{align-items:flex-start;flex-wrap:wrap}.filename-setting form{flex:1;min-width:min(100%,20rem);max-width:36rem}.filename-setting input{width:100%;min-width:0}.filename-setting form label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.filename-setting select{max-width:100%}.filename-setting form p{line-height:1.5;overflow-wrap:anywhere}.filename-setting [role=alert]:empty{display:none}

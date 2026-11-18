@@ -1,4 +1,10 @@
 export default {
+  globalFilename: "Nombres de los archivos",
+  globalFilenameHelp: "Avanzado: plantilla predeterminada para descargas y grupos nuevos. Usa {title}, {channel}, {date}, {id} o {resolution}. Hasta 80 caracteres; sin rutas, % ni caracteres de control. Guarda para aplicar; las tareas existentes conservan su nombre.",
+  globalFilenameMusic: "El nombre musical tiene prioridad sobre esta plantilla. Una plantilla elegida para una descarga concreta tiene prioridad sobre ambos. La vista previa usa datos de ejemplo.",
+  globalFilenameInvalid: "Usa hasta 80 caracteres sin rutas, % ni caracteres de control.",
+  globalFilenameSaveFailed: "La plantilla no se guardó. Revisa el error de abajo e inténtalo otra vez.",
+  featureGlobalFilename: "Avanzado: configura una plantilla predeterminada en los ajustes de Descargas, con vista previa y cuatro plantillas iniciales. El nombre musical y las opciones de cada descarga tienen prioridad.",
   waiting_group_order: "Esperando a que termine un archivo anterior de este grupo.",
   waitingGroupOrderShort: "Esperando el orden del grupo",
   proxyAddress: "Dirección del proxy",

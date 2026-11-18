@@ -1,7 +1,7 @@
 import {createSiteRules} from './site-rules.js';
 import {createGroups} from './groups.js';
 import {createFeedback} from './feedback.js';
-import {languages,defaults,palettes,REGISTRY,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions} from './model.js';
+import {languages,defaults,palettes,settingsRegistry,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConversion} from './conversion.js';
 import {startupFailure} from './model.js';
@@ -97,6 +97,39 @@ function filenameControls(){
   controls.append(label('filenamePreset',presets),label('filenamePattern',input),el('p',{id:'filename-help',text:t('filenameHelp')}),preview);
   void filenamePreview.request(filenamePattern);
   return controls;
+}
+function renderFilenameSetting(target,item){
+  const id='setting-'+item.id;
+  let saving=false;
+  const preview=el('p',{id:id+'-preview','aria-live':'polite'});
+  const error=el('p',{id:id+'-error',role:'alert'});
+  const input=el('input',{id,type:'text',value:settings[item.id],maxlength:80,autocomplete:'off',spellcheck:'false','aria-describedby':id+'-help '+id+'-music '+id+'-preview '+id+'-error'});
+  const requests=createFilenamePreview(value=>invoke('prepare_filename',{value}),result=>{
+    const examples={title:t('filenameExampleTitle'),channel:t('filenameExampleChannel'),date:'2026-11-03',id:'aBc123xYz',resolution:'1080p'};
+    const name=result.pattern?.replace(/\{(title|channel|date|id|resolution)\}/g,(_,key)=>examples[key]);
+    preview.textContent=result.error?t(result.error):t('filenamePreview').replace('{name}',name);
+  });
+  filenamePreview=requests;
+  const presets=select([['',t('filenameCustom')],...filenamePresets.map(([name,pattern])=>[pattern,t('filename_'+name)])],'',value=>{if(value){input.value=value;refresh();}});
+  const refresh=()=>{error.textContent='';input.removeAttribute('aria-invalid');presets.value=filenamePresets.some(([,pattern])=>pattern===input.value)?input.value:'';void requests.request(input.value);};
+  input.oninput=refresh;
+  const save=button(t('save'),null,{type:'submit'});
+  const form=el('form',{onsubmit:async event=>{
+    event.preventDefault();if(saving)return;
+    const value=input.value;
+    if(value.length>80||/[\u0000-\u001f\u007f-\u009f/\\%]/u.test(value)){
+      input.setAttribute('aria-invalid','true');error.textContent=t('globalFilenameInvalid');input.focus();return;
+    }
+    saving=true;input.disabled=true;presets.disabled=true;save.disabled=true;
+    try{const result=await action('save_settings',{values:{[item.id]:value}});
+      if(result!==undefined){settings[item.id]=value;render();status.textContent=t('settingsSaved');document.querySelector('#'+id)?.focus({preventScroll:true});}
+      else error.textContent=t('globalFilenameSaveFailed');
+    }finally{saving=false;input.disabled=false;presets.disabled=false;save.disabled=false;}
+  }},[input,label('filenamePreset',presets),preview,error,save]);
+  target.append(el('section',{class:'setting filename-setting','aria-label':t(item.title)},[
+    el('div',{class:'setting-copy'},[el('label',{for:id,text:t(item.title)}),el('p',{id:id+'-help',text:t(item.help)}),el('p',{id:id+'-music',text:t('globalFilenameMusic')})]),form,
+  ]));
+  refresh();
 }
 function audioControl(){
   const control=el('select',{'aria-describedby':'audio-choice-hint',onchange:event=>{audioId=event.target.value;render();}});
@@ -241,12 +274,12 @@ async function download(){
   }finally{submitting=false;render();}
 }
 function renderSettings(main){const results=el('div');const search=el('input',{class:'search',type:'search',placeholder:t('searchSettings'),'aria-label':t('searchSettings'),value:query,oninput:event=>{query=event.target.value;renderSettingsResults(results);}});const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];main.append(search,el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{settingsPage=key;query='';render();},{role:'tab','aria-selected':String(settingsPage===key)}))),results);renderSettingsResults(results);}
-function renderSettingsResults(target){target.replaceChildren();if(query){const found=searchSettings(query);if(!found.length)target.append(el('p',{text:t('noResults')}));for(const item of found)target.append(button(t(item.title)+' · '+t(item.page),()=>{settingsPage=item.page;query='';render();const control=document.querySelector('#setting-'+item.id);control?.scrollIntoView({block:'center'});control?.classList.add('highlight');setTimeout(()=>control?.classList.remove('highlight'),1800);}));return;}
-  for(const item of REGISTRY.filter(item=>item.page===settingsPage)){if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='proxy')control=el('input',{type:'url',value:settings[item.id],maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:e=>persist(item.id,e.target.value)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
-  if(settingsPage==='features')for(const key of ['featureDownload','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy'])target.append(el('p',{text:t(key)}));
+function renderSettingsResults(target){filenamePreview?.cancel();filenamePreview=null;target.replaceChildren();const registry=settingsRegistry(settings.advanced);if(query){const found=searchSettings(query,settings.advanced);if(!found.length)target.append(el('p',{text:t('noResults')}));for(const item of found)target.append(button(t(item.title)+' · '+t(item.page),()=>{settingsPage=item.page;query='';render();const control=document.querySelector('#setting-'+item.id);control?.scrollIntoView({block:'center'});control?.classList.add('highlight');setTimeout(()=>control?.classList.remove('highlight'),1800);}));return;}
+  for(const item of registry.filter(item=>item.page===settingsPage)){if(item.kind==='filename'){renderFilenameSetting(target,item);continue;}if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='proxy')control=el('input',{type:'url',value:settings[item.id],maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:e=>persist(item.id,e.target.value)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
+  if(settingsPage==='features')for(const key of ['featureDownload','featureGlobalFilename','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy'])target.append(el('p',{text:t(key)}));
   else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')feedback.render(target);
-  else if(!REGISTRY.some(item=>item.page===settingsPage))target.append(el('p',{text:t('unimplemented')}));
+  else if(!registry.some(item=>item.page===settingsPage))target.append(el('p',{text:t('unimplemented')}));
 }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 document.addEventListener('dragover',event=>event.preventDefault());document.addEventListener('drop',event=>{event.preventDefault();editLink(event.dataTransfer.getData('text/uri-list')||event.dataTransfer.getData('text/plain'));render();});

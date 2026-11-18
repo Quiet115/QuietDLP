@@ -1,5 +1,6 @@
 {
   "defaults": {
+    "name_template": "{title}",
     "language": "en",
     "palette": "obsidian",
     "follow_system_mode": false,

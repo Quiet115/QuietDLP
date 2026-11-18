@@ -54,6 +54,6 @@ try{
   }
   if(filename&&new Set(result.rows.map(row=>row.output.path.toLowerCase())).size!==3)throw Error('Repeated name overwritten');
   if(hash(await fs.readFile(source))!==sourceHash)throw Error('Original changed');
-  const evidence={date:new Date().toISOString(),verification:filename?'real queue custom filenames, sanitization, collision and 2–5-second trims':'real queue trims 2–5 seconds of generated 8-second video and audio',jobs:result.rows.length,rangedRequests,originalUnchanged:true,sourceSha256:sourceHash,hashesAndIdentitiesVerified:true,historyReopened:true,observations,ui:'not exercised',retainedWork:'not deleted; durable ownership contract pending'};
+  const evidence={date:new Date().toISOString(),verification:filename?'real queue custom filenames, sanitization, collision and 2–5-second trims':'real queue trims 2–5 seconds of generated 8-second video and audio',jobs:result.rows.length,...(filename?{globalPreferenceJobs:2,explicitPatternJobs:1}:{}),rangedRequests,originalUnchanged:true,sourceSha256:sourceHash,hashesAndIdentitiesVerified:true,historyReopened:true,observations,ui:'not exercised',retainedWork:'not deleted; durable ownership contract pending'};
   await fs.writeFile(path.join(root,filename?'spikes/evidence/filename-queue.json':'spikes/evidence/trim-queue.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence,null,2));
 }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
