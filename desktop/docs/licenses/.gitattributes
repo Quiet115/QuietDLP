@@ -1,0 +1,2 @@
+# These upstream bytes are authenticated by spec/notice-sources.json.
+*.txt -text
