@@ -6,7 +6,7 @@ import {createJobDetails} from './job-details.js';
 import {audioOptionsView} from './model.js';
 import {audioOptionsForMode,simpleAudioId,videoHeightForChoices} from './model.js';
 import {trimRequest} from './model.js';
-import {initialQuality,processingRequest,createFilenamePreview} from './model.js';
+import {rowStatusKey,initialQuality,processingRequest,createFilenamePreview} from './model.js';
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
 let probeBusy=false,inspection=null;
@@ -139,7 +139,7 @@ function renderDownloads(main){
   view.observer=new ResizeObserver(view.draw);view.observer.observe(main);downloadsView=view;main.onscroll=view.draw;main.scrollTop=scrollTop;view.draw();
 }
 function empty(title,help){return el('section',{class:'empty'},[el('h2',{text:t(title)}),el('p',{text:t(help)})]);}
-function rowState(item){return t(item.state)+(item.progress?' · '+Math.round(item.progress)+'%':'');}
+function rowState(item){return t(rowStatusKey(item))+(item.progress?' · '+Math.round(item.progress)+'%':'');}
 function row(item){
   const title=el('div',{class:'title',text:item.title,title:item.title});
   const text=el('div',{},[title,el('p',{'data-role':'state',text:rowState(item)})]);
@@ -170,7 +170,7 @@ async function download(){
 function renderSettings(main){const results=el('div');const search=el('input',{class:'search',type:'search',placeholder:t('searchSettings'),'aria-label':t('searchSettings'),value:query,oninput:event=>{query=event.target.value;renderSettingsResults(results);}});const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];main.append(search,el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{settingsPage=key;query='';render();},{role:'tab','aria-selected':String(settingsPage===key)}))),results);renderSettingsResults(results);}
 function renderSettingsResults(target){target.replaceChildren();if(query){const found=searchSettings(query);if(!found.length)target.append(el('p',{text:t('noResults')}));for(const item of found)target.append(button(t(item.title)+' · '+t(item.page),()=>{settingsPage=item.page;query='';render();const control=document.querySelector('#setting-'+item.id);control?.scrollIntoView({block:'center'});control?.classList.add('highlight');setTimeout(()=>control?.classList.remove('highlight'),1800);}));return;}
   for(const item of REGISTRY.filter(item=>item.page===settingsPage)){let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
-  if(settingsPage==='features')for(const key of ['featureDownload','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy'])target.append(el('p',{text:t(key)}));
+  if(settingsPage==='features')for(const key of ['featureDownload','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy'])target.append(el('p',{text:t(key)}));
   else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')target.append(el('p',{text:t('feedbackPrivacy')}));
   else if(!REGISTRY.some(item=>item.page===settingsPage))target.append(el('p',{text:t('unimplemented')}));

@@ -16,6 +16,7 @@ struct Services {
     recovered_settings: bool,
     local: crate::local::Selections,
     integrity: crate::integrity::Bundle,
+    network: Mutex<Option<qdlp_engine::network::NetworkMonitor>>,
 }
 impl Application {
     fn open(data: PathBuf, engines: PathBuf, destination: PathBuf) -> Self {
@@ -350,6 +351,9 @@ pub fn save_settings(
         .save(&next)
         .map_err(|_| "settings_save_failed".to_owned())?;
     state.queue.set_parallel(next.max_parallel());
+    state
+        .queue
+        .set_avoid_metered(next.values()["win_metered"] == true);
     *current = next;
     Ok(())
 }
@@ -386,6 +390,7 @@ fn open_services(
         recovered_settings,
         local: crate::local::Selections::default(),
         integrity: crate::integrity::Bundle::new(engines),
+        network: Mutex::new(None),
     })
 }
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -405,6 +410,18 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             services: Err("startup_data_unavailable"),
         },
     };
+    if let Ok(services) = state.ready() {
+        services.queue.configure_network(
+            services.settings.lock().map_err(failure)?.values()["win_metered"] == true,
+            qdlp_core::connectivity::NetworkState::Unknown,
+        );
+        let queue = services.queue.clone();
+        if let Ok(monitor) = qdlp_engine::network::NetworkMonitor::start(move |network| {
+            queue.update_network(network)
+        }) {
+            *services.network.lock().map_err(failure)? = Some(monitor);
+        }
+    }
     let updates = state.queue().map(Queue::subscribe);
     app.manage(state);
     let Some(mut updates) = updates else {

@@ -9,6 +9,25 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args
         .last()
+        .is_some_and(|arg| arg == "https://fixture.invalid/policy-active")
+    {
+        let marker = std::path::Path::new("attempts.json");
+        let attempts = std::fs::read_to_string(marker)
+            .ok()
+            .and_then(|value| value.parse::<u32>().ok())
+            .unwrap_or(0)
+            + 1;
+        std::fs::write(marker, attempts.to_string()).unwrap();
+        if attempts == 1 {
+            std::fs::write("Synthetic.part", b"synthetic retained partial").unwrap();
+            thread::sleep(Duration::from_secs(60));
+        } else {
+            std::fs::rename("Synthetic.part", "Synthetic.media").unwrap();
+        }
+        return;
+    }
+    if args
+        .last()
         .is_some_and(|arg| arg.starts_with("https://fixture.invalid/final-error/"))
     {
         let text =

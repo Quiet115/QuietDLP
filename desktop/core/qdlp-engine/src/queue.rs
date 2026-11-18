@@ -18,7 +18,17 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, watch};
+#[derive(Clone, Copy)]
+struct NetworkPolicy {
+    state: qdlp_core::connectivity::NetworkState,
+    avoid_metered: bool,
+}
+impl NetworkPolicy {
+    fn waiting_key(self) -> Option<&'static str> {
+        self.state.waiting_key(self.avoid_metered)
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -100,6 +110,7 @@ struct Inner {
     quarantined_scratch: bool,
     sequence: AtomicU64,
     events: broadcast::Sender<QueueChange>,
+    network: watch::Sender<Option<NetworkPolicy>>,
 }
 #[derive(Clone)]
 pub struct Queue(Arc<Inner>);
@@ -207,6 +218,7 @@ impl Queue {
             quarantined_scratch,
             sequence: AtomicU64::new(0),
             events,
+            network: watch::channel(None).0,
         })))
     }
     pub fn open_with_conversion(
@@ -258,6 +270,32 @@ impl Queue {
     }
     pub fn items(&self) -> Vec<Download> {
         self.snapshot().items
+    }
+    /// Configure the production policy before admitting work. Unconfigured low-level queues
+    /// support deterministic injected-engine fixtures without consulting the host network.
+    pub fn configure_network(
+        &self,
+        avoid_metered: bool,
+        state: qdlp_core::connectivity::NetworkState,
+    ) {
+        self.0.network.send_replace(Some(NetworkPolicy {
+            state,
+            avoid_metered,
+        }));
+    }
+    pub fn update_network(&self, state: qdlp_core::connectivity::NetworkState) {
+        self.0.network.send_modify(|policy| {
+            if let Some(policy) = policy {
+                policy.state = state;
+            }
+        });
+    }
+    pub fn set_avoid_metered(&self, avoid_metered: bool) {
+        self.0.network.send_modify(|policy| {
+            if let Some(policy) = policy {
+                policy.avoid_metered = avoid_metered;
+            }
+        });
     }
     pub fn find_duplicate(
         &self,
@@ -660,19 +698,101 @@ impl Queue {
         }
     }
     async fn run(&self, id: &str, mut control: mpsc::Receiver<Control>) -> io::Result<()> {
-        let _permit = tokio::select! {
-            slot=self.0.slots.acquire()=>slot,
-            request=control.recv()=>{self.stop_state(id,request)?;return Ok(());}
-        };
-        self.check_space()?;
         let item = self
             .items()
             .into_iter()
             .find(|v| v.id == id)
             .ok_or_else(|| io::Error::other("download not found"))?;
         if let Job::Conversion { target } = &item.job {
-            return self.run_conversion(id, target, _permit, control).await;
+            let permit = tokio::select! {
+                slot=self.0.slots.acquire()=>slot,
+                request=control.recv()=>{self.stop_state(id,request)?;return Ok(());}
+            };
+            self.check_space()?;
+            return self.run_conversion(id, target, permit, control).await;
         }
+        let mut network = self.0.network.subscribe();
+        loop {
+            let Some(permit) = self.download_permit(id, &mut control, &mut network).await? else {
+                return Ok(());
+            };
+            self.check_space()?;
+            if self
+                .run_download(id, &item, &mut control, &mut network, permit)
+                .await?
+            {
+                return Ok(());
+            }
+        }
+    }
+    async fn download_permit(
+        &self,
+        id: &str,
+        control: &mut mpsc::Receiver<Control>,
+        network: &mut watch::Receiver<Option<NetworkPolicy>>,
+    ) -> io::Result<Option<Permit>> {
+        loop {
+            let reason = network
+                .borrow_and_update()
+                .and_then(NetworkPolicy::waiting_key);
+            if let Some(reason) = reason {
+                self.waiting_state(id, Some(reason))?;
+                tokio::select! {
+                    changed=network.changed()=>changed.map_err(|_|io::Error::other("network_status_unknown"))?,
+                    request=control.recv()=>{self.stop_state(id,request)?;return Ok(None);}
+                }
+                continue;
+            }
+            self.waiting_state(id, None)?;
+            let permit = tokio::select! {
+                slot=self.0.slots.acquire()=>slot,
+                changed=network.changed()=>{changed.map_err(|_|io::Error::other("network_status_unknown"))?;continue;},
+                request=control.recv()=>{self.stop_state(id,request)?;return Ok(None);}
+            };
+            if network
+                .borrow_and_update()
+                .and_then(NetworkPolicy::waiting_key)
+                .is_some()
+            {
+                drop(permit);
+                continue;
+            }
+            return Ok(Some(permit));
+        }
+    }
+    fn waiting_state(&self, id: &str, message: Option<&str>) -> io::Result<()> {
+        let unchanged = {
+            let items = self
+                .0
+                .items
+                .lock()
+                .map_err(|_| io::Error::other("queue unavailable"))?;
+            let item = items
+                .iter()
+                .find(|item| item.id == id)
+                .ok_or_else(|| io::Error::other("download not found"))?;
+            item.state == State::Queued && item.message.as_deref() == message
+        };
+        if unchanged {
+            return Ok(());
+        }
+        self.change(
+            id,
+            |item| {
+                item.state = State::Queued;
+                item.message = message.map(str::to_owned);
+            },
+            true,
+        )
+    }
+    async fn run_download(
+        &self,
+        id: &str,
+        item: &Download,
+        control: &mut mpsc::Receiver<Control>,
+        network: &mut watch::Receiver<Option<NetworkPolicy>>,
+        _permit: Permit,
+    ) -> io::Result<bool> {
         let work = self.0.stage.join(id);
         let url = web_url(&item.url).ok_or_else(|| io::Error::other("invalid_url"))?;
         fs::create_dir_all(&work)?;
@@ -713,7 +833,11 @@ impl Queue {
         let mut reading = true;
         let status = loop {
             tokio::select! {
-                request=control.recv()=>{child.cancel().await?;self.stop_state(id,request)?;return Ok(());},
+                request=control.recv()=>{child.cancel().await?;self.stop_state(id,request)?;return Ok(true);},
+                changed=network.changed()=>{
+                    changed.map_err(|_|io::Error::other("network_status_unknown"))?;
+                    if network.borrow_and_update().and_then(NetworkPolicy::waiting_key).is_some(){child.cancel().await?;return Ok(false);}
+                },
                 line=rx.recv(),if reading=>match line {
                     Some(line)=>{
                         if let Ok(progress)=serde_json::from_str::<serde_json::Value>(&line){
@@ -776,7 +900,8 @@ impl Queue {
                 item.pending_publication = None;
             },
             true,
-        )
+        )?;
+        Ok(true)
     }
     async fn run_conversion(
         &self,

@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 20:48 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 20:54 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Política de conexión conectada al inicio/ajuste/cola: espera sin ocupar huecos, detiene transferencia al pasar a red restringida y conserva parciales. Conversiones locales independientes. Tres integraciones con red simulada y dos pruebas UI de mensajes/anuncios; -Shell final: 197 Rust, 15 nativas, 44 UI, 12 herramientas y release/PE correctos. docs/evidence/M4-M5-POLITICA-RED.md. No se cambió la red real; reintento de errores aún pendiente.
 
 - Adaptador Windows de conexión/coste de solo lectura ejecutado: estado no medido y suscripción retirada; estados desconocidos/restricciones diferenciados con pruebas. Features del windows existente, cero paquetes nuevos, lock idéntico y mismos avisos verificados. check.ps1 -Shell: 194 Rust, 15 nativas, 42 UI, 12 herramientas; release/PE correctos. docs/evidence/M4-LECTURA-RED-WINDOWS.md. Falta conectar a cola/servicios/reintentos.
 

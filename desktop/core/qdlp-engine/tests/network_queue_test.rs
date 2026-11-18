@@ -1,0 +1,173 @@
+use qdlp_core::{connectivity::NetworkState, media::Quality};
+use qdlp_engine::{
+    conversion::SelectedInput,
+    queue::{Queue, State},
+};
+use std::{path::PathBuf, time::Duration};
+mod common;
+#[tokio::test]
+async fn an_active_download_stops_on_metered_cost_and_resumes_its_retained_partial() {
+    let root = common::directory("network-active");
+    let queue = open(&root);
+    queue.configure_network(true, NetworkState::Unmetered);
+    let id = queue
+        .enqueue("https://fixture.invalid/policy-active", Quality::default())
+        .unwrap();
+    let work = root.join("state/work").join(&id);
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !work.join("Synthetic.part").is_file() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    queue.update_network(NetworkState::Metered);
+    wait_for(&queue, &id, State::Queued, Some("waiting_unmetered")).await;
+    assert_eq!(queue.in_use(), 0);
+    assert_eq!(
+        std::fs::read(work.join("Synthetic.part")).unwrap(),
+        b"synthetic retained partial"
+    );
+    assert_eq!(
+        std::fs::read_to_string(work.join("attempts.json")).unwrap(),
+        "1"
+    );
+    queue.update_network(NetworkState::Unmetered);
+    wait_for(&queue, &id, State::Done, None).await;
+    queue.shutdown().await;
+    let output = queue.items()[0].output.clone().unwrap();
+    assert_eq!(
+        std::fs::read(output.path).unwrap(),
+        b"synthetic retained partial"
+    );
+    assert_eq!(
+        std::fs::read_to_string(work.join("attempts.json")).unwrap(),
+        "2"
+    );
+}
+fn open(root: &std::path::Path) -> Queue {
+    let engine = PathBuf::from(env!("CARGO_BIN_EXE_fake-engine"));
+    Queue::open_with_conversion(
+        root.join("state"),
+        root.join("outputs"),
+        engine.clone(),
+        engine.clone(),
+        engine,
+        1,
+    )
+    .unwrap()
+}
+async fn wait_for(queue: &Queue, id: &str, state: State, message: Option<&str>) {
+    let mut changes = queue.subscribe();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if queue.items().iter().any(|row| {
+                row.id == id
+                    && row.state == state
+                    && (message.is_none() || row.message.as_deref() == message)
+            }) {
+                return;
+            }
+            let _ = changes.recv().await;
+        }
+    })
+    .await
+    .unwrap();
+}
+#[tokio::test]
+async fn blocked_downloads_leave_slots_for_local_work_and_wake_on_policy_changes() {
+    let root = common::directory("network-queue");
+    let queue = open(&root);
+    queue.configure_network(true, NetworkState::Offline);
+    let download = queue
+        .enqueue("https://fixture.invalid/trim", Quality::default())
+        .unwrap();
+    wait_for(&queue, &download, State::Queued, Some("waiting_connection")).await;
+    assert_eq!(queue.in_use(), 0);
+    assert!(!root.join("state/work").join(&download).exists());
+    let source = root.join("Synthetic.mp4");
+    std::fs::write(
+        &source,
+        include_bytes!("../../../spec/vectors/local-media.json"),
+    )
+    .unwrap();
+    let local = queue
+        .enqueue_conversion(
+            SelectedInput::from_native_selection(&source).unwrap(),
+            "a-mp3-192",
+        )
+        .unwrap();
+    wait_for(&queue, &local, State::Done, None).await;
+    queue.update_network(NetworkState::Metered);
+    wait_for(&queue, &download, State::Queued, Some("waiting_unmetered")).await;
+    queue.update_network(NetworkState::CostUnknown);
+    wait_for(
+        &queue,
+        &download,
+        State::Queued,
+        Some("network_cost_unknown"),
+    )
+    .await;
+    queue.update_network(NetworkState::Unknown);
+    wait_for(
+        &queue,
+        &download,
+        State::Queued,
+        Some("network_status_unknown"),
+    )
+    .await;
+    queue.set_avoid_metered(false);
+    assert_eq!(
+        queue
+            .items()
+            .iter()
+            .find(|row| row.id == download)
+            .unwrap()
+            .state,
+        State::Queued
+    );
+    queue.update_network(NetworkState::CostUnknown);
+    wait_for(&queue, &download, State::Done, None).await;
+    queue.shutdown().await;
+    assert_eq!(queue.items().len(), 2);
+}
+#[tokio::test]
+async fn cancel_pause_and_shutdown_during_network_wait_never_restart_after_events() {
+    let root = common::directory("network-control");
+    let queue = open(&root);
+    queue.configure_network(true, NetworkState::Metered);
+    let canceled = queue
+        .enqueue("https://fixture.invalid/trim", Quality::default())
+        .unwrap();
+    let paused = queue
+        .enqueue("https://fixture.invalid/trim", Quality::default())
+        .unwrap();
+    wait_for(&queue, &canceled, State::Queued, Some("waiting_unmetered")).await;
+    wait_for(&queue, &paused, State::Queued, Some("waiting_unmetered")).await;
+    queue.cancel(&canceled).await.unwrap();
+    queue.pause(&paused).await.unwrap();
+    queue.shutdown().await;
+    queue.update_network(NetworkState::Unmetered);
+    assert_eq!(
+        queue
+            .items()
+            .iter()
+            .find(|row| row.id == canceled)
+            .unwrap()
+            .state,
+        State::Canceled
+    );
+    assert_eq!(
+        queue
+            .items()
+            .iter()
+            .find(|row| row.id == paused)
+            .unwrap()
+            .state,
+        State::Paused
+    );
+    assert_eq!(queue.in_use(), 0);
+    queue.resume(&paused).unwrap();
+    wait_for(&queue, &paused, State::Done, None).await;
+    queue.shutdown().await;
+}
