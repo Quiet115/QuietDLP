@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 12:46 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 14:45 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control GUI 14:45: Sebas autorizó la apertura y la ventana real ya se abrió con datos aislados. Descarga local por teclado/progreso/historial, SHA idéntico al vídeo generado, pausa, idioma ES, cierre y reapertura con datos/archivo intactos comprobados. M1-M2-VENTANA-REAL.md. Espaciado señalado por Sebas corregido: etiquetas sobre campos, separación 6 px y botones alineados; revisado en la app real, 78 UI/lint/release/PE correctos (M5-ESPACIADO-BARRA.md). No hay permiso de apertura pendiente; M1/M2 siguen abiertos por verificaciones restantes, instalador y E1 forzado, no por la antigua caducidad. Tamaño mínimo/Narrator/200 % y memoria total pendientes; posible recorte de estado en filas por revisar. M3 cerrado (1 de 9); retomar foco M4 después de este bloque GUI solicitado.
 
 Control M4 12:46: entrega de pendientes a cola con recibos durables por página/enlace, sin adoptar trabajos manuales ni duplicar/reiniciar recibos al reconciliar un guardado fallido. Counter avanza con la confirmación; siete integraciones nuevas, fallo de disco/reinicio/concurrencia/opciones/ocultación/corrupción comprobados. -Shell 273 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-ENTREGA-SEGUIDOS.md. Todavía sin Services/IPC/UI/sondeo/scheduler; Gallery aplazado antes de marcar visto. Foco M4, M3 cerrado (1 de 9); instalador anterior.
 
@@ -107,7 +109,7 @@ Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior l
   - M8: Tauri recorre todo frontendDist, incluido ui/tests; comprobar y limitar los assets de producto. Lectura de código, no inspección del paquete final aún.
   - M7: inventory.mjs sobrescribe los estados curados de features.csv si se vuelve a ejecutar; protegerlos antes de usarlo de nuevo. Detectado por lectura, no se ejecutó sobre la matriz actual.
 - Por probar o revisar:
-  - Entornos limpios para reproducibilidad; instalar/upgrade/uninstall y ventana siguen aplazados por la autorización pendiente.
+  - Entornos limpios para reproducibilidad e instalación/upgrade/uninstall pendientes. La ventana ya está autorizada y el recorrido inicial pasó; faltan demás pruebas GUI, sin reutilizar el bloqueo antiguo.
 
 ## Registro de controles
 Tipo: A = Aclaración, P = Pausa. En el modo continuo (ver `docs/ENCARGO-CODEX.md`) no hay pausas: cada hito deja un informe y se sigue, salvo parada dura.
@@ -115,7 +117,7 @@ Tipo: A = Aclaración, P = Pausa. En el modo continuo (ver `docs/ENCARGO-CODEX.m
 | --- | --- | --- | --- | --- |
 
 ## Siguiente paso
-M3 cerrado. Siguiente foco M4: revisar pruebas de fallo/almacenes/cola y completar fichas independientes. M1/M2 y M5–M9 abiertos. La apertura visual caducó por autorización: no cerrar los recorridos nativos ni el instalador sin ejecutarlos.
+M3 cerrado. Siguiente foco M4: revisar pruebas de fallo/almacenes/cola y completar fichas independientes. M1/M2 y M5–M9 abiertos. Apertura GUI autorizada y recorrido inicial ejecutado el 2026-11-18 (M1-M2-VENTANA-REAL). No cerrar los recorridos restantes ni el instalador sin ejecutarlos.
 
 ## Inferencias y cobertura actual (2026-11-16)
 

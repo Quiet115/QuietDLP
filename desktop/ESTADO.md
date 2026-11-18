@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 12:46 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 14:45 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control GUI 14:45: Sebas autorizó la apertura y la ventana real ya se abrió con datos aislados. Descarga local por teclado/progreso/historial, SHA idéntico al vídeo generado, pausa, idioma ES, cierre y reapertura con datos/archivo intactos comprobados. M1-M2-VENTANA-REAL.md. Espaciado señalado por Sebas corregido: etiquetas sobre campos, separación 6 px y botones alineados; revisado en la app real, 78 UI/lint/release/PE correctos (M5-ESPACIADO-BARRA.md). No hay permiso de apertura pendiente; M1/M2 siguen abiertos por verificaciones restantes, instalador y E1 forzado, no por la antigua caducidad. Tamaño mínimo/Narrator/200 % y memoria total pendientes; posible recorte de estado en filas por revisar. M3 cerrado (1 de 9); retomar foco M4 después de este bloque GUI solicitado.
 
 - Control M4 12:46: entrega de pendientes a cola con recibos durables por página/enlace, sin adoptar trabajos manuales ni duplicar/reiniciar recibos al reconciliar un guardado fallido. Counter avanza con la confirmación; siete integraciones nuevas, fallo de disco/reinicio/concurrencia/opciones/ocultación/corrupción comprobados. -Shell 273 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-ENTREGA-SEGUIDOS.md. Todavía sin Services/IPC/UI/sondeo/scheduler; Gallery aplazado antes de marcar visto. Foco M4, M3 cerrado (1 de 9); instalador anterior.
 
@@ -146,11 +148,11 @@ Actualizado el 2026-11-18, 12:46 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 | Hito | Estado y criterio todavía pendiente |
 | --- | --- |
-| M1 | Parcial: IPC de instancia única, identidad de pruebas y parser del protocolo comprobados sin WebViews. Faltan V1 visual; V2 registro OS del protocolo, bandeja/avisos y ventana/instalación/rendimiento; vías de sesión V5 y avisos/licencias V6. V3 recomendado con evidencia y límites; firma de prueba V4 comprobada. |
-| M2 | Parcial: motor/cola/historial probados sin UI; falta recorrido real, cierre forzado sobre app y prueba del instalador. |
+| M1 | Parcial: IPC/identidad/parser y apertura real con descarga local, teclado y persistencia comprobados; GUI autorizada (M1-M2-VENTANA-REAL). Faltan V1/E1 forzado en app, V2 registro OS/bandeja/avisos/instalación/rendimiento completo, sesiones V5 y avisos/licencias V6. V3 recomendado con límites; firma de prueba V4 comprobada. |
+| M2 | Parcial: recorrido real de ventana con vídeo generado, progreso/historial, pausa y persistencia tras reinicio comprobados en carpeta aislada. Falta E1 de cierre forzado/reanudación sobre la app y prueba del instalador; M1-M2-VENTANA-REAL.md. |
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, espacio, Papelera, cadena multimedia, galería, seguimiento y pruebas de fallo integradas. |
-| M5 | Parcial: diálogos/funciones pendientes y recorrido completo de teclado y 5 000 filas en la app real. |
+| M5 | Parcial: barra de etiquetas corregida y revisada en ventana real; teclado del flujo inicial y detalles/pausa comprobados. Faltan diálogos/funciones, recorrido completo, tamaño mínimo/200 %, revisión del posible recorte de estado y 5 000 filas en la app real. |
 | M6 | Parcial: ampliar ajustes, perfiles, actualización, comentarios, funciones/acerca de; lista del estándar completa. |
 | M7 | Abierto: QA real, caos, paridad 100 %, Narrator/200 % y medidas de rendimiento. |
 | M8 | Abierto: revisión de seguridad y requisitos, avisos/licencias finales y documentación de producto. |
@@ -168,7 +170,7 @@ Actualizado el 2026-11-18, 12:46 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 ## Siguiente trabajo ejecutable
 
-M3 cerrado. Foco único M4: seguir la lista docs/M4-CIERRE-PENDIENTES.md; persistencia y entrega idempotente de seguidos ya probadas. Próximo: sondeo acotado/cancelable y planificador, después ejecutor de galería/sesiones y cadena multimedia restante. Aplazar GUI/TLS/layout/limpieza bloqueados y continuar lo independiente; no abrir fichas de otros hitos mientras M4 avance. Revisar el intercambio de Claude antes de cada bloque grande. Las dos reanudaciones solicitadas ya se ejecutaron; la segunda programación de un solo uso se retiró tras consumirse.
+M3 cerrado. Foco único M4: seguir la lista docs/M4-CIERRE-PENDIENTES.md; persistencia y entrega idempotente de seguidos ya probadas. Próximo: sondeo acotado/cancelable y planificador, después ejecutor de galería/sesiones y cadena multimedia restante. GUI autorizada: realizar sus verificaciones pendientes. Aplazar TLS/layout/limpieza bloqueados y continuar lo independiente; no abrir fichas de otros hitos mientras M4 avance. Revisar el intercambio de Claude antes de cada bloque grande. Las dos reanudaciones solicitadas ya se ejecutaron; la segunda programación de un solo uso se retiró tras consumirse.
 
 - Control 2026-11-18 01:07 Bogotá: catálogo local Windows conectado a nombres ingleses de subtítulos, con respaldo puro y códigos originales intactos. Ejemplo OS y regresiones correctos; sin paquetes/lock/avisos nuevos. -Shell 216 Rust ordinarias/19 nativas/69 UI/12 herramientas/release/PE. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md. Sin ventana, instalador previo y nueve hitos abiertos.
 
