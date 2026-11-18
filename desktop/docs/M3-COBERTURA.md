@@ -1,0 +1,17 @@
+# M3 · Correspondencia de casos Android y Windows
+
+Registro parcial del 2026-11-18, 01:36 Bogotá. No cierra M3 ni acredita paridad de interfaz/motores.
+
+`spec/android-case-map.json` enumera las 45 clases de prueba Kotlin y sus 320 funciones, incluidas anotaciones completas y nombres entre backticks. Cada archivo conserva el SHA-256 de los bytes de la referencia Android. Cada caso revisado lleva una decisión y referencias concretas a pruebas Windows; el resto queda explícitamente pendiente. No se equipara una función de prueba Rust con una función Kotlin: una prueba agrupada puede cubrir varios casos, pero hay que contrastar sus aserciones.
+
+Estado de esta tanda: 47 casos portados, 42 adaptados, siete no aplicables y 224 pendientes de revisar. Cero huecos abiertos registrados en los casos ya revisados no significa que los pendientes carezcan de huecos. Se revisaron AudioOptions, DownloadMode, QualityLevel, FileNameTemplate, FolderName, ConcurrencyGate, FreeSpace, CoverOptions, MusicNaming, SponsorBlock, FfmpegOutput, TrimRange, MediaProbe, ProfilePhoto y SiteKeys. Los siete no aplicables pertenecen a orientación/disposición y permisos del teléfono; la disposición y las integraciones Windows siguen teniendo sus propias puertas en M5/M7.
+
+Adaptaciones relevantes: Option sustituye null; los permisos de concurrencia usan RAII y no permiten doble liberación; el motor implementa la espera sobre try_acquire; Windows cuenta UTF-16 para nombres y limita simultaneidad a ocho; distingue espacio desconocido; los argumentos son vectores planos. Los casos puros de rutas de perfil, claves sintéticas y SponsorBlock no prueban descargas de galería, cuentas o solicitudes reales de ese servicio.
+
+La comparación detectó que faltaba el diagnóstico portátil de espacio restante. Se reprodujo en rojo por función ausente, se añadió con el negativo acotado a cero y pasó. El texto inglés es dato de compatibilidad del núcleo; la interfaz sigue usando recursos EN/ES. También se portaron todos los literales de FolderName/MediaProbe y el error de enlazador, y se reforzaron valores exactos de nivel/calidad, ids de modos únicos/ida-vuelta, orden de metadatos musicales y gramática de opciones de portada. Las pruebas nuevas de funciones ya implementadas se ejecutaron sin afirmar que hubieran reproducido un fallo de producto.
+
+Comprobaciones ejecutadas: tools/check.ps1 -Shell con 221 Rust ordinarias, 19 nativas, 71 UI y 12 herramientas, más release/PE. Después de ampliar únicamente pruebas/vectores: check base completo con 222 Rust ordinarias, 71 UI y 12 herramientas, formato/Clippy/sintaxis correctos; no se repitió la compilación nativa sin cambios de producto. Evidencias ignoradas m3-first-audit.log, m3-audit-check.log y m3-audit-extended-check.log.
+
+`node tools/audit-android-cases.mjs` comprueba inventario, hashes y existencia de referencias y devuelve complete=false. `--require-complete` devolvió código 1, como corresponde a una matriz incompleta. Ese verificador no ejecuta pruebas, no interpreta su significado y no sustituye esta revisión manual ni la suite. Las modificaciones futuras de archivos Kotlin invalidan sus hashes y requieren volver a contrastar los casos afectados.
+
+Siguiente paso: continuar las 224 revisiones pendientes, empezando por subtítulos/storyboard, listas/seguimiento/historial y errores; registrar diferencias reales y corregirlas antes de cerrar M3. No se ha abierto ventana, instalado, firmado ni publicado. Instalador anterior, límites de permiso vigentes.

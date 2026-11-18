@@ -38,3 +38,7 @@ Subtítulos dentro de MP4/MKV y capítulos dentro del vídeo ya conectados y pro
 ## Catálogo Windows posterior (01:07 Bogotá)
 
 La integración Windows ahora consulta el catálogo del sistema para nombres ingleses; el núcleo conserva un respaldo portátil. Idiomas/regiones y códigos inválidos comprobados en pruebas y ejemplo OS: evidence/M3-M4-IDIOMAS-SUBTITULOS.md. Corrige la limitación histórica de doce idiomas de la integración. Sidecars y división siguen pendientes.
+
+## Auditoría global iniciada (2026-11-18 01:36 Bogotá)
+
+M3-COBERTURA.md y spec/android-case-map.json conservan 320 casos de 45 clases con decisiones por caso, hashes y referencias. Esta tanda revisó 96: 47 portados, 42 adaptados y siete no aplicables; 224 siguen pendientes. El verificador estricto impide declarar cierre. Incluye corrección roja/verde del diagnóstico de espacio restante y ampliación de casos de nombres/medios.

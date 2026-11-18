@@ -1,5 +1,16 @@
 use qdlp_core::gate::{Gate, Space, format_bytes, space_status};
 #[test]
+fn kotlin_space_message_keeps_the_remaining_size_and_clamps_negative_values() {
+    assert_eq!(
+        qdlp_core::gate::space_message(50 * 1024 * 1024),
+        "Not enough free space (50 MB left). Free some up and retry."
+    );
+    assert_eq!(
+        qdlp_core::gate::space_message(-5),
+        "Not enough free space (0 MB left). Free some up and retry."
+    );
+}
+#[test]
 fn kotlin_gate_limit_and_drop_while_running() {
     let g = Gate::new(5);
     let a = g.try_acquire().unwrap();

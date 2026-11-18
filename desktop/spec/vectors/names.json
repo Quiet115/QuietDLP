@@ -10,5 +10,5 @@
   ["../x\\y%(id)s{title}","..xy(id)s%(title).100B","..xy(id)sMy video"]
  ],
  "reserved":["CON","nul.txt","COM1","LPT9.mp4","COM¹.mp4","LPT².mp3","com³.wav"],
- "labels":[["audio","best",0,0,"Audio (original)"],["audio","flac",0,0,"Audio FLAC"],["audio","opus",192,0,"Audio OPUS 192k"],["video","m4a",0,720,"Video 720p"],["video","m4a",0,0,"Video (best quality)"],["photo","m4a",0,0,"Photos"]]
+ "labels":[["audio","best",0,0,"Audio (original)"],["audio","flac",0,0,"Audio FLAC"],["audio","opus",192,0,"Audio OPUS 192k"],["video","m4a",0,720,"Video 720p"],["video","m4a",0,0,"Video (best quality)"],["photo","m4a",0,0,"Photos"],["audio","mp3",128,0,"Audio MP3 128k"],["audio","m4a",0,0,"Audio M4A"]]
 }

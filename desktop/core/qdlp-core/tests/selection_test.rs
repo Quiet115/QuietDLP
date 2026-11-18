@@ -50,6 +50,22 @@ fn kotlin_quality_levels_and_audio_options() {
             assert_eq!(simple_level(&level_quality(level, kind)), level);
         }
     }
+    assert_eq!(
+        level_quality("medium", Kind::Video),
+        Quality {
+            height: 720,
+            ..Default::default()
+        }
+    );
+    assert_eq!(
+        level_quality("low", Kind::Audio),
+        Quality {
+            kind: Kind::Audio,
+            height: 0,
+            audio_format: "mp3".into(),
+            audio_bitrate: 128
+        }
+    );
     for (fmt, rate, expected) in [
         ("flac", 0, "high"),
         ("mp3", 320, "high"),
@@ -71,6 +87,17 @@ fn kotlin_quality_levels_and_audio_options() {
 fn kotlin_modes_keep_all_audio_options_and_legacy_keys() {
     let modes = download_modes();
     assert_eq!(modes.len(), 15);
+    assert_eq!(
+        modes
+            .iter()
+            .map(|(key, _)| key)
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        modes.len()
+    );
+    for (key, quality) in &modes {
+        assert_eq!(mode_quality(key), Some(quality.clone()));
+    }
     let audio: Vec<_> = modes
         .iter()
         .filter_map(|(_, q)| q.as_ref().filter(|q| q.kind == Kind::Audio))

@@ -92,6 +92,13 @@ fn kotlin_ffmpeg_duration_progress_and_error_lines() {
         "Unknown encoder 'libfoo'"
     );
     assert_eq!(ffmpeg_error(&["frame=0", "progress=end"]), "ffmpeg failed");
+    assert_eq!(
+        ffmpeg_error(&[
+            r#"CANNOT LINK EXECUTABLE "/data/app/~~x==/com.quietdlp.app-y==/lib/arm64/libffmpeg.so": library "libc++_shared.so" not found: needed by /a/librubberband.so"#,
+            " "
+        ]),
+        r#"Can't start ffmpeg: library "libc++_shared.so" not found: needed by /a/librubberband.so"#
+    );
     assert_eq!(ffmpeg_error(&[&"x".repeat(500)]).len(), 200);
 }
 #[test]

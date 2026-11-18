@@ -59,3 +59,10 @@ pub fn format_bytes(bytes: u64) -> String {
         format!("{} MB", bytes / (1 << 20))
     }
 }
+/// Portable diagnostic text from Android. Desktop controls use localized resources.
+pub fn space_message(bytes: i64) -> String {
+    format!(
+        "Not enough free space ({} left). Free some up and retry.",
+        format_bytes(bytes.max(0) as u64)
+    )
+}

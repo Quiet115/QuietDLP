@@ -15,13 +15,31 @@ fn kotlin_templates_and_previews_share_the_same_cleaning() {
     }
     for (_, template) in TEMPLATE_PRESETS {
         assert!(!filename_template(template).contains(['{', '}']));
+        assert!(filename_template(template).contains("%(title)"));
     }
+    assert_eq!(filename_template("   "), "%(title).100B");
     assert_eq!(sanitize_template(&"x".repeat(500)).len(), 80);
     assert!(folder_name(&"🎵".repeat(50)).encode_utf16().count() <= 40);
     assert!(sanitize_template(&"🎵".repeat(100)).encode_utf16().count() <= 80);
     assert_eq!(TOKEN_PATTERN, r"\{([a-z]+)\}");
     assert_eq!(filename_preview(""), "My video");
     assert_eq!(filename_template("{id}"), "%(id)s");
+}
+#[test]
+fn kotlin_folder_names_preserve_normal_names_and_bound_junk_or_long_input() {
+    for (input, expected) in [
+        ("QuietDLP", "QuietDLP"),
+        ("  Mis descargas 2026 ", "Mis descargas 2026"),
+        ("a/b", "ab"),
+        ("a:b*c?", "abc"),
+        ("..x..", "x"),
+        ("", "QuietDLP"),
+        ("   ", "QuietDLP"),
+        ("///", "QuietDLP"),
+    ] {
+        assert_eq!(folder_name(input), expected);
+    }
+    assert_eq!(folder_name(&"x".repeat(100)).len(), 40);
 }
 #[test]
 fn all_windows_reserved_device_names_are_guarded() {

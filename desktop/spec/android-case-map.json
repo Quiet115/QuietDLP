@@ -1,0 +1,3081 @@
+{
+  "format": 1,
+  "sourceVersion": "Android 0.5.2, checkout local de referencia; los hashes fijan los archivos inspeccionados.",
+  "files": [
+    {
+      "source": "data/AppOrientationTest.kt",
+      "sourceSha256": "838f38641c7248c58454bc1c2d546de6ca147a08701383ad6370de8f572e7935",
+      "cases": [
+        {
+          "name": "keysRoundTripAndUnknownMeansAuto",
+          "status": "not_applicable",
+          "note": "Ajuste y umbral de disposición específicos del teléfono. Windows usa ventana redimensionable y su propio diseño; su QA de escala/disposición sigue exigida en M5/M7.",
+          "checks": []
+        },
+        {
+          "name": "twoColumnsOnlyOnWideScreens",
+          "status": "not_applicable",
+          "note": "Ajuste y umbral de disposición específicos del teléfono. Windows usa ventana redimensionable y su propio diseño; su QA de escala/disposición sigue exigida en M5/M7.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/AudioOptionsTest.kt",
+      "sourceSha256": "3d9cd0446d84cbe13e682360ff8d140571db80e0a08836cbe456d696c12da2b4",
+      "cases": [
+        {
+          "name": "betterQualityComesFirst",
+          "status": "ported",
+          "note": "Orden, formato/tasa, modos y argumentos en Rust; etiquetas y descripciones EN/ES en el modelo UI.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order"
+            },
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates"
+            },
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "all eleven native audio choices keep rates groups and translated descriptions"
+            }
+          ]
+        },
+        {
+          "name": "withinAFormatHigherBitrateComesFirst",
+          "status": "ported",
+          "note": "Orden, formato/tasa, modos y argumentos en Rust; etiquetas y descripciones EN/ES en el modelo UI.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order"
+            },
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates"
+            },
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "all eleven native audio choices keep rates groups and translated descriptions"
+            }
+          ]
+        },
+        {
+          "name": "everyOptionIsValidAndUnique",
+          "status": "ported",
+          "note": "Orden, formato/tasa, modos y argumentos en Rust; etiquetas y descripciones EN/ES en el modelo UI.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order"
+            },
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates"
+            },
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "all eleven native audio choices keep rates groups and translated descriptions"
+            }
+          ]
+        },
+        {
+          "name": "groupsFollowTheTierOrderAndHaveNoGaps",
+          "status": "ported",
+          "note": "Orden, formato/tasa, modos y argumentos en Rust; etiquetas y descripciones EN/ES en el modelo UI.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order"
+            },
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates"
+            },
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "all eleven native audio choices keep rates groups and translated descriptions"
+            }
+          ]
+        },
+        {
+          "name": "savedChoicesMapToAnOption",
+          "status": "ported",
+          "note": "Orden, formato/tasa, modos y argumentos en Rust; etiquetas y descripciones EN/ES en el modelo UI.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order"
+            },
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates"
+            },
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "all eleven native audio choices keep rates groups and translated descriptions"
+            }
+          ]
+        },
+        {
+          "name": "builtInModesStillExist",
+          "status": "ported",
+          "note": "Orden, formato/tasa, modos y argumentos en Rust; etiquetas y descripciones EN/ES en el modelo UI.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order"
+            },
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates"
+            },
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "all eleven native audio choices keep rates groups and translated descriptions"
+            }
+          ]
+        },
+        {
+          "name": "ytDlpOptionsKeepTheSourceWhenPossible",
+          "status": "ported",
+          "note": "Orden, formato/tasa, modos y argumentos en Rust; etiquetas y descripciones EN/ES en el modelo UI.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order"
+            },
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates"
+            },
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "all eleven native audio choices keep rates groups and translated descriptions"
+            }
+          ]
+        },
+        {
+          "name": "qualityLabelsReadWell",
+          "status": "ported",
+          "note": "Orden, formato/tasa, modos y argumentos en Rust; etiquetas y descripciones EN/ES en el modelo UI.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order"
+            },
+            {
+              "file": "core/qdlp-core/tests/audio_test.rs",
+              "test": "kotlin_audio_arguments_keep_m4a_when_available_and_preserve_explicit_rates"
+            },
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "all eleven native audio choices keep rates groups and translated descriptions"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/ConcurrencyGateTest.kt",
+      "sourceSha256": "0d4d45c5c32d40e00e802cba80a0f48841a733d68dd00ccd16079a1bdbf450f1",
+      "cases": [
+        {
+          "name": "letsInOnlyAsManyAsTheLimit",
+          "status": "adapted",
+          "note": "Permiso RAII en lugar de release manual: no permite doble liberación. try_acquire devuelve None; la espera vive en el motor. usize no representa límites negativos; 0 pasa a 1 y Windows acota a 8.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_gate_limit_and_drop_while_running"
+            },
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_gate_only_allows_limit_and_drop_releases_exactly_once"
+            }
+          ]
+        },
+        {
+          "name": "limitCanDropWhileRunning",
+          "status": "adapted",
+          "note": "Permiso RAII en lugar de release manual: no permite doble liberación. try_acquire devuelve None; la espera vive en el motor. usize no representa límites negativos; 0 pasa a 1 y Windows acota a 8.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_gate_limit_and_drop_while_running"
+            },
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_gate_only_allows_limit_and_drop_releases_exactly_once"
+            }
+          ]
+        },
+        {
+          "name": "limitNeverGoesBelowOne",
+          "status": "adapted",
+          "note": "Permiso RAII en lugar de release manual: no permite doble liberación. try_acquire devuelve None; la espera vive en el motor. usize no representa límites negativos; 0 pasa a 1 y Windows acota a 8.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_gate_limit_and_drop_while_running"
+            },
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_gate_only_allows_limit_and_drop_releases_exactly_once"
+            }
+          ]
+        },
+        {
+          "name": "releasingTooMuchDoesNotGoNegative",
+          "status": "adapted",
+          "note": "Permiso RAII en lugar de release manual: no permite doble liberación. try_acquire devuelve None; la espera vive en el motor. usize no representa límites negativos; 0 pasa a 1 y Windows acota a 8.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_gate_limit_and_drop_while_running"
+            },
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_gate_only_allows_limit_and_drop_releases_exactly_once"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/ConvertTargetsTest.kt",
+      "sourceSha256": "aad4691696920a0c3518a39e6629eb2ce22451fde2e3c53f3b7bd49936f928ed",
+      "cases": [
+        {
+          "name": "idsAndNamesAreUnique",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "everyAudioOptionExceptOriginalCanBeConvertedTo",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "commandsReadTheInputAndWriteTheOutput",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "audioTargetsDropTheVideoAndKeepTags",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "onlyReEncodingTargetsAreSlow",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "menuDependsOnTheFileType",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "warningsMatchWhatReallyHappens",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "outputNamesAreSafe",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/CoverOptionsTest.kt",
+      "sourceSha256": "03cd4ebdc47b456805505c7521ac9bf348e90ae8054541e685726d1013ba743c",
+      "cases": [
+        {
+          "name": "everyAudioFormatTakesACoverExceptWav",
+          "status": "adapted",
+          "note": "Mismos formatos y recorte de portada; argv plano sustituye pares con valores nulos. Ensayos reales de portadas registrados aparte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_cover_format_and_square_options"
+            }
+          ]
+        },
+        {
+          "name": "photosNeverGetACover",
+          "status": "adapted",
+          "note": "Mismos formatos y recorte de portada; argv plano sustituye pares con valores nulos. Ensayos reales de portadas registrados aparte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_cover_format_and_square_options"
+            }
+          ]
+        },
+        {
+          "name": "wavAudioGetsNoOptionsInsteadOfAFailedDownload",
+          "status": "adapted",
+          "note": "Mismos formatos y recorte de portada; argv plano sustituye pares con valores nulos. Ensayos reales de portadas registrados aparte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_cover_format_and_square_options"
+            }
+          ]
+        },
+        {
+          "name": "aVideoCoverEmbedsAJpgAndKeepsTheFramingOfTheThumbnail",
+          "status": "adapted",
+          "note": "Mismos formatos y recorte de portada; argv plano sustituye pares con valores nulos. Ensayos reales de portadas registrados aparte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_cover_format_and_square_options"
+            }
+          ]
+        },
+        {
+          "name": "anAudioCoverIsCroppedToASquare",
+          "status": "adapted",
+          "note": "Mismos formatos y recorte de portada; argv plano sustituye pares con valores nulos. Ensayos reales de portadas registrados aparte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_cover_format_and_square_options"
+            }
+          ]
+        },
+        {
+          "name": "everyOptionWithAValueHasOne",
+          "status": "adapted",
+          "note": "Mismos formatos y recorte de portada; argv plano sustituye pares con valores nulos. Ensayos reales de portadas registrados aparte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_cover_format_and_square_options"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/DownloadModeTest.kt",
+      "sourceSha256": "019f583ce088d142e046541aecd31fa123abe5010ef3516810585ddce4831285",
+      "cases": [
+        {
+          "name": "freshPhoneGetsBestVideo",
+          "status": "adapted",
+          "note": "Mismos presets/ids y compatibilidad; ausencia nullable se representa con Option. No activa descarga automática de Windows.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            }
+          ]
+        },
+        {
+          "name": "directOffMeansAsk",
+          "status": "adapted",
+          "note": "Mismos presets/ids y compatibilidad; ausencia nullable se representa con Option. No activa descarga automática de Windows.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            }
+          ]
+        },
+        {
+          "name": "legacyHeightsAndAudioMapToClosestMode",
+          "status": "adapted",
+          "note": "Mismos presets/ids y compatibilidad; ausencia nullable se representa con Option. No activa descarga automática de Windows.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            }
+          ]
+        },
+        {
+          "name": "keysAreUniqueAndRoundTrip",
+          "status": "adapted",
+          "note": "Mismos presets/ids y compatibilidad; ausencia nullable se representa con Option. No activa descarga automática de Windows.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            }
+          ]
+        },
+        {
+          "name": "everyAudioOptionHasExactlyOneModeInTheSameOrder",
+          "status": "adapted",
+          "note": "Mismos presets/ids y compatibilidad; ausencia nullable se representa con Option. No activa descarga automática de Windows.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            }
+          ]
+        },
+        {
+          "name": "oldSavedKeysStillWork",
+          "status": "adapted",
+          "note": "Mismos presets/ids y compatibilidad; ausencia nullable se representa con Option. No activa descarga automática de Windows.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            }
+          ]
+        },
+        {
+          "name": "qualitiesAreWhatTheLabelsSay",
+          "status": "adapted",
+          "note": "Mismos presets/ids y compatibilidad; ausencia nullable se representa con Option. No activa descarga automática de Windows.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_modes_keep_all_audio_options_and_legacy_keys"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_quality_labels_and_resolution_names_are_compatible_data"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/DuplicatesTest.kt",
+      "sourceSha256": "20b0f68dfa61c0ebf9c3967a9fc3561133e826e9cd9741b718579a04e3986b9f",
+      "cases": [
+        {
+          "name": "youtubeKeepsTheVideoId",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "shortLinkTrackingParamIsIgnored",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "instagramTrackingAndFragmentAndSlashIgnored",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "pathOnlySitesIgnoreAnyQuery",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "differentPostsDiffer",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "findsFinishedDownloadOfSameKindWhoseFileExists",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "activeAndFailedItems",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "multiFilePostNeedsAllFiles",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "hashHidesTheLinkAndMatchesEquivalentLinks",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/ErrorLogTextTest.kt",
+      "sourceSha256": "ff0c64d276254af2a377c17f97322d0cea17ddb31b275acf73c9cfe10511d9c0",
+      "cases": [
+        {
+          "name": "sanitizeDropsSensitiveLines",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "sanitizeStripsQueryAndFragmentFromUrls",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "entryHasHeaderAndFallback",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "appendKeepsOnlyLastEntries",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "appendRespectsByteCap",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "countOfEmpty",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/FeedbackTest.kt",
+      "sourceSha256": "6b05f17528a1bd0eba0ca8b4ca712cbbffbee1cc9b65de83fd25e704ab1b4323",
+      "cases": [
+        {
+          "name": "a bug report opens a new issue with the bug label and only the diagnostic data",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "a suggestion uses the enhancement label",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "characters that would break the link are encoded",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "a body that does not fit is cut instead of failing",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "when something is cut the template goes before the diagnostic data",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "the diagnostic text lists exactly four facts",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/FfmpegOutputTest.kt",
+      "sourceSha256": "9702e6b8ba4af2de3db073e6725e7a3ecf2aceeb57ff42ad58364c8585482459",
+      "cases": [
+        {
+          "name": "readsTheDuration",
+          "status": "ported",
+          "note": "Duraciones/progreso/cotas y mensajes, incluido el literal de error de enlazador Android como compatibilidad de texto.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/processing_test.rs",
+              "test": "kotlin_ffmpeg_duration_progress_and_error_lines"
+            }
+          ]
+        },
+        {
+          "name": "readsTheProgress",
+          "status": "ported",
+          "note": "Duraciones/progreso/cotas y mensajes, incluido el literal de error de enlazador Android como compatibilidad de texto.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/processing_test.rs",
+              "test": "kotlin_ffmpeg_duration_progress_and_error_lines"
+            }
+          ]
+        },
+        {
+          "name": "findsTheCauseOfAnError",
+          "status": "ported",
+          "note": "Duraciones/progreso/cotas y mensajes, incluido el literal de error de enlazador Android como compatibilidad de texto.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/processing_test.rs",
+              "test": "kotlin_ffmpeg_duration_progress_and_error_lines"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/FileNameTemplateTest.kt",
+      "sourceSha256": "832211fb833b465bf7f1b064caeadaa6cd7a24b4e8a1751afc22d01ef25ec85b",
+      "cases": [
+        {
+          "name": "theDefaultKeepsTheTitleAsAlways",
+          "status": "ported",
+          "note": "Literales de tokens, limpieza, presets, patrón escapado, límites UTF-16 y vistas de ejemplo; protección Windows adicional.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            },
+            {
+              "file": "core/qdlp-core/src/names.rs",
+              "test": "kotlin_filename_template_cases"
+            }
+          ]
+        },
+        {
+          "name": "everyPresetBecomesAYtDlpTemplateWithoutLeftoverBraces",
+          "status": "ported",
+          "note": "Literales de tokens, limpieza, presets, patrón escapado, límites UTF-16 y vistas de ejemplo; protección Windows adicional.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            },
+            {
+              "file": "core/qdlp-core/src/names.rs",
+              "test": "kotlin_filename_template_cases"
+            }
+          ]
+        },
+        {
+          "name": "tokensAreTranslated",
+          "status": "ported",
+          "note": "Literales de tokens, limpieza, presets, patrón escapado, límites UTF-16 y vistas de ejemplo; protección Windows adicional.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            },
+            {
+              "file": "core/qdlp-core/src/names.rs",
+              "test": "kotlin_filename_template_cases"
+            }
+          ]
+        },
+        {
+          "name": "unknownMarksAreDroppedAndThePathIsClean",
+          "status": "ported",
+          "note": "Literales de tokens, limpieza, presets, patrón escapado, límites UTF-16 y vistas de ejemplo; protección Windows adicional.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            },
+            {
+              "file": "core/qdlp-core/src/names.rs",
+              "test": "kotlin_filename_template_cases"
+            }
+          ]
+        },
+        {
+          "name": "aNameWithoutTitleOrIdGetsTheIdSoVideosDoNotOverwriteEachOther",
+          "status": "ported",
+          "note": "Literales de tokens, limpieza, presets, patrón escapado, límites UTF-16 y vistas de ejemplo; protección Windows adicional.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            },
+            {
+              "file": "core/qdlp-core/src/names.rs",
+              "test": "kotlin_filename_template_cases"
+            }
+          ]
+        },
+        {
+          "name": "theMarkPatternEscapesBothBracesBecauseAndroidRejectsABareOne",
+          "status": "ported",
+          "note": "Literales de tokens, limpieza, presets, patrón escapado, límites UTF-16 y vistas de ejemplo; protección Windows adicional.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            },
+            {
+              "file": "core/qdlp-core/src/names.rs",
+              "test": "kotlin_filename_template_cases"
+            }
+          ]
+        },
+        {
+          "name": "theLengthIsLimited",
+          "status": "ported",
+          "note": "Literales de tokens, limpieza, presets, patrón escapado, límites UTF-16 y vistas de ejemplo; protección Windows adicional.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            },
+            {
+              "file": "core/qdlp-core/src/names.rs",
+              "test": "kotlin_filename_template_cases"
+            }
+          ]
+        },
+        {
+          "name": "thePreviewUsesAnExampleVideo",
+          "status": "ported",
+          "note": "Literales de tokens, limpieza, presets, patrón escapado, límites UTF-16 y vistas de ejemplo; protección Windows adicional.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            },
+            {
+              "file": "core/qdlp-core/src/names.rs",
+              "test": "kotlin_filename_template_cases"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/FolderNameTest.kt",
+      "sourceSha256": "d313789a08fb05fe30e7e4b6ca6d417f3e8082c48464e4910b5c2196f6e0345a",
+      "cases": [
+        {
+          "name": "keepsNormalNames",
+          "status": "adapted",
+          "note": "Todos los literales Kotlin y límite ASCII de 40; Windows cuenta unidades UTF-16 y no corta emoji.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_folder_names_preserve_normal_names_and_bound_junk_or_long_input"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            }
+          ]
+        },
+        {
+          "name": "removesCharactersNotAllowedInFolders",
+          "status": "adapted",
+          "note": "Todos los literales Kotlin y límite ASCII de 40; Windows cuenta unidades UTF-16 y no corta emoji.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_folder_names_preserve_normal_names_and_bound_junk_or_long_input"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            }
+          ]
+        },
+        {
+          "name": "emptyOrJunkFallsBackToDefault",
+          "status": "adapted",
+          "note": "Todos los literales Kotlin y límite ASCII de 40; Windows cuenta unidades UTF-16 y no corta emoji.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_folder_names_preserve_normal_names_and_bound_junk_or_long_input"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            }
+          ]
+        },
+        {
+          "name": "longNamesAreCut",
+          "status": "adapted",
+          "note": "Todos los literales Kotlin y límite ASCII de 40; Windows cuenta unidades UTF-16 y no corta emoji.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_folder_names_preserve_normal_names_and_bound_junk_or_long_input"
+            },
+            {
+              "file": "core/qdlp-core/tests/names_test.rs",
+              "test": "kotlin_templates_and_previews_share_the_same_cleaning"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/FollowTest.kt",
+      "sourceSha256": "3d6e51e4038b6dc6581bf24c2bf36f8ec40ba8a0d6dd9f800b22de97d28d2c4e",
+      "cases": [
+        {
+          "name": "decimalsAreAllowedBelowOneDayAndWholeDaysAbove",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theIntervalIsNeverShorterThanAndroidAllowsAndBadTextIsRejected",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "labelsAreShortAndPlain",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aPageIsDueWhenItsTimeHasPassed",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theJobWakesAtTheShortestIntervalButNeverMoreThanADay",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "onlyWhatWasNotSeenIsNewAndTheOrderIsKept",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "followedPagesSurviveBeingSavedAsText",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "idsThatCouldPointOutsideTheFollowFolderAreDropped",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "brokenOrOldDataBecomesDefaultsNotACrash",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aChannelWithOneVideoCanBeFollowedEvenThoughItIsNotAPlaylistToPickFrom",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theFollowOriginAndNewMarkSurviveInTheHistory",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aYoutubeChannelWithoutTabFollowsTheVideosTab",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "namesForFollowedPagesAreShort",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "followedPagesTravelInTheBackupWithoutWhatIsPending",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theFollowWifiSettingTravelsInTheBackup",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/FreeSpaceTest.kt",
+      "sourceSha256": "45350b38412d326a36495aa610eb8bed1d7b0843a0fc2fe36d936c5fdc2b8a20",
+      "cases": [
+        {
+          "name": "lowBelowThresholdOnly",
+          "status": "adapted",
+          "note": "Mismos tamaños/umbral y literal diagnóstico con negativos acotados. Windows distingue espacio desconocido y la UI usa recursos EN/ES.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "space_unknown_is_distinct_from_zero_and_sizes_match_kotlin"
+            },
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_space_message_keeps_the_remaining_size_and_clamps_negative_values"
+            }
+          ]
+        },
+        {
+          "name": "formatsSizes",
+          "status": "adapted",
+          "note": "Mismos tamaños/umbral y literal diagnóstico con negativos acotados. Windows distingue espacio desconocido y la UI usa recursos EN/ES.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "space_unknown_is_distinct_from_zero_and_sizes_match_kotlin"
+            },
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_space_message_keeps_the_remaining_size_and_clamps_negative_values"
+            }
+          ]
+        },
+        {
+          "name": "messageIsShortAndNotALoginError",
+          "status": "adapted",
+          "note": "Mismos tamaños/umbral y literal diagnóstico con negativos acotados. Windows distingue espacio desconocido y la UI usa recursos EN/ES.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "space_unknown_is_distinct_from_zero_and_sizes_match_kotlin"
+            },
+            {
+              "file": "core/qdlp-core/tests/gate_test.rs",
+              "test": "kotlin_space_message_keeps_the_remaining_size_and_clamps_negative_values"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/HistoryFilterTest.kt",
+      "sourceSha256": "010c399985395d9cb4ae3de7715cdc77f210d9b9899ab1dbbbe71998db82bff6",
+      "cases": [
+        {
+          "name": "emptyQueryKeepsEverything",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "matchesTitleCaseInsensitive",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "matchesSiteAndType",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "allWordsMustMatch",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/HistoryGroupsTest.kt",
+      "sourceSha256": "a97012eab61726062e8dbbb01ef1b9258c72cb1c109359caee65aac3d8af75ae",
+      "cases": [
+        {
+          "name": "aSingleIdCannotCollideWithAGroupKey",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "groupSitsWhereItsFirstFileWasAndFilesGoInOrder",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aGroupWithOneFileLooksLikeASingleFile",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "countsAndCoverOfAGroup",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aFileWaitsForTheEarlierOnesThatAreStillRunning",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "finishedOrFailedEarlierFilesDoNotBlock",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "otherGroupsAndLooseFilesNeverBlock",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "anEarlierFileStillInTheQueueDoesNotBlock",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/HistoryJsonTest.kt",
+      "sourceSha256": "6012cb1f67985c47fd29877cf935646f523bd5d0d32f67af4aab7c712c498869",
+      "cases": [
+        {
+          "name": "photoVideoFlagSurvivesAndOldHistoryReadsAsFalse",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "groupFieldsSurviveAndOldHistoryHasNoGroup",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "subtitleChoiceSurvivesAndOldHistoryHasNone",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "trimSurvivesAndOldHistoryHasNone",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aLongPlaylistIsNotCutAt200",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "historyFromTheClipExperimentStillLoads",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "conversionsAreRecognizedByTheirUrl",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "roundTripKeepsEverything",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "audioBitrateRoundTrips",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "readsEntriesSavedByVersion024",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "activeItemsLoadAsInterrupted",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "listIsCapped",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "garbageGivesEmptyList",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "badEntryIsSkipped",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/MediaProbeTest.kt",
+      "sourceSha256": "34f644303364ec0bc58d52d12161111a26e9c44b8c5db18d298e90e6c92cdd01",
+      "cases": [
+        {
+          "name": "readsTheBasicsAndTheQualities",
+          "status": "ported",
+          "note": "Las seis funciones de prueba están agrupadas con sus aserciones de campos, alturas, subtítulos, null, audio, ruido y basura.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/media_probe_test.rs",
+              "test": "kotlin_media_probe_basics_nulls_audio_noise_and_invalid_data"
+            }
+          ]
+        },
+        {
+          "name": "readsTheSubtitleTracks",
+          "status": "ported",
+          "note": "Las seis funciones de prueba están agrupadas con sus aserciones de campos, alturas, subtítulos, null, audio, ruido y basura.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/media_probe_test.rs",
+              "test": "kotlin_media_probe_basics_nulls_audio_noise_and_invalid_data"
+            }
+          ]
+        },
+        {
+          "name": "aMissingOrNullFieldIsNullNotTheWordNull",
+          "status": "ported",
+          "note": "Las seis funciones de prueba están agrupadas con sus aserciones de campos, alturas, subtítulos, null, audio, ruido y basura.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/media_probe_test.rs",
+              "test": "kotlin_media_probe_basics_nulls_audio_noise_and_invalid_data"
+            }
+          ]
+        },
+        {
+          "name": "onlyAudioMeansNoQualities",
+          "status": "ported",
+          "note": "Las seis funciones de prueba están agrupadas con sus aserciones de campos, alturas, subtítulos, null, audio, ruido y basura.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/media_probe_test.rs",
+              "test": "kotlin_media_probe_basics_nulls_audio_noise_and_invalid_data"
+            }
+          ]
+        },
+        {
+          "name": "takesTheFirstJsonLineAndIgnoresNoise",
+          "status": "ported",
+          "note": "Las seis funciones de prueba están agrupadas con sus aserciones de campos, alturas, subtítulos, null, audio, ruido y basura.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/media_probe_test.rs",
+              "test": "kotlin_media_probe_basics_nulls_audio_noise_and_invalid_data"
+            }
+          ]
+        },
+        {
+          "name": "garbageGivesNull",
+          "status": "ported",
+          "note": "Las seis funciones de prueba están agrupadas con sus aserciones de campos, alturas, subtítulos, null, audio, ruido y basura.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/media_probe_test.rs",
+              "test": "kotlin_media_probe_basics_nulls_audio_noise_and_invalid_data"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/MusicNamingTest.kt",
+      "sourceSha256": "bb16109dd7e1a6784e2e29d92aad443d249c9797ff69232e042b3e5ab8de8385",
+      "cases": [
+        {
+          "name": "theUsualAdornmentsAreRemovedFromTheTitle",
+          "status": "ported",
+          "note": "Literales de ruido/versiones/artistas, orden de metadatos, ASCII y plantilla exacta con recorte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_music_noise_arguments_and_template"
+            }
+          ]
+        },
+        {
+          "name": "whatIdentifiesTheVersionStays",
+          "status": "ported",
+          "note": "Literales de ruido/versiones/artistas, orden de metadatos, ASCII y plantilla exacta con recorte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_music_noise_arguments_and_template"
+            }
+          ]
+        },
+        {
+          "name": "channelSuffixesAreRemovedFromTheArtist",
+          "status": "ported",
+          "note": "Literales de ruido/versiones/artistas, orden de metadatos, ASCII y plantilla exacta con recorte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_music_noise_arguments_and_template"
+            }
+          ]
+        },
+        {
+          "name": "theArgumentsAreAWellFormedYtDlpCommandInOrder",
+          "status": "ported",
+          "note": "Literales de ruido/versiones/artistas, orden de metadatos, ASCII y plantilla exacta con recorte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_music_noise_arguments_and_template"
+            }
+          ]
+        },
+        {
+          "name": "theDashesAreWrittenAsCodeNotAsCharacters",
+          "status": "ported",
+          "note": "Literales de ruido/versiones/artistas, orden de metadatos, ASCII y plantilla exacta con recorte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_music_noise_arguments_and_template"
+            }
+          ]
+        },
+        {
+          "name": "theFileTemplateUsesTheCleanedFieldsAndKeepsTheTrim",
+          "status": "ported",
+          "note": "Literales de ruido/versiones/artistas, orden de metadatos, ASCII y plantilla exacta con recorte.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_music_noise_arguments_and_template"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/PermissionListTest.kt",
+      "sourceSha256": "7827204814f9fe6c8329498eaf91f8e38e80b974be96e80ba439ecc527721b9f",
+      "cases": [
+        {
+          "name": "modernAndroidAsksForNotificationsBatteryAndInstall",
+          "status": "not_applicable",
+          "note": "Permisos/runtime/instalación/batería de Android no se portan. DESIGN §4 excluye la pestaña Permisos; las integraciones Windows tienen aceptación independiente.",
+          "checks": []
+        },
+        {
+          "name": "androidTwelveStillListsNotificationSettings",
+          "status": "not_applicable",
+          "note": "Permisos/runtime/instalación/batería de Android no se portan. DESIGN §4 excluye la pestaña Permisos; las integraciones Windows tienen aceptación independiente.",
+          "checks": []
+        },
+        {
+          "name": "androidNineNeedsStorage",
+          "status": "not_applicable",
+          "note": "Permisos/runtime/instalación/batería de Android no se portan. DESIGN §4 excluye la pestaña Permisos; las integraciones Windows tienen aceptación independiente.",
+          "checks": []
+        },
+        {
+          "name": "androidSevenListsNotificationsStorageAndBattery",
+          "status": "not_applicable",
+          "note": "Permisos/runtime/instalación/batería de Android no se portan. DESIGN §4 excluye la pestaña Permisos; las integraciones Windows tienen aceptación independiente.",
+          "checks": []
+        },
+        {
+          "name": "notificationsAreLimitedWhenBlockedInSystemSettings",
+          "status": "not_applicable",
+          "note": "Permisos/runtime/instalación/batería de Android no se portan. DESIGN §4 excluye la pestaña Permisos; las integraciones Windows tienen aceptación independiente.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/PlaylistProbeTest.kt",
+      "sourceSha256": "5019f4ebbf98c5329059703e6149d2c6680c6c46d4016da060bf3cc15250367e",
+      "cases": [
+        {
+          "name": "readsAPlaylist",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aSingleVideoIsNotAPlaylist",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aCarouselOfTheSamePostIsNotAPlaylist",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aListNeedsAtLeastTwoDifferentFiles",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "entriesWithoutALinkAreSkippedAndGarbageGivesNull",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "ignoresWarningLinesBeforeTheJson",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/PortableSettingsTest.kt",
+      "sourceSha256": "9d2e80382dec64b3c14dfb027953bb65a759944b7021b7197a0ec25472558276",
+      "cases": [
+        {
+          "name": "everyExportedKeyHasTheDeclaredTypeAndEveryDeclaredKeyIsExported",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aCompleteTypedSnapshotSurvivesExportAndImportWithoutLosingAnySetting",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/ProfilePhotoTest.kt",
+      "sourceSha256": "539677c2a657181decd94b3505cd61a7c90e4bcbb2f74c6a1d61e5f7c6c89e01",
+      "cases": [
+        {
+          "name": "profilesGetTheirPhotoAndBannerAddresses",
+          "status": "ported",
+          "note": "Rutas, perfiles/publicaciones, títulos y fronteras de host desde vectores; no prueba descargas de perfil.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_profile_routes_reservations_and_host_boundaries"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_profile_titles_are_specific"
+            }
+          ]
+        },
+        {
+          "name": "postsAndOtherPagesAreNotProfiles",
+          "status": "ported",
+          "note": "Rutas, perfiles/publicaciones, títulos y fronteras de host desde vectores; no prueba descargas de perfil.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_profile_routes_reservations_and_host_boundaries"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_profile_titles_are_specific"
+            }
+          ]
+        },
+        {
+          "name": "onlyTheProfilePhotoAndBannerTitlesAreRenamed",
+          "status": "ported",
+          "note": "Rutas, perfiles/publicaciones, títulos y fronteras de host desde vectores; no prueba descargas de perfil.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_profile_routes_reservations_and_host_boundaries"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_profile_titles_are_specific"
+            }
+          ]
+        },
+        {
+          "name": "aHostThatOnlyEndsLikeANetworkIsNotThatNetwork",
+          "status": "ported",
+          "note": "Rutas, perfiles/publicaciones, títulos y fronteras de host desde vectores; no prueba descargas de perfil.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_profile_routes_reservations_and_host_boundaries"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_profile_titles_are_specific"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/QualityLevelTest.kt",
+      "sourceSha256": "1fa6384f5e70b3fb25960f5ffbbf63e7a60c2c5357c8d4477fde9645bd64b27d",
+      "cases": [
+        {
+          "name": "everyLevelMapsBackToItselfForVideoAndAudio",
+          "status": "ported",
+          "note": "Vectores de alturas y tasas, ambos tipos en ida/vuelta, niveles/etiquetas Simple y selección de once formatos.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_quality_levels_and_audio_options"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "Simple quality offers three coherent levels and Advanced retains every explicit choice"
+            }
+          ]
+        },
+        {
+          "name": "qualityOfALevelRoundTripsForBothKinds",
+          "status": "ported",
+          "note": "Vectores de alturas y tasas, ambos tipos en ida/vuelta, niveles/etiquetas Simple y selección de once formatos.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_quality_levels_and_audio_options"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "Simple quality offers three coherent levels and Advanced retains every explicit choice"
+            }
+          ]
+        },
+        {
+          "name": "videoLevelsGoFromTheBestToTheSmallest",
+          "status": "ported",
+          "note": "Vectores de alturas y tasas, ambos tipos en ida/vuelta, niveles/etiquetas Simple y selección de once formatos.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_quality_levels_and_audio_options"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "Simple quality offers three coherent levels and Advanced retains every explicit choice"
+            }
+          ]
+        },
+        {
+          "name": "audioLevelsUseTheMostCompatibleFormatsAndExistInTheList",
+          "status": "ported",
+          "note": "Vectores de alturas y tasas, ambos tipos en ida/vuelta, niveles/etiquetas Simple y selección de once formatos.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_quality_levels_and_audio_options"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "Simple quality offers three coherent levels and Advanced retains every explicit choice"
+            }
+          ]
+        },
+        {
+          "name": "detailedChoicesLandOnTheClosestLevel",
+          "status": "ported",
+          "note": "Vectores de alturas y tasas, ambos tipos en ida/vuelta, niveles/etiquetas Simple y selección de once formatos.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/selection_test.rs",
+              "test": "kotlin_quality_levels_and_audio_options"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "Simple quality offers three coherent levels and Advanced retains every explicit choice"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/ReleaseNotesTest.kt",
+      "sourceSha256": "0ff0e9346312795de9ff389bc7a4494c89fc7302dc4f657605a9f81a17446d5e",
+      "cases": [
+        {
+          "name": "bold feedback has no asterisks left",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "headings become highlighted text and deeper ones are shown as level three",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "an issue reference is not a heading and keeps its hash",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "bullets and numbers become items",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "nested lists get a depth whether they use two or four spaces",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "a wrapped line stays with its list item",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "task list items get a box",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "italic bold and both",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "underscores inside words are kept",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "links show their text and are clickable only for http and https",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "bold inside a link keeps both",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "images keep only their text and html is dropped",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "html comments are removed even over several lines",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "inline code and fenced code blocks keep their characters",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "an unclosed code fence still shows its text",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "rules and tables",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "quotes lose the marker and paragraphs join their lines",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "no raw markdown marks are left in anything that is shown as text",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "a real release note comes out clean",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "empty or blank notes give no blocks",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/SettingsBackupTest.kt",
+      "sourceSha256": "deb71cf4bc56e3a48f259c59336a508aa39139897c10a448825ee33b5973aff0",
+      "cases": [
+        {
+          "name": "roundTripKeepsTheKnownSettings",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "thingsThatBelongToThisPhoneAreNotSaved",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theListNeverCarriesThePhoneSpecificKeys",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aValueWithTheWrongTypeIsIgnoredNotApplied",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aFileFromAnotherAppOrGarbageGivesNull",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theHistoryTravelsWithTheBackupButNotWhatIsStillRunning",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "importedHistoryCannotSupplyFileActionsOrDuplicateRows",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "conversionSourcesAndLocalThumbnailsDoNotTravelBetweenPhones",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "invalidHistoryLinksAreSkippedButFollowLinksStillRequireWebLinks",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "exportedFollowedPagesRoundTripWithoutPendingItemsOrErrors",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aProfileOverTheByteLimitIsRejectedBeforeItCanBeImported",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "historyBeyondTheSupportedLimitIsNotSilentlyExported",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "anExportOverTheImportLimitFailsInsteadOfCreatingAnUnusableCopy",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "damagedSectionsAndNonIntegerFormatAreRejected",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "oneInvalidHistoryRowDoesNotPreventExportingSettingsOrGoodRows",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "previewCountsMalformedInvalidAndDuplicateHistoryRowsWithoutDiscardingSettings",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aProfileWithOnlyBadHistoryCanStillRestoreItsSettings",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aKnownExportKeyWithAWrongTypeFailsInsteadOfDisappearing",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aBackupWithoutHistoryOrFromAnotherAppGivesNoRows",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aLongHistoryFitsInTheSizeLimit",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "anEmptySettingsObjectIsAValidProfile",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aHugeStringIsNotAccepted",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "everySavedSettingBelongsToATab",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "secretsAndPhoneThingsNeverEnterAProfile",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aValidProfileIsReadyAndCountsWhatChanges",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "damagedAndForeignFilesAreRejected",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aProfileFromAFutureVersionIsRejectedWithItsOwnMessage",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "unknownAndWronglyTypedSettingsAreIgnored",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "restoringResetsOmittedSettingsButPreservesSecretsAndDeviceState",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "invalidProfilesDoNotStartChangingSettings",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "previewIncludesSettingsThatWillReturnToDefaults",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/SettingsSearchTest.kt",
+      "sourceSha256": "fb52d99ffda1ce9eeb21dffeb8b8e21666e431b17fb4fd9abd42d388a0dd346b",
+      "cases": [
+        {
+          "name": "ignoresCaseAndAccents",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "findsEnglishWordsWhileTheAppIsInSpanish",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "findsSpanishSynonymsWhileTheAppIsInEnglish",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "allWordsMustMatch",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "noResultsAndEmptyQuery",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "titleMatchesComeFirst",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "settingsFromSeveralTabsCanMatchTogether",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/SiteKeysTest.kt",
+      "sourceSha256": "2ec39191fa75479fa3f4c5f41e78c8927d741626d4326fccc71ea42e41a14b9d",
+      "cases": [
+        {
+          "name": "theKeyIsFoundInTheCredentialsLine",
+          "status": "ported",
+          "note": "Solo credenciales sintéticas: parseo, limpieza, validación, argumentos citados, categoría y exclusión del perfil. No prueba uso real de cuentas.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_parser_cleanup_and_validation"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_arguments_are_quoted_validated_and_never_portable"
+            }
+          ]
+        },
+        {
+          "name": "theKeyIsFoundInSeparateFields",
+          "status": "ported",
+          "note": "Solo credenciales sintéticas: parseo, limpieza, validación, argumentos citados, categoría y exclusión del perfil. No prueba uso real de cuentas.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_parser_cleanup_and_validation"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_arguments_are_quoted_validated_and_never_portable"
+            }
+          ]
+        },
+        {
+          "name": "nothingIsReturnedWhenAPartIsMissingOrWrong",
+          "status": "ported",
+          "note": "Solo credenciales sintéticas: parseo, limpieza, validación, argumentos citados, categoría y exclusión del perfil. No prueba uso real de cuentas.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_parser_cleanup_and_validation"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_arguments_are_quoted_validated_and_never_portable"
+            }
+          ]
+        },
+        {
+          "name": "typedValuesAreCleanedAndChecked",
+          "status": "ported",
+          "note": "Solo credenciales sintéticas: parseo, limpieza, validación, argumentos citados, categoría y exclusión del perfil. No prueba uso real de cuentas.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_parser_cleanup_and_validation"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_arguments_are_quoted_validated_and_never_portable"
+            }
+          ]
+        },
+        {
+          "name": "theKeyGoesToGalleryDlQuotedAndOnlyWhenValid",
+          "status": "ported",
+          "note": "Solo credenciales sintéticas: parseo, limpieza, validación, argumentos citados, categoría y exclusión del perfil. No prueba uso real de cuentas.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_parser_cleanup_and_validation"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_arguments_are_quoted_validated_and_never_portable"
+            }
+          ]
+        },
+        {
+          "name": "theSiteNameComesFromTheAddressTheUserTypes",
+          "status": "ported",
+          "note": "Solo credenciales sintéticas: parseo, limpieza, validación, argumentos citados, categoría y exclusión del perfil. No prueba uso real de cuentas.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_parser_cleanup_and_validation"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_arguments_are_quoted_validated_and_never_portable"
+            }
+          ]
+        },
+        {
+          "name": "theKeysAreNeverInTheBackup",
+          "status": "ported",
+          "note": "Solo credenciales sintéticas: parseo, limpieza, validación, argumentos citados, categoría y exclusión del perfil. No prueba uso real de cuentas.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_parser_cleanup_and_validation"
+            },
+            {
+              "file": "core/qdlp-core/tests/sites_test.rs",
+              "test": "kotlin_site_key_arguments_are_quoted_validated_and_never_portable"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/SiteRulesTest.kt",
+      "sourceSha256": "60d63c6bbf17e2ca6ddc2a74e55ceca55e853b36a8ef30345d844e8faba2c046",
+      "cases": [
+        {
+          "name": "normalizesAddresses",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "matchesSiteAndSubdomainsButNotLookalikes",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "mostSpecificRuleWins",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "upsertReplacesAndRemoveDeletes",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "roundTripAndCap",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/SlideshowTest.kt",
+      "sourceSha256": "588a3310d8a7631bb159eb1b418e3d079ad325ae1623cf1028bd55f5f4eb0bd1",
+      "cases": [
+        {
+          "name": "secondsPerImageSplitsTheWholeSong",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theUserCanLimitHowLongTheSongPlays",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aCutSongFadesOutAndAShortOneDoesNot",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "songLengthChoicesStartWithTheWholeSongThenGetShorter",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "canvasIsEvenAndNeverUpscales",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "commandHasOneInputPerImagePlusTheAudio",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "namesDropTheMoreSuffix",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/SponsorBlockTest.kt",
+      "sourceSha256": "44be0bf51cf30fd6c286f04b5708fa8f9fde94da579a1d3fdd466094e4af5a8d",
+      "cases": [
+        {
+          "name": "theDefaultCategoriesAreTheUselessOnes",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "cleanKeepsOnlyKnownCodesInListOrder",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "theChoiceSurvivesBeingSavedAsText",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "onlyYoutubeHasSponsorBlockData",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "removingPartsAsksYtDlpToCutThem",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "markingPartsAlsoPutsTheChaptersInTheFile",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "keepingChaptersEmbedsThemOnce",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "splittingGivesAFileTemplateForTheChapters",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "nothingRequestedMeansNoArguments",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "chapterFilesAreToldApartFromTheWholeVideo",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        },
+        {
+          "name": "chapterModesRoundTripAndUnknownMeansOff",
+          "status": "adapted",
+          "note": "Modelo puro con Option en lugar de null, categorías/flags/orden/modos y fronteras de host. No acredita servicio externo ni división integrada.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_sponsor_defaults_codes_storage_and_mode_fallbacks"
+            },
+            {
+              "file": "core/qdlp-core/tests/sponsor_test.rs",
+              "test": "kotlin_chapter_arguments_keep_exact_flags_and_embed_only_once"
+            },
+            {
+              "file": "core/qdlp-core/tests/options_test.rs",
+              "test": "kotlin_sponsor_categories_modes_chapters_and_host_boundaries"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/StoryboardTest.kt",
+      "sourceSha256": "a0130fd36bfee3176d6d6d43cc6cd48c5128cbaa752236ce3ee1823f1c717a95",
+      "cases": [
+        {
+          "name": "theIntervalComesFromTheFirstFullImage",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theFirstFrameIsTheStartOfTheVideo",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "framesFillEachGridLeftToRightThenTopToBottom",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "afterTheLastCellOfAnImageItMovesToTheNextImage",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "neverPastTheEndOfTheVideoOrBeforeTheStart",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "emptyCellsAtTheEndOfTheLastImageAreNotUsed",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "badDataGivesNoFrame",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "parsePicksTheBiggestStoryboard",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "parseIgnoresNonHttpsAndBrokenOnes",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theMediaProbeCarriesTheStoryboardWhenThereIsOne",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/StringsParityTest.kt",
+      "sourceSha256": "ef6a086142581e232cbe9807d8d855d08aa3023309f95ce79c29b9f935417ad7",
+      "cases": [
+        {
+          "name": "everyEnglishTextHasASpanishOneWithTheSamePlaceholders",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/SubtitlesTest.kt",
+      "sourceSha256": "a08cc3a58fac47866ac6a8a823a69c9501aa5dbfe1353f0c01ea7bf1fdb4eddf",
+      "cases": [
+        {
+          "name": "listsRealTracksFirstThenOnlyTheOriginalAutomaticOne",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theLiveChatAndEmptyTracksAreNotSubtitles",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "withoutAnOriginalMarkerTheAutomaticOnesAreKept",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "noSubtitlesGivesAnEmptyList",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "regionalCodesGetReadableNames",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "anUnknownCodeFallsBackToTheSiteNameOrTheCode",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "preselectKeepsWhatWasChosenBeforeIfTheVideoHasIt",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "preselectUsesThePhoneLanguageThenEnglishThenNothing",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "preselectPrefersARealTrackOverAnAutomaticOne",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "regionalVariantsCountAsTheSamePhoneLanguage",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "choiceSurvivesBeingSavedAsText",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "insideTheVideoEmbedsAndKeepsMp4",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "mkvEmbedsAndChangesTheContainer",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "aSeparateFileIsNotEmbeddedAndKeepsMp4",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "noChoiceMeansNoOptionsAndMp4",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/TrimRangeTest.kt",
+      "sourceSha256": "ab82428bb2f3e5818af1c81fd90237977b607841f207076b8f75831c7e89833d",
+      "cases": [
+        {
+          "name": "theSectionIsWhatYtDlpExpects",
+          "status": "adapted",
+          "note": "Mismos vectores completos de tiempos/rangos/almacenamiento; null se representa por Option y una estructura inválida no se ejecuta.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "all_seven_android_trim_cases_match_shared_vectors"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "typed_trim_rejects_invalid_times_and_whole_media_is_an_explicit_no_op"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "trim_arguments_and_names_are_fixed_and_invalid_structs_cannot_be_executed"
+            }
+          ]
+        },
+        {
+          "name": "theFileLabelHasNoColonsAndKeepsTheOrder",
+          "status": "adapted",
+          "note": "Mismos vectores completos de tiempos/rangos/almacenamiento; null se representa por Option y una estructura inválida no se ejecuta.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "all_seven_android_trim_cases_match_shared_vectors"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "typed_trim_rejects_invalid_times_and_whole_media_is_an_explicit_no_op"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "trim_arguments_and_names_are_fixed_and_invalid_structs_cannot_be_executed"
+            }
+          ]
+        },
+        {
+          "name": "timesAreShownAsMinutesAndSeconds",
+          "status": "adapted",
+          "note": "Mismos vectores completos de tiempos/rangos/almacenamiento; null se representa por Option y una estructura inválida no se ejecuta.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "all_seven_android_trim_cases_match_shared_vectors"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "typed_trim_rejects_invalid_times_and_whole_media_is_an_explicit_no_op"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "trim_arguments_and_names_are_fixed_and_invalid_structs_cannot_be_executed"
+            }
+          ]
+        },
+        {
+          "name": "typedTimesAreUnderstood",
+          "status": "adapted",
+          "note": "Mismos vectores completos de tiempos/rangos/almacenamiento; null se representa por Option y una estructura inválida no se ejecuta.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "all_seven_android_trim_cases_match_shared_vectors"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "typed_trim_rejects_invalid_times_and_whole_media_is_an_explicit_no_op"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "trim_arguments_and_names_are_fixed_and_invalid_structs_cannot_be_executed"
+            }
+          ]
+        },
+        {
+          "name": "nonsenseTimesAreRejected",
+          "status": "adapted",
+          "note": "Mismos vectores completos de tiempos/rangos/almacenamiento; null se representa por Option y una estructura inválida no se ejecuta.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "all_seven_android_trim_cases_match_shared_vectors"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "typed_trim_rejects_invalid_times_and_whole_media_is_an_explicit_no_op"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "trim_arguments_and_names_are_fixed_and_invalid_structs_cannot_be_executed"
+            }
+          ]
+        },
+        {
+          "name": "chooseKeepsOnlyValidPartialRanges",
+          "status": "adapted",
+          "note": "Mismos vectores completos de tiempos/rangos/almacenamiento; null se representa por Option y una estructura inválida no se ejecuta.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "all_seven_android_trim_cases_match_shared_vectors"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "typed_trim_rejects_invalid_times_and_whole_media_is_an_explicit_no_op"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "trim_arguments_and_names_are_fixed_and_invalid_structs_cannot_be_executed"
+            }
+          ]
+        },
+        {
+          "name": "theRangeSurvivesBeingSavedAsText",
+          "status": "adapted",
+          "note": "Mismos vectores completos de tiempos/rangos/almacenamiento; null se representa por Option y una estructura inválida no se ejecuta.",
+          "checks": [
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "all_seven_android_trim_cases_match_shared_vectors"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "typed_trim_rejects_invalid_times_and_whole_media_is_an_explicit_no_op"
+            },
+            {
+              "file": "core/qdlp-core/tests/trim_test.rs",
+              "test": "trim_arguments_and_names_are_fixed_and_invalid_structs_cannot_be_executed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source": "data/UpdateNoticeTimerTest.kt",
+      "sourceSha256": "eec1035ea4ee254a18876d2eebe11af272220ea29f7320cf8067840bbfccb9f5",
+      "cases": [
+        {
+          "name": "lastsTwentySecondsAndThenDisappears",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "ringEmptiesContinuouslyFromFullToZero",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "closedOrNeverStartedIsNeverVisible",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "remainingTimeDependsOnlyOnTheStartInstantSoRotatingDoesNotRestartIt",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "clockGoingBackwardsNeverExceedsTheFullDuration",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "reducedMotionRingMovesInStepsAndStillReachesZero",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "data/UpdateOperationStateTest.kt",
+      "sourceSha256": "c45f3f1741250fe758237779e9bc2e20abfe8be3c7a2cfe97b99d7269657c024",
+      "cases": [
+        {
+          "name": "downloadProgressRemainsVisibleAfterTheNoticeExpires",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "permissionAndDownloadFailuresRemainVisibleWithoutActiveProgress",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "rebuildingFromRetainedValuesPreservesThePresentation",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "clearingTheMessageAfterAnOperationHidesTheStatus",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "download/ErrorsCoverTest.kt",
+      "sourceSha256": "8ed1631e4538b7f1cba4e467d2ce18505c384d65e9f1110ba5db7a85df305644",
+      "cases": [
+        {
+          "name": "aFailureEmbeddingTheThumbnailCanBeRetriedWithoutIt",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "otherFailuresAreNotCoverProblems",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "download/ErrorsFriendlyTest.kt",
+      "sourceSha256": "3a7c63d1eb2126b7be7941384275d656ad6e41944b476a6b22f30b5f445b51d4",
+      "cases": [
+        {
+          "name": "aBlockedDownloadSaysWhatToDoAndOffersTheEngineUpdate",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "anExtractorFailureOffersTheEngineUpdateToo",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "plainProblemsGetPlainMessages",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "signInStillWinsOverTheBlockedMessage",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "anEmptyResponseIsTakenAsAnExpiredSessionAndAsksToSignInAgain",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "download/ErrorsNetworkTest.kt",
+      "sourceSha256": "3762400d3ce001b5dd28a7160a54495e41e0e6167f5eb9a9ab64d3e838876f78",
+      "cases": [
+        {
+          "name": "recognizesConnectionDrops",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "otherErrorsAreNotNetwork",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "download/ErrorsRateLimitTest.kt",
+      "sourceSha256": "020f4e5e77f18a3f50c043ef059e1fe6effea71d99a3ccd0a2a2f11dfd7ee1f2",
+      "cases": [
+        {
+          "name": "recognizesASiteRefusingForGoingTooFast",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "otherErrorsAreNotRateLimits",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "findsEveryLinkInOrderWithoutRepeats",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "ui/PalettesTest.kt",
+      "sourceSha256": "acd14a37fa5ae3fe11cbc6074c37c2812ec8ac65ee86a3f3d93d2c9324e4f258",
+      "cases": [
+        {
+          "name": "hsvPrimariesAndRoundTrip",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "hexParsingAndFormatting",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "obsidianIsTheDefaultAndPresetsAreReadable",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "systemPaletteIsCalledWallpaperAndOldIdIsMigrated",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "textIsReadableOnAnyColorsTheUserPicks",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "darkOrLightComesFromTheBackground",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "suggestedColorsAreReadable",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "customPalettesRoundTrip",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "readsPalettesSavedByVersion026",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "savedListIsCappedAndGarbageIsIgnored",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "followingTheSystemPicksDarkOrLightPalette",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "anImportedPairWithTheWrongModeFallsBackToTheDefaultPair",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "followingTheSystemStillUsesMatchingCustomPalettes",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "notFollowingTheSystemKeepsTheChosenPalette",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "wallpaperStaysAsItIsWhileFollowingTheSystem",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theDefaultPairIsReadableAndMatchesItsMode",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "ui/SettingsIndexTest.kt",
+      "sourceSha256": "11a8711bca126186d02a2397ed7dd970ee66f874c956ddd1280799bbed2e5f8f",
+      "cases": [
+        {
+          "name": "fileNamesSearchOpensTheTabContainingTheControl",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "profileSearchUsesTheTitleShownByTheProfileCard",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "realRegistryFindsEnglishAndSpanishWithoutDependingOnTheShownLanguage",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "fileNamesAreIndexedOnlyWhenTheirAdvancedControlIsVisible",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "update/AppIdentityTest.kt",
+      "sourceSha256": "32ce08b646ffd3048f15af38a93a298a3b97cc744d990e5691672b2729f666ee",
+      "cases": [
+        {
+          "name": "hexIsLowercaseWithTwoDigitsPerByte",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "theSignatureIsShownInGroupsOfEight",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "source": "update/AppUpdaterTest.kt",
+      "sourceSha256": "49318606c2a2112e79601ab3f1808f50bbacd3f75e762de27194f2163e0f43ef",
+      "cases": [
+        {
+          "name": "newerComparesNumberByNumber",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "parsesARealGithubRelease",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "rejectsDownloadsThatDoNotBelongToTheRepo",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "ignoresDraftsAndPrereleases",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "acceptsTheLocalDevSourceOnlyWhenAskedTo",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        },
+        {
+          "name": "prefersTheReleaseApkOverADebugOne",
+          "status": "pending",
+          "note": "Pendiente de contrastar las aserciones con Windows.",
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

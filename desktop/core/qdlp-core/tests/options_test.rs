@@ -101,6 +101,18 @@ fn embedded_video_options_are_bounded_and_do_not_enable_multifile_outputs() {
 }
 #[test]
 fn kotlin_music_noise_arguments_and_template() {
+    for (input, expected) in [
+        (
+            "Never Gonna Give You Up (Official Video) (4K Remaster)",
+            "Never Gonna Give You Up",
+        ),
+        (
+            "Bohemian Rhapsody (Official Video Remastered)",
+            "Bohemian Rhapsody",
+        ),
+    ] {
+        assert_eq!(clean_music_title(input), expected);
+    }
     for input in [
         "Song [Official Audio]",
         "Song (Lyrics)",
@@ -148,6 +160,23 @@ fn kotlin_music_noise_arguments_and_template() {
         }
     }
     assert_eq!((parse, replace), (3, 3));
+    let split = args.iter().position(|s| s.starts_with("title:")).unwrap();
+    assert!(
+        split
+            < args
+                .iter()
+                .position(|s| s == "%(artist,nameA,uploader)s:%(meta_artist)s")
+                .unwrap()
+    );
+    assert!(
+        args.iter()
+            .position(|s| s == "%(track,nameT,title)s:%(meta_title)s")
+            .unwrap()
+            < args
+                .iter()
+                .position(|s| s == "--replace-in-metadata")
+                .unwrap()
+    );
     assert!(args.iter().all(|s| s.is_ascii()));
     assert_eq!(
         music_template(""),
@@ -171,6 +200,20 @@ fn kotlin_cover_format_and_square_options() {
             .unwrap()
             .contains("min(iw,ih)")
     );
+    let args = cover_arguments(Kind::Audio, "mp3");
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--embed-thumbnail" {
+            i += 1;
+        } else {
+            assert!(["--convert-thumbnails", "--ppa"].contains(&args[i].as_str()));
+            assert!(
+                args.get(i + 1)
+                    .is_some_and(|value| !value.is_empty() && !value.starts_with("--"))
+            );
+            i += 2;
+        }
+    }
 }
 #[test]
 fn kotlin_subtitle_probe_preselection_and_modes() {
