@@ -13,7 +13,8 @@
     "last_kind": "VIDEO",
     "last_height": 0,
     "last_audio_format": "m4a",
-    "last_audio_bitrate": 0
+    "last_audio_bitrate": 0,
+    "mode": "best_video"
   },
   "invalid": [
     null,

@@ -1,0 +1,11 @@
+# M6 · Calidad predeterminada para enlaces nuevos
+
+Comprobado el 2026-11-17, 21:29 Bogotá. Leídos `DownloadMode.kt`, `Prefs.kt`, `MainViewModel.applyDefaults`, guardado manual y cambios de ajustes. El catálogo Rust existente proporciona los quince modos; Settings valida/persiste la clave portable `mode`, best_video por defecto. Ajuste, búsqueda, ayuda, etiquetas EN/ES y Funciones conectados. Una selección desconocida se rechaza sin alterar la anterior.
+
+La selección se aplica al iniciar y al cambiar un enlace escrito/pegado, recibido o arrastrado. Última calidad recordada tiene prioridad; Simple aproxima al nivel compatible antes de pintar, evitando reconstrucciones por cada carácter cuando la selección ya coincide. Cambiar el ajuste afecta al próximo enlace, conservando la selección manual del actual, como el código Android leído.
+
+En Windows el enlace se revisa en el formulario y Descargar inicia el trabajo. Ask each time usa la calidad de vídeo inicial y añade instrucciones de revisión en los controles; no se afirma descarga directa desde Compartir ni se añade un modal redundante. Reglas por sitio, de mayor prioridad en Android, siguen pendientes de conexión y se trabajan en la ficha siguiente.
+
+Se corrigió también la memoria entre enlaces de una misma sesión: enqueue devuelve la calidad solo si se guardó realmente. La interfaz actualiza únicamente esos campos confirmados, sin reemplazar otros ajustes ni fingir guardado ante advertencia, duplicado o memoria desactivada. Prueba nativa: desactivado devuelve None y no crea settings.json; guardado correcto confirma la calidad; fallo conserva disco/memoria. Son pruebas de servicios, no recorrido de ventana.
+
+Pruebas iniciales rojas por clave/catálogo ausentes, después verdes. Dos pruebas UI cubren selección/prioridad y confirmación de guardado; quince claves de etiquetas comprobadas en EN/ES. `tools/check.ps1 -Shell`: 201 Rust ordinarias núcleo/motor, 16 nativas, 49 UI y 12 herramientas; ensayo largo ignorado por defecto, ya ejecutado en su ficha. Formato, Clippy, release/PE correctos. Lint de app cero fallos/avisos. Sin dependencias, datos reales, instalación o publicación; UI/teclado reales sin comprobar y M6 abierto.

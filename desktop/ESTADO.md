@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 21:17 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 21:29 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Calidad predeterminada: quince modos del núcleo, ajuste/ayuda/búsqueda/Funciones ENES; selección para cada enlace nuevo, última calidad prioritaria y Simple aproximado. Memoria en sesión solo tras confirmación nativa de guardado. -Shell: 201 Rust ordinarias, 16 nativas, 49 UI, 12 herramientas y release/PE. docs/evidence/M6-CALIDAD-PREDETERMINADA.md. Reglas de sitio y recorrido nativo pendientes.
 
 - Búsqueda del historial por título/host/tipo/formato/resolución, ENES sin tildes, contador/limpiar/sin coincidencias y consulta solo en memoria. Mantiene virtualización y omite redibujo por progreso activo. Opciones Avanzado en desplegable por pantalla. -Shell: 200 Rust ordinarias, 15 nativas, 47 UI, 12 herramientas y release/PE; ensayo largo ejecutado en ficha anterior. Filtro Node 5000 filas: mediana 6.485 ms/p95 7.813 ms, sin ventana real. docs/evidence/M5-BUSQUEDA-HISTORIAL.md.
 

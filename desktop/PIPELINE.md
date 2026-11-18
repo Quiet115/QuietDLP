@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 21:17 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 21:29 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -186,3 +186,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control 21:09 Bogotá: seis reintentos de conexión con demora creciente, misma fila/parcial, presupuesto de espera y controles priorizados. Recuperación y parada verificadas; límite completo explícito en 105.97 s, siete intentos y una fila fallida. -Shell 200 Rust, 15 nativas, 44 UI, 12 herramientas/release/PE; más un caso Rust explícito. Excluye login/429, sin cambios de red/reloj. docs/evidence/M4-REINTENTO-RED.md. Sigue búsqueda de historial; hitos abiertos.
 
 - Control 21:17 Bogotá: buscador del historial conectado con ENES, contador/limpiar, sin coincidencias y virtualización; progreso activo no recalcula el filtro. Opciones de descarga en disclosure nativo por pantalla, valores conservados. -Shell: 200 Rust ordinarias, 15 nativas, 47 UI, 12 herramientas; release/PE. Filtro Node 5000 filas mediana 6.485 ms, no medición de ventana. docs/evidence/M5-BUSQUEDA-HISTORIAL.md. Pendientes QA y acciones de archivo, hitos abiertos.
+
+- Control 21:29 Bogotá: calidad predeterminada de quince modos, prioridad de última calidad y aplicación en enlaces nuevos conectadas. Respuesta nativa confirma el guardado antes de actualizar memoria local. Ask revisa en formulario, no activa descargas directas. -Shell: 201 Rust ordinarias, 16 nativas, 49 UI, 12 herramientas/release/PE; ensayo largo previo. docs/evidence/M6-CALIDAD-PREDETERMINADA.md. Reglas por sitio a continuación, hitos abiertos.

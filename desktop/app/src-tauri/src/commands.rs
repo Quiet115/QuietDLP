@@ -80,7 +80,7 @@ pub fn snapshot(
     };
     let queue = state.queue.snapshot();
     Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -145,10 +145,15 @@ pub async fn enqueue(
         .queue
         .enqueue_configured(&url, quality.clone(), trim, processing)
         .map_err(failure)?;
-    let warning = remember_quality(state, &quality)
-        .err()
-        .map(|_| "quality_not_remembered");
-    Ok(Enqueued::Accepted { id, warning })
+    let (remembered, warning) = match remember_quality(state, &quality) {
+        Ok(remembered) => (remembered, None),
+        Err(_) => (None, Some("quality_not_remembered")),
+    };
+    Ok(Enqueued::Accepted {
+        id,
+        warning,
+        remembered,
+    })
 }
 #[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
@@ -156,22 +161,23 @@ pub enum Enqueued {
     Accepted {
         id: String,
         warning: Option<&'static str>,
+        remembered: Option<Quality>,
     },
     Duplicate {
         existing: qdlp_engine::queue::Duplicate,
     },
 }
-fn remember_quality(state: &Services, quality: &Quality) -> Result<(), String> {
+fn remember_quality(state: &Services, quality: &Quality) -> Result<Option<Quality>, String> {
     let mut current = state.settings.lock().map_err(failure)?;
     let Some(next) = current.remember_quality(quality).map_err(failure)? else {
-        return Ok(());
+        return Ok(None);
     };
     state
         .settings_store
         .save(&next)
         .map_err(|_| "settings_save_failed".to_owned())?;
     *current = next;
-    Ok(())
+    Ok(Some(quality.clone()))
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -482,7 +488,7 @@ mod tests {
                     qdlp_core::media::Quality::default()
                 );
             } else {
-                result.unwrap();
+                assert_eq!(result.unwrap(), Some(quality.clone()));
                 assert_eq!(
                     services.settings.lock().unwrap().last_quality().unwrap(),
                     quality
@@ -492,6 +498,17 @@ mod tests {
                 assert_eq!(saved.values()["language"], "es");
             }
         }
+    }
+    #[test]
+    fn disabled_quality_memory_returns_no_confirmation_and_creates_no_settings_file() {
+        let root = fixture();
+        let services =
+            open_services(root.clone(), root.join("engines"), root.join("outputs")).unwrap();
+        assert_eq!(
+            remember_quality(&services, &Quality::default()).unwrap(),
+            None
+        );
+        assert!(!root.join("settings.json").exists());
     }
     use super::*;
     use std::{

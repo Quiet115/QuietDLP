@@ -1,6 +1,26 @@
 use qdlp_core::settings::Settings;
 use serde_json::{Value, json};
 #[test]
+fn default_download_mode_uses_only_the_portable_modes_and_keeps_the_previous_value_on_error() {
+    let original = Settings::default();
+    assert_eq!(original.values()["mode"], "best_video");
+    for (mode, _) in qdlp_core::selection::download_modes() {
+        assert_eq!(
+            original.updated(&json!({"mode":mode})).unwrap().values()["mode"],
+            mode
+        );
+    }
+    for value in [
+        json!("unsupported-mode"),
+        json!(true),
+        json!(42),
+        Value::Null,
+    ] {
+        assert!(original.updated(&json!({"mode":value})).is_err());
+    }
+    assert_eq!(original.values()["mode"], "best_video");
+}
+#[test]
 fn last_manual_quality_is_saved_only_when_enabled_and_keeps_unrelated_settings() {
     use qdlp_core::media::{Kind, Quality};
     let video = Quality {
