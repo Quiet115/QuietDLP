@@ -162,7 +162,15 @@ pub async fn enqueue(
         .transpose()?
         .flatten();
     quality.arguments()?;
-    let processing = processing.unwrap_or_default().cleaned()?;
+    let processing = match processing {
+        Some(processing) => processing,
+        None => state
+            .settings
+            .lock()
+            .map_err(failure)?
+            .processing_defaults(&quality),
+    }
+    .cleaned()?;
     processing.arguments(&quality)?;
     processing.filename_template(trim)?;
     if allow_duplicate != Some(true) {

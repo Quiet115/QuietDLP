@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 21:41 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 21:56 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Preferencias de música y portada persistentes en ambos modos, corregidas según Android: audio/música activados, portada de vídeo desactivada. Resumen Simple, controles Avanzado, WAV/fotos excluidos de portada. -Shell: 205 Rust ordinarias, 17 nativas, 54 UI, 12 herramientas/release/PE; M4A real con etiquetas y portada, 174 paquetes AAC idénticos al original. docs/evidence/M6-PREFERENCIAS-MUSICA.md. Sin ventana, instalador nuevo ni cierre de hitos.
 
 - Reglas de sitio conectadas: editor ENES para guardar/actualizar/quitar hasta 50; dominio/subdominios con prioridad específica sobre última calidad/modo. Adaptador estricto, IDNA, sin recortes ni vaciar datos inválidos; escritura fallida conserva disco/memoria. -Shell: 204 Rust ordinarias, 17 nativas, 53 UI, 12 herramientas/release/PE y diez assets de producto. docs/evidence/M6-REGLAS-SITIO.md. Sin visitas reales ni QA nativa, hitos abiertos.
 
@@ -26,7 +28,7 @@ Actualizado el 2026-11-17, 21:41 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 - Plantillas seguras en Avanzado: cuatro presets, preparación Rust, ejemplo EN/ES y detalle persistido. Tres trabajos reales con recortes de 3 s, sintaxis de rutas/opciones saneada y nombres repetidos sin sobrescritura; hashes/identidades/historial y fuente intactos. docs/evidence/M4-M5-NOMBRES.md. Sin QA visual; instalador anterior, hitos abiertos.
 
-- Música/portada: opciones tipadas y persistidas conectadas a cola/IPC/Avanzado/detalle EN/ES; defaults compatibles, WAV sin portada, Simple desactiva. JPEG ya convertido saltaba el recorte: corregida adaptación Windows con etapas incorporadas PNG/JPG, plugins externos deshabilitados. Ocho trabajos reales locales (JPEG/PNG/WebP/sin miniatura): MP3 360x360, vídeo 640x360, sin imagen termina sin inventarla, etiquetas/nombre limpios, huellas/identidades/historial y originales intactos. tools/check.ps1 -Shell: 184 Rust, 14 nativas, 36 UI, 12 herramientas; release/PE correctos. docs/evidence/M4-M5-MUSICA-PORTADA.md. Sin ventana ni cierre; instalador 19:24 anterior a esta ficha.
+- Música/portada: opciones tipadas y persistidas conectadas a cola/IPC/Avanzado/detalle EN/ES; primera adaptación, WAV sin portada; la restricción inicial de Simple se corrige en M6-PREFERENCIAS-MUSICA. JPEG ya convertido saltaba el recorte: corregida adaptación Windows con etapas incorporadas PNG/JPG, plugins externos deshabilitados. Ocho trabajos reales locales (JPEG/PNG/WebP/sin miniatura): MP3 360x360, vídeo 640x360, sin imagen termina sin inventarla, etiquetas/nombre limpios, huellas/identidades/historial y originales intactos. tools/check.ps1 -Shell: 184 Rust, 14 nativas, 36 UI, 12 herramientas; release/PE correctos. docs/evidence/M4-M5-MUSICA-PORTADA.md. Sin ventana ni cierre; instalador 19:24 anterior a esta ficha.
 
 - M1/M9: hooks NSIS HKCU de protocolo con protección de asociación ajena y retirada de valores propios/claves vacías compilados, sin ejecutar registro. Entrada --protocol exige un URI y rechaza argumentos extra antes de crear carpetas; dos regresiones nativas rojas/verde. Instalador nuevo de cinco motores y avisos/procedencias/GPL: 107467423 bytes, SHA e7dcb78c017c999a5684ce67ddcdcbf360f8681affbbdd7fb15b1a5a23b69510. Build completo: 180 Rust, 14 nativas, 35 UI, 12 herramientas; release/PE correctos. Firma con clave nueva de prueba verificada 19:23 y cuatro alteraciones rechazadas; ensayo mantiene M1-M9 pendientes/latest=false. docs/evidence/M1-PROTOCOLO-INSTALADOR.md. Sin instalación/ventana/publicación; reproducibilidad anterior solo acredita snapshot anterior.
 

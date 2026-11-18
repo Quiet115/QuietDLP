@@ -13,7 +13,11 @@ use std::{collections::HashMap, io, path::PathBuf, time::Duration};
 async fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if !(args.len() == 3
-        || (args.len() == 4 && (args[3] == "trim" || args[3] == "music" || args[3] == "filename")))
+        || (args.len() == 4
+            && (args[3] == "trim"
+                || args[3] == "music"
+                || args[3] == "music-defaults"
+                || args[3] == "filename")))
     {
         return Err(io::Error::other(
             "expected engine directory, fresh fixture directory and loopback URL",
@@ -30,10 +34,17 @@ async fn main() -> io::Result<()> {
         .to_str()
         .ok_or_else(|| io::Error::other("invalid fixture URL"))?;
     let music = args.get(3).is_some_and(|value| value == "music");
+    let music_defaults = args.get(3).is_some_and(|value| value == "music-defaults");
     let filename = args.get(3).is_some_and(|value| value == "filename");
     let port = address
         .strip_prefix("http://127.0.0.1:")
-        .and_then(|value| value.strip_suffix(if music { "/page.html" } else { "/original.mp4" }))
+        .and_then(|value| {
+            value.strip_suffix(if music || music_defaults {
+                "/page.html"
+            } else {
+                "/original.mp4"
+            })
+        })
         .and_then(|value| value.parse::<u16>().ok());
     if !port.is_some_and(|port| port > 0) {
         return Err(io::Error::other("loopback fixture source required"));
@@ -79,6 +90,14 @@ async fn main() -> io::Result<()> {
             ),
             (Quality::default(), None),
         ]
+    } else if music_defaults {
+        vec![(
+            Quality {
+                kind: Kind::Audio,
+                ..Default::default()
+            },
+            None,
+        )]
     } else if args.len() == 4 {
         vec![
             (Quality::default(), Some(TrimRange { start: 2, end: 5 })),
@@ -114,10 +133,14 @@ async fn main() -> io::Result<()> {
     }
     let expected_count = choices.len();
     for (quality, trim) in choices {
-        let processing = qdlp_core::options::DownloadOptions {
-            cover: music,
-            music_tags: music && quality.kind == Kind::Audio,
-            filename: filename.then(|| "../Preview\\%(exec)s{title}".to_owned()),
+        let processing = if music_defaults {
+            qdlp_core::settings::Settings::default().processing_defaults(&quality)
+        } else {
+            qdlp_core::options::DownloadOptions {
+                cover: music,
+                music_tags: music && quality.kind == Kind::Audio,
+                filename: filename.then(|| "../Preview\\%(exec)s{title}".to_owned()),
+            }
         };
         ids.push(queue.enqueue_configured(address, quality, trim, processing)?);
     }

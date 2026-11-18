@@ -4,6 +4,8 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 const root=path.resolve(import.meta.dirname,'..'),engines=path.join(root,'app/src-tauri/resources/engines');
+const defaults=process.argv[3]==='defaults';
+if(process.argv.length>4||(process.argv[3]&&!defaults))throw Error('Expected optional defaults mode');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const spec=JSON.parse(await fs.readFile(path.join(root,'spec/engines.json'),'utf8'));
 for(const name of Object.keys(spec))if(hash(await fs.readFile(path.join(engines,name)))!==spec[name].sha256)throw Error('Unverified fixture engine');
@@ -37,8 +39,8 @@ const server=http.createServer((request,response)=>{
 });
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
 try{
-  const result=JSON.parse(await run(path.join(root,'target/debug/examples/audio-queued.exe'),[engines,data,`http://127.0.0.1:${server.address().port}/page.html`,'music']));
-  if(result.rows.length!==2||!result.historyReopened)throw Error('Missing music rows');
+  const result=JSON.parse(await run(path.join(root,'target/debug/examples/audio-queued.exe'),[engines,data,`http://127.0.0.1:${server.address().port}/page.html`,defaults?'music-defaults':'music']));
+  if(result.rows.length!==(defaults?1:2)||!result.historyReopened)throw Error('Missing music rows');
   const observations=[];
   for(const row of result.rows){
     if(row.state!=='done'||!row.processing.cover||row.pending_publication!==null)throw Error('Processing options not committed');
@@ -49,11 +51,12 @@ try{
     if(row.quality.kind==='audio'){
       if(cover&&(cover.width!==360||cover.height!==360))throw Error('Audio cover not square');
       if(info.format.tags?.artist!=='Synthetic Artist'||info.format.tags?.title!=='Synthetic Song (1)')throw Error('Artist or song tags not cleaned');
-      if(path.basename(row.output.path)!=='Synthetic Artist - Synthetic Song (1).mp3')throw Error('Music output name not cleaned');
+      if(path.basename(row.output.path)!==`Synthetic Artist - Synthetic Song (1).${defaults?'m4a':'mp3'}`)throw Error('Music output name not cleaned');
     }else if(cover&&(cover.width!==640||cover.height!==360))throw Error('Video cover framing changed');
+    if(defaults&&!info.streams.some(stream=>stream.codec_name==='aac'))throw Error('Default M4A codec mismatch');
     observations.push({kind:row.quality.kind,coverWidth:cover?.width??null,coverHeight:cover?.height??null,artist:info.format.tags?.artist??null,title:info.format.tags?.title??null,duration:Number(info.format.duration)});
   }
   if(hash(await fs.readFile(source))!==sourceHash||hash(await fs.readFile(image))!==imageHash)throw Error('Original fixture changed');
-  const evidence={date:new Date().toISOString(),verification:'real queue names/tags and embedded covers from a generated page, audio and image',jobs:2,imageFormat,externalPluginsDisabled:true,sourceUnchanged:true,imageUnchanged:true,sourceSha256:sourceHash,imageSha256:imageHash,hashesAndIdentitiesVerified:true,historyReopened:true,observations,ui:'not exercised',retainedWork:'not deleted; durable ownership contract pending'};
-  await fs.writeFile(path.join(root,'spikes/evidence/music-queue-'+imageFormat+'.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence,null,2));
+  const evidence={date:new Date().toISOString(),verification:defaults?'real default M4A processing preferences in queue':'real queue names/tags and embedded covers from a generated page, audio and image',jobs:result.rows.length,defaults,imageFormat,externalPluginsDisabled:true,sourceUnchanged:true,imageUnchanged:true,sourceSha256:sourceHash,imageSha256:imageHash,hashesAndIdentitiesVerified:true,historyReopened:true,observations,ui:'not exercised',retainedWork:'not deleted; durable ownership contract pending'};
+  await fs.writeFile(path.join(root,'spikes/evidence/'+(defaults?'music-defaults-':'music-queue-')+imageFormat+'.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence,null,2));
 }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

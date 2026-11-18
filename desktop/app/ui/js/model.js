@@ -56,9 +56,12 @@ export function createFilenamePreview(prepare,show){
     catch{if(request===generation)show({error:'invalid_filename_template'});}
   }};
 }
+export function processingPreferences(settings,kind){
+  return {cover:kind==='audio'?settings.cover_audio===true:kind==='video'&&settings.cover_video===true,music:kind==='audio'&&settings.music_names===true};
+}
 export function processingRequest(advanced,quality,cover,music,filename=null){
-  return {cover:Boolean(advanced&&cover&&!(quality.kind==='audio'&&quality.audio_format==='wav')),
-    music_tags:Boolean(advanced&&music&&quality.kind==='audio'),
+  return {cover:Boolean(cover&&quality.kind!=='photo'&&!(quality.kind==='audio'&&quality.audio_format==='wav')),
+    music_tags:Boolean(music&&quality.kind==='audio'),
     ...(advanced&&typeof filename==='string'?{filename}:{})};
 }
 export function trimRequest(advanced,enabled,start,end,inspection,address){
@@ -104,7 +107,7 @@ export function mergeDownloadChange(items,change){if(!change||typeof change.id!=
 export function downloadAnnouncement(previous,item){if(!item)return null;if(item.state==='queued'&&previous?.message!==item.message&&['waiting_retry','waiting_connection','waiting_unmetered','network_cost_unknown','network_status_unknown'].includes(item.message))return {title:item.title,state:item.message};if(previous?.state!==item.state&&['queued','paused','done','failed','canceled'].includes(item.state))return {title:item.title,state:item.state};if(!['downloading','processing'].includes(item.state))return null;const bucket=value=>Number.isFinite(value)?Math.max(0,Math.min(75,Math.floor(value/25)*25)):0;const after=bucket(item.progress);return after>bucket(previous?.progress)?{title:item.title,percent:after}:null;}
 export function availableVideoHeights(info){const heights=info?.media?.heights;return Array.isArray(heights)?[...new Set(heights.filter(n=>Number.isSafeInteger(n)&&n>=144&&n<=16384))].sort((a,b)=>b-a):[];}
 export function currentInspection(inspected,address){return inspected?.url===address.trim()?inspected.info:null;}
-export const defaults={site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0};
+export const defaults={cover_audio:true,cover_video:false,music_names:true,site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0};
 export const palettes={
   midnight:{dark:true,bg:'#0B0F14',surface:'#141A22',accent:'#4FD1C5',text:'#E7EBF1'},
   obsidian:{dark:true,bg:'#0D0D0F',surface:'#18181C',accent:'#E2B857',text:'#E7EBF1'},
@@ -114,6 +117,9 @@ export const palettes={
   sky:{dark:false,bg:'#F0F5FF',surface:'#FFFFFF',accent:'#2A5FE0',text:'#14181F'},
 };
 export const REGISTRY=[
+  {id:'music_names',page:'downloads',title:'musicNamesDefault',help:'musicDefaultsHelp',kind:'boolean',keywords:'music artist tags naming musica artista etiquetas nombre'},
+  {id:'cover_audio',page:'downloads',title:'coverAudioDefault',help:'coverDefaultsHelp',kind:'boolean',keywords:'audio cover artwork music portada musica caratula'},
+  {id:'cover_video',page:'downloads',title:'coverVideoDefault',help:'coverDefaultsHelp',kind:'boolean',keywords:'video cover thumbnail portada miniatura'},
   {id:'site_rules',page:'sites',title:'siteRules',kind:'siteRules',keywords:'site domain rules quality sitio dominio reglas calidad'},
   {id:'mode',page:'downloads',title:'defaultDownload',help:'defaultDownloadHelp',kind:'downloadMode',keywords:'default quality mode predeterminada calidad video audio'},
   {id:'remember_last',page:'downloads',title:'rememberLast',help:'rememberLastHelp',kind:'boolean',keywords:'remember last quality recordar ultima calidad predeterminada'},

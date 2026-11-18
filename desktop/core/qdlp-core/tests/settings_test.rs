@@ -1,6 +1,46 @@
 use qdlp_core::settings::Settings;
 use serde_json::{Value, json};
 #[test]
+fn audio_processing_defaults_match_android_preferences_and_skip_unavailable_covers() {
+    use qdlp_core::media::{Kind, Quality};
+    let settings = Settings::default();
+    let audio = Quality {
+        kind: Kind::Audio,
+        audio_format: "mp3".into(),
+        ..Default::default()
+    };
+    let defaults = settings.processing_defaults(&audio);
+    assert!(defaults.cover && defaults.music_tags);
+    assert!(
+        !settings
+            .processing_defaults(&Quality {
+                audio_format: "wav".into(),
+                ..audio.clone()
+            })
+            .cover
+    );
+    assert!(!settings.processing_defaults(&Quality::default()).cover);
+    assert!(
+        !settings
+            .processing_defaults(&Quality {
+                kind: Kind::Photo,
+                ..Default::default()
+            })
+            .cover
+    );
+    let changed = settings
+        .updated(&json!({"cover_audio":false,"cover_video":true,"music_names":false}))
+        .unwrap();
+    assert!(
+        !changed.processing_defaults(&audio).cover
+            && !changed.processing_defaults(&audio).music_tags
+    );
+    assert!(changed.processing_defaults(&Quality::default()).cover);
+    for key in ["cover_audio", "cover_video", "music_names"] {
+        assert!(settings.updated(&json!({key:"invalid"})).is_err());
+    }
+}
+#[test]
 fn default_download_mode_uses_only_the_portable_modes_and_keeps_the_previous_value_on_error() {
     let original = Settings::default();
     assert_eq!(original.values()["mode"], "best_video");

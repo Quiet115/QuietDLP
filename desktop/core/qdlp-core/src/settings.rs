@@ -15,7 +15,7 @@ impl std::fmt::Display for InvalidSettings {
 }
 impl std::error::Error for InvalidSettings {}
 fn defaults() -> Map<String, Value> {
-    json!({"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
+    json!({"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
 }
 fn valid(key: &str, value: &Value) -> bool {
     match key {
@@ -42,7 +42,7 @@ fn valid(key: &str, value: &Value) -> bool {
         }),
         "last_audio_bitrate" => value.as_u64().is_some_and(|v| u32::try_from(v).is_ok()),
         "advanced" | "follow_system_mode" | "win_metered" | "app_update_check"
-        | "remember_last" => value.is_boolean(),
+        | "remember_last" | "cover_audio" | "cover_video" | "music_names" => value.is_boolean(),
         _ => false,
     }
 }
@@ -52,6 +52,17 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    pub fn processing_defaults(&self, quality: &Quality) -> crate::options::DownloadOptions {
+        crate::options::DownloadOptions {
+            cover: match quality.kind {
+                Kind::Audio => self.0["cover_audio"] == true && quality.audio_format != "wav",
+                Kind::Video => self.0["cover_video"] == true,
+                Kind::Photo => false,
+            },
+            music_tags: quality.kind == Kind::Audio && self.0["music_names"] == true,
+            filename: None,
+        }
+    }
     pub fn site_rules(&self) -> Vec<crate::selection::SiteRule> {
         crate::rules::checked_rules(
             self.0["site_rules"]

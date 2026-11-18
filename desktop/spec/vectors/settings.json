@@ -15,7 +15,10 @@
     "last_audio_format": "m4a",
     "last_audio_bitrate": 0,
     "mode": "best_video",
-    "site_rules": "[]"
+    "site_rules": "[]",
+    "cover_audio": true,
+    "cover_video": false,
+    "music_names": true
   },
   "invalid": [
     null,
