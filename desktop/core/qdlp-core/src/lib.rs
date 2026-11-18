@@ -1,4 +1,5 @@
 //! Portable domain logic. No process, filesystem, network or UI access.
+pub mod connectivity;
 pub mod errors;
 pub mod feedback;
 pub mod follow;

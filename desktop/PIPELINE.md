@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 20:26 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 20:48 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -178,3 +178,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control 20:20 Bogotá: duplicados informativos por enlace/tipo/archivo presente conectados a confirmación sin iniciar trabajo previo, con solicitud capturada y cancelación segura. No prueba propiedad ni contenido del archivo anterior. check.ps1 -Shell: 191 Rust, 15 nativas, 42 UI, 12 herramientas; release/PE y nueve assets de producto. Sin ventana ni cierre de hitos. docs/evidence/M4-M5-DUPLICADOS.md.
 
 - Control 20:26 Bogotá: error final perdido reproducido y corregido drenando el canal terminado. Regresión de 32 procesos roja→verde y check.ps1: 192 Rust, 42 UI, 12 herramientas; sin -Shell nuevo. docs/evidence/M4-DIAGNOSTICO-FINAL.md. Próximo: adaptar conectividad/reintentos sin modificar Windows ni añadir paquetes no aprobados.
+
+- Control 20:48 Bogotá: lectura WinRT de conexión/coste ejecutada sin datos identificables ni cambios de Windows; features del binding existente, cero paquetes/lock nuevo y mismos avisos completos. 194 Rust, 15 nativas, 42 UI, 12 herramientas con -Shell/release/PE. Falta integración en cola, en curso. docs/evidence/M4-LECTURA-RED-WINDOWS.md.

@@ -4,6 +4,7 @@ pub mod conversion;
 pub mod engines;
 pub mod gate;
 pub mod instance;
+pub mod network;
 pub mod probe;
 pub mod process;
 pub mod queue;
