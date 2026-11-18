@@ -16,6 +16,7 @@ pub mod palettes;
 pub mod processing;
 pub mod profile;
 pub mod releases;
+pub mod rules;
 pub mod selection;
 pub mod settings;
 pub mod settings_search;

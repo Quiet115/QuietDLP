@@ -39,6 +39,41 @@ impl Application {
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
+fn change_site_rules(
+    state: &Services,
+    change: impl FnOnce(&Settings) -> Result<Settings, qdlp_core::rules::RuleError>,
+) -> Result<Vec<qdlp_core::selection::SiteRule>, String> {
+    let mut current = state.settings.lock().map_err(failure)?;
+    let next = change(&current).map_err(|error| error.key().to_owned())?;
+    state
+        .settings_store
+        .save(&next)
+        .map_err(|_| "settings_save_failed".to_owned())?;
+    let rules = next.site_rules();
+    *current = next;
+    Ok(rules)
+}
+#[tauri::command]
+pub fn save_site_rule(
+    window: tauri::WebviewWindow,
+    host: String,
+    mode: String,
+    state: tauri::State<'_, Application>,
+) -> Result<Vec<qdlp_core::selection::SiteRule>, String> {
+    crate::access::require_main(&window)?;
+    change_site_rules(state.ready()?, |settings| {
+        settings.with_site_rule(&host, &mode)
+    })
+}
+#[tauri::command]
+pub fn remove_site_rule(
+    window: tauri::WebviewWindow,
+    host: String,
+    state: tauri::State<'_, Application>,
+) -> Result<Vec<qdlp_core::selection::SiteRule>, String> {
+    crate::access::require_main(&window)?;
+    change_site_rules(state.ready()?, |settings| settings.without_site_rule(&host))
+}
 #[tauri::command]
 pub fn prepare_filename(window: tauri::WebviewWindow, value: String) -> Result<String, String> {
     crate::access::require_main(&window)?;
@@ -79,8 +114,10 @@ pub fn snapshot(
         Err(key) => return Ok(serde_json::json!({"startupError":key})),
     };
     let queue = state.queue.snapshot();
+    let settings = state.settings.lock().map_err(failure)?.clone();
+    let site_rules = settings.site_rules();
     Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -457,6 +494,43 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn site_rule_changes_commit_atomically_and_keep_other_preferences_on_failure() {
+        for fail in [false, true] {
+            let root = fixture();
+            let settings = Settings::default()
+                .updated(&serde_json::json!({"language":"es","mode":"video_1080"}))
+                .unwrap();
+            let store = AtomicStore::new(&root, "settings").unwrap();
+            store.save(&settings).unwrap();
+            let before = fs::read(root.join("settings.json")).unwrap();
+            let services =
+                open_services(root.clone(), root.join("engines"), root.join("outputs")).unwrap();
+            if fail {
+                fs::create_dir(root.join("settings.bak")).unwrap();
+            }
+            let result = change_site_rules(&services, |settings| {
+                settings.with_site_rule("media.example", "video_720")
+            });
+            if fail {
+                assert_eq!(result.unwrap_err(), "settings_save_failed");
+                assert!(services.settings.lock().unwrap().site_rules().is_empty());
+                assert_eq!(fs::read(root.join("settings.json")).unwrap(), before);
+            } else {
+                assert_eq!(result.unwrap().len(), 1);
+                let saved = store.load::<Settings>().unwrap().unwrap().value;
+                assert_eq!(saved.site_rules()[0].host, "media.example");
+                assert_eq!(saved.values()["language"], "es");
+                assert_eq!(saved.values()["mode"], "video_1080");
+                assert!(
+                    change_site_rules(&services, |settings| settings
+                        .without_site_rule("media.example"))
+                    .unwrap()
+                    .is_empty()
+                );
+            }
+        }
+    }
     #[test]
     fn remembering_quality_preserves_memory_and_disk_on_save_failure_and_reopens_on_success() {
         for fail in [false, true] {

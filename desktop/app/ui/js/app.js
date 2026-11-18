@@ -1,3 +1,4 @@
+import {createSiteRules} from './site-rules.js';
 import {languages,defaults,palettes,REGISTRY,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConversion} from './conversion.js';
@@ -7,10 +8,10 @@ import {audioOptionsView} from './model.js';
 import {audioOptionsForMode,simpleAudioId,videoHeightForChoices} from './model.js';
 import {trimRequest} from './model.js';
 import {rowStatusKey,initialQuality,processingRequest,createFilenamePreview} from './model.js';
-import {appliedRememberedQuality,downloadModesView,videoHeightForMode,filterHistory,historyChangeAffectsView} from './model.js';
+import {qualityForLink,appliedRememberedQuality,downloadModesView,videoHeightForMode,filterHistory,historyChangeAffectsView} from './model.js';
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
-let probeBusy=false,inspection=null,modeMenu=[];
+let probeBusy=false,inspection=null,modeMenu=[],siteRules=[];
 let trimEnabled=false,trimStart='0:00',trimEnd='';
 let coverEnabled=false,musicTags=false;
 let filenameEnabled=false,filenamePattern='{title}',filenamePresets=[],filenamePreview=null;
@@ -24,6 +25,11 @@ const root=document.querySelector('#app'),status=document.querySelector('#status
 const announcements=document.createElement('div');announcements.className='sr-only';announcements.setAttribute('role','status');announcements.setAttribute('aria-live','polite');announcements.setAttribute('aria-atomic','true');document.body.append(announcements);
 const t=key=>(languages[settings.language]??languages.en)[key]??languages.en[key]??key;
 const conversion=createConversion({el,button:(...args)=>button(...args),label,select,t,action,requestRender:()=>render(),onOpen:()=>{page='convert';render();},onQueued:()=>{page='queue';render();document.querySelector('main')?.focus({preventScroll:true});}});
+const rulesEditor=createSiteRules({el,button:(...args)=>button(...args),label,select,t,
+  request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke(command,args)};}catch(error){const key=String(error);return {error:Object.hasOwn(languages.en,key)?key:'unknownError'};}},
+  getModes:()=>modeMenu,getRules:()=>siteRules,onRules:rules=>siteRules=rules,requestRender:()=>render(),
+  canRestoreFocus:()=>document.activeElement===document.body,restoreFocus:()=>document.querySelector('#control-siteRuleHost')?.focus({preventScroll:true}),
+});
 const duplicatePrompt=createDuplicatePrompt({el,button:(...args)=>button(...args),t,append:dialog=>document.body.append(dialog),returnFocus:()=>document.querySelector('#control-link')?.focus({preventScroll:true}),reportError:()=>{status.textContent=t('unknownError');}});
 const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getItem:id=>items.find(item=>item.id===id),
   runAction:(key,item)=>{if(key==='reselectLocalFile'){jobDetails.close();return conversion.choose(item);}return action(key,{id:item.id});},
@@ -45,7 +51,7 @@ function heightControl(){
   const control=select(values,height,value=>height=value);control.id='control-quality';return control;
 }
 function applyQualityDefaults(){
-  const next=initialQuality(settings,audioMenu,modeMenu);
+  const next=qualityForLink(settings,audioMenu,modeMenu,siteRules,link);
   if(!settings.advanced){next.height=videoHeightForMode(next.height,false);next.audioId=simpleAudioId(audioMenu.flatMap(group=>group.options).find(option=>option.id===next.audioId));}
   const changed=next.kind!==kind||next.height!==height||next.audioId!==audioId;
   ({kind,height,audioId}=next);return changed;
@@ -194,8 +200,8 @@ async function download(){
 }
 function renderSettings(main){const results=el('div');const search=el('input',{class:'search',type:'search',placeholder:t('searchSettings'),'aria-label':t('searchSettings'),value:query,oninput:event=>{query=event.target.value;renderSettingsResults(results);}});const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];main.append(search,el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{settingsPage=key;query='';render();},{role:'tab','aria-selected':String(settingsPage===key)}))),results);renderSettingsResults(results);}
 function renderSettingsResults(target){target.replaceChildren();if(query){const found=searchSettings(query);if(!found.length)target.append(el('p',{text:t('noResults')}));for(const item of found)target.append(button(t(item.title)+' · '+t(item.page),()=>{settingsPage=item.page;query='';render();const control=document.querySelector('#setting-'+item.id);control?.scrollIntoView({block:'center'});control?.classList.add('highlight');setTimeout(()=>control?.classList.remove('highlight'),1800);}));return;}
-  for(const item of REGISTRY.filter(item=>item.page===settingsPage)){let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
-  if(settingsPage==='features')for(const key of ['featureDownload','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy'])target.append(el('p',{text:t(key)}));
+  for(const item of REGISTRY.filter(item=>item.page===settingsPage)){if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
+  if(settingsPage==='features')for(const key of ['featureDownload','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy'])target.append(el('p',{text:t(key)}));
   else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')target.append(el('p',{text:t('feedbackPrivacy')}));
   else if(!REGISTRY.some(item=>item.page===settingsPage))target.append(el('p',{text:t('unimplemented')}));
@@ -203,4 +209,4 @@ function renderSettingsResults(target){target.replaceChildren();if(query){const 
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 document.addEventListener('dragover',event=>event.preventDefault());document.addEventListener('drop',event=>{event.preventDefault();editLink(event.dataTransfer.getData('text/uri-list')||event.dataTransfer.getData('text/plain'));render();});
 render();
-if(invoke){await window.__TAURI__.event.listen('queue-item-changed',event=>receiveChange(event.payload));await window.__TAURI__.event.listen('queue-reset',event=>receiveSnapshot(event.payload));await window.__TAURI__.event.listen('launch-links-available',()=>void readIncoming());const initial=await action('snapshot');if(initial){startupError=startupFailure(initial);if(startupError){render();}else{settings={...defaults,...initial.settings};audioMenu=audioOptionsView(initial.audioChoices);filenamePresets=initial.filenamePresets??[];modeMenu=downloadModesView(initial.downloadModes);applyQualityDefaults();receiveSnapshot(initial);render();status.textContent=[initial.recoveredBackup?'backup_recovered':null,initial.cleanupPending?'probe_cleanup_failed':null,initial.quarantinedScratch?'scratch_quarantined':null].filter(Boolean).map(t).join(' ');await readIncoming();}}}
+if(invoke){await window.__TAURI__.event.listen('queue-item-changed',event=>receiveChange(event.payload));await window.__TAURI__.event.listen('queue-reset',event=>receiveSnapshot(event.payload));await window.__TAURI__.event.listen('launch-links-available',()=>void readIncoming());const initial=await action('snapshot');if(initial){startupError=startupFailure(initial);if(startupError){render();}else{settings={...defaults,...initial.settings};audioMenu=audioOptionsView(initial.audioChoices);filenamePresets=initial.filenamePresets??[];modeMenu=downloadModesView(initial.downloadModes);siteRules=initial.siteRules??[];applyQualityDefaults();receiveSnapshot(initial);render();status.textContent=[initial.recoveredBackup?'backup_recovered':null,initial.cleanupPending?'probe_cleanup_failed':null,initial.quarantinedScratch?'scratch_quarantined':null].filter(Boolean).map(t).join(' ');await readIncoming();}}}

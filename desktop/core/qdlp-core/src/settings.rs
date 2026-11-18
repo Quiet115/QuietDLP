@@ -15,10 +15,13 @@ impl std::fmt::Display for InvalidSettings {
 }
 impl std::error::Error for InvalidSettings {}
 fn defaults() -> Map<String, Value> {
-    json!({"mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
+    json!({"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
 }
 fn valid(key: &str, value: &Value) -> bool {
     match key {
+        "site_rules" => value
+            .as_str()
+            .is_some_and(|text| crate::rules::checked_rules(text).is_ok()),
         "mode" => value
             .as_str()
             .is_some_and(|mode| crate::selection::mode_quality(mode).is_some()),
@@ -49,6 +52,48 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    pub fn site_rules(&self) -> Vec<crate::selection::SiteRule> {
+        crate::rules::checked_rules(
+            self.0["site_rules"]
+                .as_str()
+                .expect("validated rules string"),
+        )
+        .expect("validated site rules")
+    }
+    pub fn with_site_rule(&self, host: &str, mode: &str) -> Result<Self, crate::rules::RuleError> {
+        use crate::{
+            rules::{RuleError, canonical_host},
+            selection::{SiteRule, encode_rules, mode_quality, upsert_rule},
+        };
+        let host = canonical_host(host)?;
+        let quality = mode_quality(mode).flatten().ok_or(RuleError::Invalid)?;
+        let mut rules = self.site_rules();
+        if rules.len() == 50 && !rules.iter().any(|rule| rule.host == host) {
+            return Err(RuleError::Limit);
+        }
+        upsert_rule(&mut rules, SiteRule { host, quality });
+        self.updated(&json!({"site_rules":encode_rules(&rules)}))
+            .map_err(|_| RuleError::Invalid)
+    }
+    pub fn without_site_rule(&self, host: &str) -> Result<Self, crate::rules::RuleError> {
+        let host = crate::rules::canonical_host(host)?;
+        let mut rules = self.site_rules();
+        crate::selection::remove_rule(&mut rules, &host);
+        self.updated(&json!({"site_rules":crate::selection::encode_rules(&rules)}))
+            .map_err(|_| crate::rules::RuleError::Invalid)
+    }
+    pub fn quality_for_link(&self, address: &str) -> Quality {
+        let rules = self.site_rules();
+        let rule = crate::input::web_url(address).and_then(|url| {
+            crate::selection::match_rule(&rules, &url).map(|rule| rule.quality.clone())
+        });
+        rule.or_else(|| self.last_quality())
+            .or_else(|| {
+                crate::selection::mode_quality(self.0["mode"].as_str().expect("validated mode"))
+                    .flatten()
+            })
+            .unwrap_or_default()
+    }
     pub fn last_quality(&self) -> Option<Quality> {
         if self.0["remember_last"] != true {
             return None;

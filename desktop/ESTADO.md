@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 21:29 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 21:41 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Reglas de sitio conectadas: editor ENES para guardar/actualizar/quitar hasta 50; dominio/subdominios con prioridad específica sobre última calidad/modo. Adaptador estricto, IDNA, sin recortes ni vaciar datos inválidos; escritura fallida conserva disco/memoria. -Shell: 204 Rust ordinarias, 17 nativas, 53 UI, 12 herramientas/release/PE y diez assets de producto. docs/evidence/M6-REGLAS-SITIO.md. Sin visitas reales ni QA nativa, hitos abiertos.
 
 - Calidad predeterminada: quince modos del núcleo, ajuste/ayuda/búsqueda/Funciones ENES; selección para cada enlace nuevo, última calidad prioritaria y Simple aproximado. Memoria en sesión solo tras confirmación nativa de guardado. -Shell: 201 Rust ordinarias, 16 nativas, 49 UI, 12 herramientas y release/PE. docs/evidence/M6-CALIDAD-PREDETERMINADA.md. Reglas de sitio y recorrido nativo pendientes.
 

@@ -30,6 +30,8 @@ fn main() {
         .setup(commands::setup)
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
+            commands::save_site_rule,
+            commands::remove_site_rule,
             commands::prepare_filename,
             commands::incoming,
             commands::ack_incoming,
