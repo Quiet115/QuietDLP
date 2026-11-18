@@ -1,4 +1,4 @@
-//! Durable subscription state. No polling, process launch, queue admission or UI access.
+//! Durable subscription state, bounded checks and queue handoff, independent of the UI.
 use crate::storage::AtomicStore;
 use qdlp_core::{
     follow::{FollowedPage, clamp_days, decode_pages, encode_pages},
@@ -13,6 +13,31 @@ fn invalid() -> io::Error {
 }
 fn valid_link(url: &str) -> bool {
     url.len() <= 8192 && !url.chars().any(char::is_control) && web_url(url).is_some()
+}
+fn probe_failure_key(error: &io::Error) -> &'static str {
+    let message = error.to_string();
+    [
+        "errNetwork",
+        "errLogin",
+        "errRateLimit",
+        "errUnavailable",
+        "errUnsupported",
+        "errBlocked",
+        "errExtractor",
+        "errPageMissing",
+        "errSpace",
+        "errCover",
+        "probe_timeout",
+        "probe_invalid_data",
+        "probe_cleanup_failed",
+        "engine_missing",
+        "engine_output_too_large",
+        "engine_output_invalid_utf8",
+        "invalid_proxy",
+    ]
+    .into_iter()
+    .find(|key| *key == message)
+    .unwrap_or("follow_check_failed")
 }
 #[derive(Debug, Clone, PartialEq)]
 struct Record {
@@ -239,15 +264,71 @@ impl FollowStore {
             let record = book.record_mut(id)?;
             let mut known = record.seen.clone();
             known.extend(record.page.pending.iter().map(|e| e.url.clone()));
+            let mut fresh = Vec::new();
             for entry in listed {
                 if known.insert(entry.url.clone()) {
-                    record.page.pending.push(entry.clone());
+                    fresh.push(entry.clone());
                 }
             }
+            fresh.append(&mut record.page.pending);
+            record.page.pending = fresh;
             record.page.last_check = record.page.last_check.max(checked_at);
             record.page.last_error = None;
             Ok(record.snapshot())
         })
+    }
+    /// A probe only discovers pending work. Queue admission remains a separate commit.
+    pub async fn check_with_probe(
+        &self,
+        id: &str,
+        checked_at: i64,
+        probes: &crate::probe::ProbeService,
+        proxy: Option<&str>,
+    ) -> io::Result<FollowSnapshot> {
+        if checked_at < 0 {
+            return Err(invalid());
+        }
+        let page = self
+            .snapshot()?
+            .into_iter()
+            .find(|s| s.page.id == id)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))?
+            .page;
+        if page.engine == qdlp_core::follow::FollowEngine::Gallery {
+            self.record_check_failure(id, checked_at, "follow_photo_engine_required")?;
+            return Err(io::Error::other("follow_photo_engine_required"));
+        }
+        let result = match probes
+            .inspect_with_proxy(&page.url, crate::probe::ProbeMode::Follow, proxy)
+            .await
+        {
+            Ok(result) => result,
+            Err(error) => {
+                if error.to_string() == "probe_busy" {
+                    return Err(error);
+                }
+                let key = probe_failure_key(&error);
+                self.record_check_failure(id, checked_at, key)?;
+                return Err(io::Error::other(key));
+            }
+        };
+        let list = result
+            .playlist
+            .ok_or_else(|| io::Error::other("probe_invalid_data"))?;
+        if list.overflow {
+            self.record_check_failure(id, checked_at, "follow_source_limit")?;
+            return Err(io::Error::other("follow_source_limit"));
+        }
+        self.discover(id, &list.entries, checked_at)
+    }
+    fn record_check_failure(&self, id: &str, checked_at: i64, key: &'static str) -> io::Result<()> {
+        self.change(|book| {
+            let record = book.record_mut(id)?;
+            record.page.last_check = record.page.last_check.max(checked_at);
+            record.page.last_error = Some(key.into());
+            Ok(record.snapshot())
+        })
+        .map(|_| ())
     }
     /// Storage primitive only: the engine caller must prove durable queue admission first.
     /// Queue idempotency/reconciliation is deliberately required before any automatic handoff.

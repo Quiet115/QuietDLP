@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 14:45 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 15:03 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control M4 15:03: revisión de páginas por metadatos conectada al almacén, sin marcar visto/descargar; entrada única admitida solo para seguimiento, fallos registran fecha/clave sin perder pendientes y novedades preceden a antiguos. Contención/cancelación no avanzan fecha; límite de fuente 1001 explícito y fallo de guardado conservan datos. Ocho pruebas nuevas, -Shell 281 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-REVISION-SEGUIDOS.md. Próxima ficha: planificador único por vencimientos/red/cambios/parada; aún sin Services/IPC/UI. M3 cerrado (1 de 9), M1/M2 y M4 siguen abiertos.
 
 Control GUI 14:45: Sebas autorizó la apertura y la ventana real ya se abrió con datos aislados. Descarga local por teclado/progreso/historial, SHA idéntico al vídeo generado, pausa, idioma ES, cierre y reapertura con datos/archivo intactos comprobados. M1-M2-VENTANA-REAL.md. Espaciado señalado por Sebas corregido: etiquetas sobre campos, separación 6 px y botones alineados; revisado en la app real, 78 UI/lint/release/PE correctos (M5-ESPACIADO-BARRA.md). No hay permiso de apertura pendiente; M1/M2 siguen abiertos por verificaciones restantes, instalador y E1 forzado, no por la antigua caducidad. Tamaño mínimo/Narrator/200 % y memoria total pendientes; posible recorte de estado en filas por revisar. M3 cerrado (1 de 9); retomar foco M4 después de este bloque GUI solicitado.
 

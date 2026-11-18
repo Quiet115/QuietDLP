@@ -10,6 +10,7 @@ use std::{io, path::Path, time::Duration};
 pub enum ProbeMode {
     Single,
     Playlist,
+    Follow,
 }
 #[derive(Debug, Serialize)]
 pub struct ProbeInfo {
@@ -114,7 +115,7 @@ pub async fn probe_with_proxy(
     ]);
     match mode {
         ProbeMode::Single => args.push("--no-playlist".into()),
-        ProbeMode::Playlist => args.extend([
+        ProbeMode::Playlist | ProbeMode::Follow => args.extend([
             "--yes-playlist".into(),
             "--flat-playlist".into(),
             "--playlist-end".into(),
@@ -151,6 +152,7 @@ pub async fn probe_with_proxy(
             )
         }
         ProbeMode::Playlist => (None, playlist(&text, Some(&address))),
+        ProbeMode::Follow => (None, playlist(&text, None)),
     };
     if media.is_none() && list.is_none() {
         return Err(io::Error::other("probe_invalid_data"));

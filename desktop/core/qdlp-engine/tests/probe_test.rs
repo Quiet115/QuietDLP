@@ -189,3 +189,30 @@ async fn playlist_selection_does_not_treat_a_carousel_or_one_entry_as_independen
         assert_eq!(error.to_string(), "probe_invalid_data");
     }
 }
+
+#[tokio::test]
+async fn followed_pages_accept_a_single_entry_without_relaxing_playlist_selection() {
+    let root = common::directory("follow-single-probe");
+    let service = ProbeService::open(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")).into(),
+        root.clone(),
+    )
+    .unwrap();
+    let result = service
+        .inspect("https://fixture.invalid/one-entry", ProbeMode::Follow)
+        .await
+        .unwrap();
+    let list = result.playlist.unwrap();
+    assert_eq!(list.title, "Synthetic single");
+    assert_eq!(list.entries.len(), 1);
+    assert_eq!(list.entries[0].url, "https://fixture.invalid/one");
+    assert!(!list.overflow);
+    assert!(
+        service
+            .inspect("https://fixture.invalid/one-entry", ProbeMode::Playlist)
+            .await
+            .is_err()
+    );
+    assert!(!service.busy());
+    assert!(!service.cleanup_pending());
+}
