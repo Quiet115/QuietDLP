@@ -3,6 +3,7 @@ mod capture;
 pub mod conversion;
 pub mod diagnostics;
 pub mod engines;
+pub mod following;
 pub mod gate;
 pub mod instance;
 pub mod languages;
