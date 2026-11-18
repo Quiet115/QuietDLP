@@ -17,6 +17,7 @@ async fn main() -> io::Result<()> {
             && (args[3] == "trim"
                 || args[3] == "music"
                 || args[3] == "music-defaults"
+                || args[3] == "video-options"
                 || args[3] == "filename")))
     {
         return Err(io::Error::other(
@@ -36,10 +37,11 @@ async fn main() -> io::Result<()> {
     let music = args.get(3).is_some_and(|value| value == "music");
     let music_defaults = args.get(3).is_some_and(|value| value == "music-defaults");
     let filename = args.get(3).is_some_and(|value| value == "filename");
+    let video_options = args.get(3).is_some_and(|value| value == "video-options");
     let port = address
         .strip_prefix("http://127.0.0.1:")
         .and_then(|value| {
-            value.strip_suffix(if music || music_defaults {
+            value.strip_suffix(if music || music_defaults || video_options {
                 "/page.html"
             } else {
                 "/original.mp4"
@@ -65,6 +67,15 @@ async fn main() -> io::Result<()> {
             VerifiedBinary::open(&engines.join(name), spec[name]["sha256"].as_str().unwrap())
         })
         .collect::<io::Result<Vec<_>>>()?;
+    let probe = if video_options {
+        Some(
+            qdlp_engine::probe::ProbeService::open(binaries[0].path().into(), data.join("probe"))?
+                .inspect(address, qdlp_engine::probe::ProbeMode::Single)
+                .await?,
+        )
+    } else {
+        None
+    };
     let open = || {
         Queue::open(
             data.join("state"),
@@ -72,6 +83,19 @@ async fn main() -> io::Result<()> {
             binaries[0].path().into(),
             3,
         )
+    };
+    let chapter_address = address.replace("/page.html", "/chapters.html");
+    let chapter_probe = if video_options {
+        Some(
+            qdlp_engine::probe::ProbeService::open(
+                binaries[0].path().into(),
+                data.join("chapter-probe"),
+            )?
+            .inspect(&chapter_address, qdlp_engine::probe::ProbeMode::Single)
+            .await?,
+        )
+    } else {
+        None
     };
     let queue = open()?;
     let mut events = queue.subscribe();
@@ -127,22 +151,46 @@ async fn main() -> io::Result<()> {
             })
             .collect()
     };
-    let mut choices = choices;
+    let mut choices = if video_options {
+        vec![
+            (Quality::default(), None),
+            (Quality::default(), None),
+            (Quality::default(), None),
+        ]
+    } else {
+        choices
+    };
     if filename {
         choices.push((Quality::default(), Some(TrimRange { start: 2, end: 5 })));
     }
     let expected_count = choices.len();
-    for (quality, trim) in choices {
-        let processing = if music_defaults {
+    for (index, (quality, trim)) in choices.into_iter().enumerate() {
+        let processing = if video_options {
+            qdlp_core::options::DownloadOptions {
+                subtitles: (index < 2).then(|| qdlp_core::options::SubtitleChoice {
+                    codes: vec!["es".into(), "en".into()],
+                    mode: if index == 0 { "inside" } else { "mkv" }.into(),
+                    include_auto: false,
+                }),
+                embed_chapters: index == 2,
+                ..Default::default()
+            }
+        } else if music_defaults {
             qdlp_core::settings::Settings::default().processing_defaults(&quality)
         } else {
             qdlp_core::options::DownloadOptions {
                 cover: music,
                 music_tags: music && quality.kind == Kind::Audio,
                 filename: filename.then(|| "../Preview\\%(exec)s{title}".to_owned()),
+                ..Default::default()
             }
         };
-        ids.push(queue.enqueue_configured(address, quality, trim, processing)?);
+        let source = if video_options && index == 2 {
+            &chapter_address
+        } else {
+            address
+        };
+        ids.push(queue.enqueue_configured(source, quality, trim, processing)?);
     }
     let result = tokio::time::timeout(Duration::from_secs(180), async {
         while !ids.iter().all(|id| {
@@ -192,7 +240,7 @@ async fn main() -> io::Result<()> {
     }
     println!(
         "{}",
-        serde_json::json!({"rows":rows,"states":states,"historyReopened":true})
+        serde_json::json!({"rows":rows,"states":states,"historyReopened":true,"probe":probe,"chapterProbe":chapter_probe})
     );
     Ok(())
 }

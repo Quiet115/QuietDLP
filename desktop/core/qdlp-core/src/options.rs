@@ -9,8 +9,16 @@ pub struct DownloadOptions {
     pub cover: bool,
     pub music_tags: bool,
     pub filename: Option<String>,
+    pub subtitles: Option<SubtitleChoice>,
+    pub embed_chapters: bool,
 }
 impl DownloadOptions {
+    pub fn validate_timing(&self, trim: Option<crate::media::TrimRange>) -> Result<(), String> {
+        if trim.is_some() && (self.subtitles.is_some() || self.embed_chapters) {
+            return Err("video_options_with_trim".into());
+        }
+        Ok(())
+    }
     pub fn cleaned(mut self) -> Result<Self, String> {
         self.filename = self
             .filename
@@ -25,6 +33,9 @@ impl DownloadOptions {
         Ok(self)
     }
     pub fn arguments(&self, quality: &crate::media::Quality) -> Result<Vec<String>, String> {
+        if (self.subtitles.is_some() || self.embed_chapters) && quality.kind != Kind::Video {
+            return Err("invalid_video_options".into());
+        }
         if self.music_tags && quality.kind != Kind::Audio {
             return Err("invalid_processing_options".into());
         }
@@ -47,6 +58,34 @@ impl DownloadOptions {
                     "FFmpegThumbnailsConvertor:format=jpg;when=before_dl".into(),
                 ]);
             }
+        }
+        if let Some(subtitles) = &self.subtitles {
+            if !["inside", "mkv"].contains(&subtitles.mode.as_str())
+                || subtitles.codes.is_empty()
+                || subtitles.codes.len() > 8
+                || subtitles.codes.iter().enumerate().any(|(index, code)| {
+                    code.is_empty()
+                        || matches!(code.as_str(), "all" | "live_chat")
+                        || code.len() > 64
+                        || !code.as_bytes()[0].is_ascii_alphanumeric()
+                        || !code
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+                        || subtitles.codes[..index].contains(code)
+                })
+            {
+                return Err("invalid_subtitle_choice".into());
+            }
+            args.extend(subtitles.arguments()?);
+            args.extend([
+                "--merge-output-format".into(),
+                subtitles.container().into(),
+                "--remux-video".into(),
+                subtitles.container().into(),
+            ]);
+        }
+        if self.embed_chapters {
+            args.push("--embed-chapters".into());
         }
         Ok(args)
     }

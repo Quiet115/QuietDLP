@@ -2,6 +2,102 @@ use qdlp_core::media::Quality;
 use qdlp_engine::queue::{Queue, State};
 use std::{fs, path::PathBuf, time::Duration};
 mod common;
+#[tokio::test]
+async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar_authority() {
+    use qdlp_core::options::{DownloadOptions, SubtitleChoice};
+    let root = root();
+    let open = || {
+        Queue::open(
+            root.join("state"),
+            root.join("outputs"),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    let mut options = DownloadOptions {
+        subtitles: Some(SubtitleChoice {
+            codes: vec!["es".into(), "en".into()],
+            mode: "file".into(),
+            include_auto: false,
+        }),
+        embed_chapters: true,
+        ..Default::default()
+    };
+    assert!(
+        queue
+            .enqueue_configured(
+                "https://fixture.invalid/trim",
+                Quality::default(),
+                None,
+                options.clone()
+            )
+            .is_err()
+    );
+    assert!(queue.items().is_empty());
+    options.subtitles.as_mut().unwrap().mode = "mkv".into();
+    let mut events = queue.subscribe();
+    let id = queue
+        .enqueue_configured(
+            "https://fixture.invalid/trim",
+            Quality::default(),
+            None,
+            options.clone(),
+        )
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !queue
+            .items()
+            .iter()
+            .any(|item| item.id == id && matches!(item.state, State::Done | State::Failed))
+        {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    let row = queue.items().into_iter().find(|row| row.id == id).unwrap();
+    assert_eq!(row.state, State::Done);
+    let args: Vec<String> =
+        serde_json::from_slice(&fs::read(row.output.unwrap().path).unwrap()).unwrap();
+    for flag in ["--embed-subs", "--embed-chapters", "--remux-video"] {
+        assert!(args.iter().any(|arg| arg == flag));
+    }
+    assert!(
+        !args
+            .iter()
+            .any(|arg| arg == "--write-subs" || arg == "--split-chapters")
+    );
+    assert_eq!(open().items()[0].processing, options);
+}
+#[tokio::test]
+async fn trimmed_downloads_reject_full_video_subtitle_and_chapter_times_before_enqueuing() {
+    use qdlp_core::{media::TrimRange, options::DownloadOptions};
+    let root = root();
+    let queue = Queue::open(
+        root.join("state"),
+        root.join("outputs"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        1,
+    )
+    .unwrap();
+    assert!(
+        queue
+            .enqueue_configured(
+                "https://fixture.invalid/trim",
+                Quality::default(),
+                Some(TrimRange { start: 1, end: 3 }),
+                DownloadOptions {
+                    embed_chapters: true,
+                    ..Default::default()
+                }
+            )
+            .is_err()
+    );
+    assert!(queue.items().is_empty());
+}
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn final_network_error_is_not_lost_behind_diagnostics_when_the_process_exits() {
     let root = root();

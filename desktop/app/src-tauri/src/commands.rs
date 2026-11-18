@@ -172,6 +172,7 @@ pub async fn enqueue(
     }
     .cleaned()?;
     processing.arguments(&quality)?;
+    processing.validate_timing(trim)?;
     processing.filename_template(trim)?;
     if allow_duplicate != Some(true) {
         let queue = state.queue.clone();

@@ -59,6 +59,23 @@ export function createFilenamePreview(prepare,show){
 export function processingPreferences(settings,kind){
   return {cover:kind==='audio'?settings.cover_audio===true:kind==='video'&&settings.cover_video===true,music:kind==='audio'&&settings.music_names===true};
 }
+export function subtitleTracksView(info){
+  const tracks=info?.media?.subtitles;if(!Array.isArray(tracks))return [];
+  const seen=new Set();
+  return tracks.filter(track=>{
+    if(!track||typeof track.code!=='string'||!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(track.code)||['all','live_chat'].includes(track.code)||seen.has(track.code))return false;
+    seen.add(track.code);return true;
+  }).map(track=>({code:track.code,name:typeof track.name==='string'?track.name:track.code,auto:track.auto===true}));
+}
+export function videoProcessingRequest(advanced,kind,inspection,address,{mode,codes,embedChapters},trimming=false){
+  if(!advanced||kind!=='video'||trimming)return {};
+  const result={embed_chapters:embedChapters===true};
+  if(mode==='off')return result;
+  const info=currentInspection(inspection,address);if(!info)throw Error('subtitle_metadata_required');
+  const tracks=subtitleTracksView(info);
+  if(!['inside','mkv'].includes(mode)||!Array.isArray(codes)||codes.length<1||codes.length>8||new Set(codes).size!==codes.length||codes.some(code=>!tracks.some(track=>track.code===code)))throw Error('invalid_subtitle_choice');
+  result.subtitles={codes:[...codes],mode,include_auto:codes.some(code=>tracks.some(track=>track.code===code&&track.auto))};return result;
+}
 export function processingRequest(advanced,quality,cover,music,filename=null){
   return {cover:Boolean(cover&&quality.kind!=='photo'&&!(quality.kind==='audio'&&quality.audio_format==='wav')),
     music_tags:Boolean(music&&quality.kind==='audio'),

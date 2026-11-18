@@ -1,6 +1,65 @@
 use qdlp_core::{media::Kind, options::*};
 use serde_json::json;
 #[test]
+fn embedded_video_options_are_bounded_and_do_not_enable_multifile_outputs() {
+    use qdlp_core::media::Quality;
+    let value = json!({"subtitles":{"codes":["es-419","en"],"mode":"mkv","include_auto":true},"embed_chapters":true});
+    let options: DownloadOptions = serde_json::from_value(value.clone()).unwrap();
+    let args = options.arguments(&Quality::default()).unwrap();
+    for flag in [
+        "--embed-subs",
+        "--write-auto-subs",
+        "--embed-chapters",
+        "--remux-video",
+    ] {
+        assert!(args.contains(&flag.to_owned()));
+    }
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--sub-langs", "es-419,en"])
+    );
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--merge-output-format", "mkv"])
+    );
+    assert!(args.windows(2).any(|pair| pair == ["--remux-video", "mkv"]));
+    assert!(!args.contains(&"--write-subs".to_owned()));
+    assert!(!args.contains(&"--split-chapters".to_owned()));
+    let mut invalid = value.clone();
+    for codes in [
+        json!([]),
+        json!(["es.*"]),
+        json!(["all"]),
+        json!(["live_chat"]),
+        json!(["en", "en"]),
+        json!(["--exec"]),
+        json!(vec!["en"; 9]),
+    ] {
+        invalid["subtitles"]["codes"] = codes;
+        let options: DownloadOptions = serde_json::from_value(invalid.clone()).unwrap();
+        assert_eq!(
+            options.arguments(&Quality::default()).unwrap_err(),
+            "invalid_subtitle_choice"
+        );
+    }
+    invalid = value.clone();
+    invalid["subtitles"]["mode"] = json!("file");
+    assert!(
+        serde_json::from_value::<DownloadOptions>(invalid)
+            .unwrap()
+            .arguments(&Quality::default())
+            .is_err()
+    );
+    let audio = Quality {
+        kind: Kind::Audio,
+        ..Default::default()
+    };
+    assert!(options.arguments(&audio).is_err());
+    let old: DownloadOptions =
+        serde_json::from_value(json!({"cover":false,"music_tags":false})).unwrap();
+    assert!(old.arguments(&Quality::default()).unwrap().is_empty());
+}
+#[test]
 fn kotlin_music_noise_arguments_and_template() {
     for input in [
         "Song [Official Audio]",

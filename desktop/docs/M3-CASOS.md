@@ -30,3 +30,7 @@ Fuente leída: `PortableSettings.kt` y sus dos casos de tipos y copia completa. 
 ## Presentaciones y avisos (20:11 Bogotá)
 
 Se completaron opciones/cálculo total de Slideshow y diez casos de temporizador/estado de actualización antes no representados por completo. Pruebas agrupadas y límites en `evidence/M3-PRESENTACION-Y-AVISOS.md`; check base: 190 Rust, 39 UI, 12 herramientas. No son funciones de ventana y no cierran la matriz global.
+
+## Integración posterior (22:12 Bogotá)
+
+Subtítulos dentro de MP4/MKV y capítulos dentro del vídeo ya conectados y probados con motores reales; ver evidence/M4-M5-SUBTITULOS-CAPITULOS.md. La afirmación anterior de ausencia de integración corresponde a las 03:32. Catálogo completo de idiomas, sidecars y división siguen pendientes.

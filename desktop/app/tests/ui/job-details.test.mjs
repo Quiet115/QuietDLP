@@ -24,6 +24,13 @@ function fixture(language='en',perform=null){
     runAction:async(key,current)=>{calls.push([key,current.id]);return perform?await perform():null;},append:node=>dialogs.push(node),returnFocus:id=>focus.push(id)});
   return {controller,dialogs,calls,focus,set:value=>{item=value;},get:()=>item};
 }
+test('details identify requested embedded languages and chapters in both languages',()=>{
+  for(const language of ['en','es']){
+    const f=fixture(language);f.set({...f.get(),processing:{embed_chapters:true,subtitles:{codes:['es-419','en'],mode:'mkv',include_auto:false}}});
+    f.controller.open('one');
+    assert.equal(f.dialogs[0].children[8].textContent,languages[language].embedChapters+' · '+languages[language].subtitleSummary.replace('{codes}','es-419, en').replace('{container}','MKV'));
+  }
+});
 test('details preserve complete titles and translated errors outside the fixed list row',()=>{
   for(const language of ['en','es']){
     const f=fixture(language);f.set({...f.get(),title:'雪'.repeat(5000),message:'local_input_reselect',trim:{start:2,end:5},processing:{music_tags:true,cover:true,filename:'{title}'}});

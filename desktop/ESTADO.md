@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 21:56 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 22:12 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Subtítulos incrustados MP4/MKV y capítulos dentro del vídeo conectados a cola/IPC/Avanzado/detalle ENES. Tiempos incompatibles con recorte rechazados antes de guardar y al reabrir. -Shell: 208 Rust ordinarias, 17 nativas, 56 UI, 12 herramientas/release/PE; tres trabajos reales con ambos idiomas/textos y dos capítulos correctos, fuente intacta e historial reabierto. docs/evidence/M4-M5-SUBTITULOS-CAPITULOS.md. Sidecars, dividir capítulos, SponsorBlock, avisos de ausencia posterior y ventana pendientes. Hitos abiertos.
 
 - Preferencias de música y portada persistentes en ambos modos, corregidas según Android: audio/música activados, portada de vídeo desactivada. Resumen Simple, controles Avanzado, WAV/fotos excluidos de portada. -Shell: 205 Rust ordinarias, 17 nativas, 54 UI, 12 herramientas/release/PE; M4A real con etiquetas y portada, 174 paquetes AAC idénticos al original. docs/evidence/M6-PREFERENCIAS-MUSICA.md. Sin ventana, instalador nuevo ni cierre de hitos.
 

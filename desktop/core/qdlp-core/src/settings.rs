@@ -61,6 +61,7 @@ impl Settings {
             },
             music_tags: quality.kind == Kind::Audio && self.0["music_names"] == true,
             filename: None,
+            ..Default::default()
         }
     }
     pub fn site_rules(&self) -> Vec<crate::selection::SiteRule> {
