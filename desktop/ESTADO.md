@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 00:42 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 00:48 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Correcciones visuales estáticas: texto principal por paleta (Paper 3,63→5,20:1; Sky 3,43→5,51:1) y detalles de descarga conservados en ancho reducido, con filas de 88 px y columnas que admiten truncado. -Shell: 213 Rust ordinarias, 19 nativas, 69 UI, 12 herramientas/release/PE; lint cero fallos/avisos. docs/evidence/M5-CONTRASTE-Y-FILAS.md. Sin captura, ventana ni prueba real al 200 %; instalador 00:30 previo.
 
 - Fidelidad de duplicados: consulta individual/por lote incluye trabajos en cola/en curso sin archivo, como Android; aviso activo distinto de completado, repetición explícita también en grupos. Pausa/reapertura/reanudar/cancelar y consulta de completados comprobadas. -Shell: 213 Rust ordinarias, 19 nativas, 69 UI, 12 herramientas/release/PE; lint correcto. docs/evidence/M4-DUPLICADOS-ACTIVOS.md. Instalador 00:30 anterior; ventana y cierre de hitos pendientes.
 

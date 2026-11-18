@@ -143,12 +143,12 @@ export function availableVideoHeights(info){const heights=info?.media?.heights;r
 export function currentInspection(inspected,address){return inspected?.url===address.trim()?inspected.info:null;}
 export const defaults={cover_audio:true,cover_video:false,music_names:true,site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0};
 export const palettes={
-  midnight:{dark:true,bg:'#0B0F14',surface:'#141A22',accent:'#4FD1C5',text:'#E7EBF1'},
-  obsidian:{dark:true,bg:'#0D0D0F',surface:'#18181C',accent:'#E2B857',text:'#E7EBF1'},
-  sunset:{dark:true,bg:'#150B20',surface:'#22122F',accent:'#FF6B9D',text:'#E7EBF1'},
-  neon:{dark:true,bg:'#0A0B1F',surface:'#14173B',accent:'#B06CFF',text:'#E7EBF1'},
-  paper:{dark:false,bg:'#F4F6F8',surface:'#FFFFFF',accent:'#0B7A71',text:'#14181F'},
-  sky:{dark:false,bg:'#F0F5FF',surface:'#FFFFFF',accent:'#2A5FE0',text:'#14181F'},
+  midnight:{dark:true,bg:'#0B0F14',surface:'#141A22',accent:'#4FD1C5',text:'#E7EBF1',onAccent:'#000000'},
+  obsidian:{dark:true,bg:'#0D0D0F',surface:'#18181C',accent:'#E2B857',text:'#E7EBF1',onAccent:'#000000'},
+  sunset:{dark:true,bg:'#150B20',surface:'#22122F',accent:'#FF6B9D',text:'#E7EBF1',onAccent:'#000000'},
+  neon:{dark:true,bg:'#0A0B1F',surface:'#14173B',accent:'#B06CFF',text:'#E7EBF1',onAccent:'#000000'},
+  paper:{dark:false,bg:'#F4F6F8',surface:'#FFFFFF',accent:'#0B7A71',text:'#14181F',onAccent:'#FFFFFF'},
+  sky:{dark:false,bg:'#F0F5FF',surface:'#FFFFFF',accent:'#2A5FE0',text:'#14181F',onAccent:'#FFFFFF'},
 };
 export const REGISTRY=[
   {id:'music_names',page:'downloads',title:'musicNamesDefault',help:'musicDefaultsHelp',kind:'boolean',keywords:'music artist tags naming musica artista etiquetas nombre'},
