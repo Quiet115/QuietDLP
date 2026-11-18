@@ -451,6 +451,7 @@ impl Queue {
         let url = web_url(url).ok_or_else(|| io::Error::other("invalid_url"))?;
         quality.arguments().map_err(io::Error::other)?;
         let processing = processing.cleaned().map_err(io::Error::other)?;
+        processing.validate_source(&url).map_err(io::Error::other)?;
         processing.validate_timing(trim).map_err(io::Error::other)?;
         processing.arguments(&quality).map_err(io::Error::other)?;
         if let Some(range) = trim {
@@ -536,6 +537,7 @@ impl Queue {
             }
             entry.quality.arguments().map_err(io::Error::other)?;
             let processing = entry.processing.cleaned().map_err(io::Error::other)?;
+            processing.validate_source(&url).map_err(io::Error::other)?;
             processing
                 .arguments(&entry.quality)
                 .map_err(io::Error::other)?;
@@ -993,6 +995,9 @@ impl Queue {
             .validate_timing(item.trim)
             .map_err(io::Error::other)?;
         let url = web_url(&item.url).ok_or_else(|| io::Error::other("invalid_url"))?;
+        item.processing
+            .validate_source(&url)
+            .map_err(io::Error::other)?;
         fs::create_dir_all(&work)?;
         let mut args = crate::probe::media_arguments(&self.0.engine);
         if let Some(range) = item.trim {

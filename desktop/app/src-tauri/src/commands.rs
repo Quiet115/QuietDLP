@@ -168,9 +168,10 @@ pub async fn enqueue(
         .settings
         .lock()
         .map_err(failure)?
-        .processing_for_download(&quality, processing)
+        .processing_for_link(&quality, processing, &url)
         .cleaned()?;
     processing.arguments(&quality)?;
+    processing.validate_source(&url)?;
     processing.validate_timing(trim)?;
     processing.filename_template(trim)?;
     if allow_duplicate != Some(true) {
@@ -235,7 +236,7 @@ fn prepare_group_entries(
             let quality = quality
                 .clone()
                 .unwrap_or_else(|| settings.quality_for_link(&url));
-            let processing = settings.processing_defaults(&quality);
+            let processing = settings.processing_for_link(&quality, None, &url);
             Ok(qdlp_engine::queue::GroupEntry {
                 url,
                 title: String::new(),
@@ -792,6 +793,37 @@ mod tests {
         ));
         fs::create_dir(&directory).unwrap();
         directory
+    }
+    #[test]
+    fn group_preparation_captures_sponsor_preferences_only_for_eligible_links() {
+        let settings = Settings::default()
+            .updated(&serde_json::json!({"advanced":true,"sponsor_mode":"mark"}))
+            .unwrap();
+        let rows = prepare_group_entries(
+            vec![
+                "https://www.youtube.com/watch?v=synthetic".into(),
+                "https://example.test/video".into(),
+            ],
+            None,
+            &settings,
+        )
+        .unwrap();
+        assert_eq!(rows[0].processing.sponsor.as_ref().unwrap().mode, "mark");
+        assert_eq!(
+            rows[0].processing.sponsor.as_ref().unwrap().categories,
+            ["sponsor", "selfpromo", "interaction"]
+        );
+        assert!(rows[1].processing.sponsor.is_none());
+        assert_eq!(
+            rows[0]
+                .processing
+                .arguments(&rows[0].quality)
+                .unwrap()
+                .iter()
+                .filter(|arg| arg.as_str() == "--embed-chapters")
+                .count(),
+            1
+        );
     }
     #[test]
     fn failed_setup_keeps_damaged_settings_and_backup_and_exposes_no_services() {

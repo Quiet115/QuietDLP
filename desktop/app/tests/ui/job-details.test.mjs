@@ -36,6 +36,17 @@ test('group membership shows its full descriptive name and original position',()
   const f=fixture('es');f.set({...f.get(),group:{id:'synthetic',title:'Música y vídeo',index:2}});f.controller.open('one');
   assert.equal(f.dialogs[0].children[10].textContent,languages.es.groupSummary.replace('{title}','Música y vídeo').replace('{index}',3));
 });
+
+test('segment details show the captured action and categories and clear when no longer present',()=>{
+  for(const language of ['en','es']){
+    const f=fixture(language),strings=languages[language];
+    f.set({...f.get(),processing:{sponsor:{mode:'mark',categories:['sponsor','intro']}}});
+    f.controller.open('one');const text=f.dialogs[0].children[8];
+    assert.equal(text.textContent,strings.sponsorSummary.replace('{mode}',strings.sponsor_mark).replace('{categories}',strings.sponsorCategory_sponsor+', '+strings.sponsorCategory_intro));
+    f.set({...f.get(),processing:{sponsor:null}});f.controller.update();
+    assert.equal(text.textContent,'');assert.equal(text.hidden,true);
+  }
+});
 test('details preserve complete titles and translated errors outside the fixed list row',()=>{
   for(const language of ['en','es']){
     const f=fixture(language);f.set({...f.get(),title:'雪'.repeat(5000),message:'local_input_reselect',trim:{start:2,end:5},processing:{music_tags:true,cover:true,filename:'{title}'}});

@@ -15,10 +15,22 @@ impl std::fmt::Display for InvalidSettings {
 }
 impl std::error::Error for InvalidSettings {}
 fn defaults() -> Map<String, Value> {
-    json!({"name_template":"{title}","win_proxy":"","win_speed_kib":0,"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
+    json!({"sponsor_mode":"off","sponsor_cats":"sponsor,selfpromo,interaction","name_template":"{title}","win_proxy":"","win_speed_kib":0,"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","max_parallel":3,"win_metered":true,"app_update_check":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
 }
 fn valid(key: &str, value: &Value) -> bool {
     match key {
+        "sponsor_mode" => value
+            .as_str()
+            .is_some_and(|mode| matches!(mode, "off" | "remove" | "mark")),
+        "sponsor_cats" => value.as_str().is_some_and(|text| {
+            !text.is_empty()
+                && text.len() <= 128
+                && crate::options::clean_categories(
+                    &text.split(',').map(str::to_owned).collect::<Vec<_>>(),
+                )
+                .join(",")
+                    == text
+        }),
         "name_template" => value
             .as_str()
             .is_some_and(|text| text == crate::names::sanitize_template(text)),
@@ -59,6 +71,33 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    /// Capture optional third-party segment processing only for an eligible link.
+    pub fn processing_for_link(
+        &self,
+        quality: &Quality,
+        provided: Option<crate::options::DownloadOptions>,
+        address: &str,
+    ) -> crate::options::DownloadOptions {
+        let mut processing = self.processing_for_download(quality, provided);
+        if processing.sponsor.is_none()
+            && self.0["advanced"] == true
+            && quality.kind != Kind::Photo
+            && crate::options::sponsor_supports(address)
+        {
+            let mode = self.0["sponsor_mode"]
+                .as_str()
+                .expect("validated sponsor mode");
+            if mode == "remove" || (mode == "mark" && quality.kind == Kind::Video) {
+                processing.sponsor = crate::options::SponsorChoice::decode(&format!(
+                    "{mode}|{}",
+                    self.0["sponsor_cats"]
+                        .as_str()
+                        .expect("validated sponsor categories")
+                ));
+            }
+        }
+        processing
+    }
     pub fn proxy(&self) -> Option<String> {
         self.0["win_proxy"]
             .as_str()

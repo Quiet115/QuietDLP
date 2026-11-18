@@ -13,15 +13,31 @@ pub struct DownloadOptions {
     pub embed_chapters: bool,
     pub speed_kib: u32,
     pub proxy: Option<String>,
+    pub sponsor: Option<SponsorChoice>,
 }
 impl DownloadOptions {
+    pub fn validate_source(&self, address: &str) -> Result<(), String> {
+        if let Some(sponsor) = &self.sponsor {
+            sponsor.validate()?;
+            if !sponsor_supports(address) {
+                return Err("unsupported_sponsor_link".into());
+            }
+        }
+        Ok(())
+    }
     pub fn validate_timing(&self, trim: Option<crate::media::TrimRange>) -> Result<(), String> {
-        if trim.is_some() && (self.subtitles.is_some() || self.embed_chapters) {
+        if trim.is_some()
+            && (self.subtitles.is_some() || self.embed_chapters || self.sponsor.is_some())
+        {
             return Err("video_options_with_trim".into());
         }
         Ok(())
     }
     pub fn cleaned(mut self) -> Result<Self, String> {
+        if let Some(sponsor) = &mut self.sponsor {
+            sponsor.validate()?;
+            sponsor.categories = clean_categories(&sponsor.categories);
+        }
         self.proxy = self
             .proxy
             .map(|text| crate::input::proxy_url(&text).ok_or_else(|| "invalid_proxy".to_owned()))
@@ -47,6 +63,14 @@ impl DownloadOptions {
         }
         if self.music_tags && quality.kind != Kind::Audio {
             return Err("invalid_processing_options".into());
+        }
+        if let Some(sponsor) = &self.sponsor {
+            sponsor.validate()?;
+            if quality.kind == Kind::Photo
+                || (sponsor.mode == "mark" && quality.kind != Kind::Video)
+            {
+                return Err("invalid_sponsor_choice".into());
+            }
         }
         let mut args = if self.music_tags {
             music_arguments()
@@ -109,7 +133,23 @@ impl DownloadOptions {
                 subtitles.container().into(),
             ]);
         }
-        if self.embed_chapters {
+        if let Some(sponsor) = &self.sponsor {
+            args.extend([
+                if sponsor.mode == "remove" {
+                    "--sponsorblock-remove"
+                } else {
+                    "--sponsorblock-mark"
+                }
+                .into(),
+                clean_categories(&sponsor.categories).join(","),
+            ]);
+        }
+        if self.embed_chapters
+            || self
+                .sponsor
+                .as_ref()
+                .is_some_and(|choice| choice.mode == "mark")
+        {
             args.push("--embed-chapters".into());
         }
         Ok(args)
@@ -430,11 +470,25 @@ pub fn clean_categories(codes: &[String]) -> Vec<String> {
         .collect()
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct SponsorChoice {
     pub mode: String,
     pub categories: Vec<String>,
 }
 impl SponsorChoice {
+    pub fn validate(&self) -> Result<(), String> {
+        if !["remove", "mark"].contains(&self.mode.as_str())
+            || self.categories.is_empty()
+            || self.categories.len() > CATEGORIES.len()
+            || self.categories.iter().enumerate().any(|(index, category)| {
+                !CATEGORIES.contains(&category.as_str())
+                    || self.categories[..index].contains(category)
+            })
+        {
+            return Err("invalid_sponsor_choice".into());
+        }
+        Ok(())
+    }
     pub fn decode(text: &str) -> Option<Self> {
         let p: Vec<_> = text.split('|').collect();
         if p.len() != 2 || !["remove", "mark"].contains(&p[0]) {

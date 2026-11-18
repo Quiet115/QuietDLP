@@ -6,6 +6,8 @@ La versión 0.1.0 está en construcción. Hay un instalador de ensayo de unos 10
 
 ## Funciones conectadas
 
+- En Avanzado, SponsorBlock opcional y desactivado por defecto: quitar segmentos de vídeo/audio admitidos o marcarlos como capítulos en vídeo, con ocho categorías. Consulta un servicio externo y no se combina con recortes. Probado con API simulada y motores reales, sin consultar contenido externo.
+
 - Vídeo y audio, tres niveles en Simple y once presets de audio en Avanzado. Calidad predeterminada, última calidad opcional y reglas por dominio.
 - Cola e historial persistentes; detalles de cada trabajo con pausa, cancelación o reanudación según su estado. El historial permite buscar por título, grupo, host, tipo, formato o resolución.
 - Varios enlaces y selección de listas con un máximo explícito de 1.000 elementos. El grupo completo se guarda antes de iniciar sus descargas; cada archivo se publica al terminar, sin sobrescribir los existentes.
@@ -31,7 +33,7 @@ Comentarios muestra el diagnóstico y el enlace antes de copiar. Sin acceso al p
 
 ## Pendientes relevantes
 
-Faltan, entre otros, galería/fotos de perfil, presentaciones, seguidos, sesiones y claves de sitios integradas, subtítulos separados, división por capítulos, SponsorBlock, controles colectivos, editor de paletas, perfiles completos, actualizaciones y algunas integraciones de Windows. Abrir/revelar/enviar a la Papelera desde el historial sigue pendiente.
+Faltan, entre otros, galería/fotos de perfil, presentaciones, seguidos, sesiones y claves de sitios integradas, subtítulos separados, división por capítulos, controles colectivos, editor de paletas, perfiles completos, actualizaciones y algunas integraciones de Windows. SponsorBlock aún requiere recorrido visual, pruebas del servicio real y combinaciones de formatos. Abrir/revelar/enviar a la Papelera desde el historial sigue pendiente.
 
 La recuperación segura y limpieza de copias de trabajo duraderas y la separación final de carpetas de datos/temporales necesitan completar su contrato de propiedad/migración. La versión actual puede conservar copias de trabajo después de terminar; no se deben borrar carpetas desconocidas para intentar liberarlas. Ver [la revisión de rutas](docs/evidence/M4-RUTAS-PENDIENTES.md).
 

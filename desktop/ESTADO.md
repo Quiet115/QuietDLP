@@ -1,10 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 06:11 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 06:22 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último control: -Shell 242 Rust ordinarias de núcleo/motor, 19 nativas, 74 UI y 12 herramientas; release/PE/formato/Clippy correctos. Auditoría de 320 casos Android: 94 portados, 216 adaptados, ocho no aplicables y dos huecos (perfil en índice de ajustes). Nombre global avanzado conectado a Descargas/buscador y capturado en tareas, tres trabajos reales de recorte/nombres sin sobrescritura correctos: docs/evidence/M5-M6-NOMBRE-PREDETERMINADO.md. Parser de candidatas sin transporte; métodos adicionales de UrlUtils probados. Continúa contraste por método además de casos. No se cierra ningún hito.
+- Último control: -Shell 247 Rust ordinarias de núcleo/motor, 20 nativas, 76 UI y 12 herramientas; release/PE/formato/Clippy correctos. SponsorBlock optativo en Avanzado conectado a ajustes/grupos/cola/detalle; cuatro casos reales con motor fijado, vídeo generado y API local: quitar vídeo/audio, marcar capítulo 2–4 y ausencia de segmentos sin alterar bytes. docs/evidence/M4-M6-SPONSORBLOCK.md. No servicio externo ni extracción remota, ventana o cierre de hitos; instalador anterior.
+
+- Control previo 06:11: -Shell 242 Rust ordinarias de núcleo/motor, 19 nativas, 74 UI y 12 herramientas; release/PE/formato/Clippy correctos. Auditoría de 320 casos Android: 94 portados, 216 adaptados, ocho no aplicables y dos huecos (perfil en índice de ajustes). Nombre global avanzado conectado a Descargas/buscador y capturado en tareas, tres trabajos reales de recorte/nombres sin sobrescritura correctos: docs/evidence/M5-M6-NOMBRE-PREDETERMINADO.md. Parser de candidatas sin transporte; métodos adicionales de UrlUtils probados. Continúa contraste por método además de casos. No se cierra ningún hito.
 
 - Catálogo de idiomas Windows, límite de velocidad por descarga y proxy HTTP/HTTPS sin credenciales conectados y comprobados, con ensayos locales reales. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md, M4-M6-LIMITE-TRANSFERENCIA.md y M4-M6-PROXY.md. Instalador anterior. Reanudación de 05:05 consumida y eliminada. Orden de publicación de grupos corregido tras regresión roja; ver docs/evidence/M4-ORDEN-GRUPOS.md.
 

@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 06:11 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 06:22 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control 06:22: SponsorBlock opcional y apagado por defecto conectado en Avanzado; categorías acotadas, captura por enlace de grupo/tarea, reanudación y detalle traducido. Cuatro casos con motor real/API local comprueban quitar vídeo/audio, marcar y no modificar vídeo sin segmentos. -Shell 247 Rust ordinarias/20 nativas/76 UI/12 herramientas/release/PE correcto; lint cero fallos/avisos. docs/evidence/M4-M6-SPONSORBLOCK.md. Sin servicio externo ni QA de ventana; nueve hitos abiertos. Se continúa lo independiente y se conservan bloqueos de GUI, TLS y propiedad de temporales.
 
 Control 06:11: nombre global avanzado conectado a Descargas/registro/búsqueda contextual EN/ES con guardado/vista previa/plantillas y captura por trabajo. Tres trabajos reales (dos globales, uno explícito) con recortes, colisión segura e historial correctos. -Shell 242 Rust ordinarias/19 nativas/74 UI/12 herramientas/release/PE correcto; lint cero fallos/avisos. Matriz 94 portados/216 adaptados/8 no aplicables/2 huecos de perfil. docs/evidence/M5-M6-NOMBRE-PREDETERMINADO.md. Instalador anterior, nueve hitos abiertos; se continúa con opciones independientes de procesamiento.
 

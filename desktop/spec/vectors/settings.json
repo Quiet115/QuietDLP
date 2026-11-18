@@ -21,7 +21,9 @@
     "cover_video": false,
     "music_names": true,
     "win_speed_kib": 0,
-    "win_proxy": ""
+    "win_proxy": "",
+    "sponsor_mode": "off",
+    "sponsor_cats": "sponsor,selfpromo,interaction"
   },
   "invalid": [
     null,

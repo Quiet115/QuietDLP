@@ -94,10 +94,9 @@ fn main() {
         io::stderr().lock().write_all(text.as_bytes()).unwrap();
         std::process::exit(2);
     }
-    if args
-        .last()
-        .is_some_and(|arg| arg == "https://fixture.invalid/trim")
-    {
+    if args.last().is_some_and(|arg| {
+        arg == "https://fixture.invalid/trim" || arg == "https://www.youtube.com/watch?v=synthetic"
+    }) {
         std::fs::write("Synthetic.media", serde_json::to_vec(&args).unwrap()).unwrap();
         return;
     }

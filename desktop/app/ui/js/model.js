@@ -142,7 +142,7 @@ export function mergeDownloadChange(items,change){if(!change||typeof change.id!=
 export function downloadAnnouncement(previous,item){if(!item)return null;if(item.state==='queued'&&previous?.message!==item.message&&['waiting_retry','waiting_connection','waiting_unmetered','network_cost_unknown','network_status_unknown'].includes(item.message))return {title:item.title,state:item.message};if(previous?.state!==item.state&&['queued','paused','done','failed','canceled'].includes(item.state))return {title:item.title,state:item.state};if(!['downloading','processing'].includes(item.state))return null;const bucket=value=>Number.isFinite(value)?Math.max(0,Math.min(75,Math.floor(value/25)*25)):0;const after=bucket(item.progress);return after>bucket(previous?.progress)?{title:item.title,percent:after}:null;}
 export function availableVideoHeights(info){const heights=info?.media?.heights;return Array.isArray(heights)?[...new Set(heights.filter(n=>Number.isSafeInteger(n)&&n>=144&&n<=16384))].sort((a,b)=>b-a):[];}
 export function currentInspection(inspected,address){return inspected?.url===address.trim()?inspected.info:null;}
-export const defaults={name_template:'{title}',win_proxy:'',win_speed_kib:0,cover_audio:true,cover_video:false,music_names:true,site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0};
+export const defaults={sponsor_mode:'off',sponsor_cats:'sponsor,selfpromo,interaction',name_template:'{title}',win_proxy:'',win_speed_kib:0,cover_audio:true,cover_video:false,music_names:true,site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',max_parallel:3,win_metered:true,app_update_check:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0};
 export const palettes={
   midnight:{dark:true,bg:'#0B0F14',surface:'#141A22',accent:'#4FD1C5',text:'#E7EBF1',onAccent:'#000000'},
   obsidian:{dark:true,bg:'#0D0D0F',surface:'#18181C',accent:'#E2B857',text:'#E7EBF1',onAccent:'#000000'},
@@ -152,6 +152,8 @@ export const palettes={
   sky:{dark:false,bg:'#F0F5FF',surface:'#FFFFFF',accent:'#2A5FE0',text:'#14181F',onAccent:'#FFFFFF'},
 };
 export const REGISTRY=[
+  {id:'sponsor_mode',page:'downloads',title:'sponsorMode',help:'sponsorHelp',kind:'sponsorMode',advanced:true,keywords:'SponsorBlock sponsor remove mark segments patrocinio publicidad segmentos capitulos'},
+  {id:'sponsor_cats',page:'downloads',title:'sponsorCategories',help:'sponsorCategoriesHelp',kind:'sponsorCategories',advanced:true,keywords:'SponsorBlock categories segments categorias segmentos intro outro'},
   {id:'name_template',page:'downloads',title:'globalFilename',help:'globalFilenameHelp',kind:'filename',advanced:true,keywords:'file names filename pattern template nombres archivos plantilla'},
   {id:'win_proxy',page:'network',title:'proxyAddress',help:'proxyHelp',kind:'proxy',keywords:'proxy network server red servidor conexion'},
   {id:'win_speed_kib',page:'network',title:'speedLimit',help:'speedLimitHelp',kind:'number',min:0,max:1048576,keywords:'speed limit bandwidth rate velocidad limite ancho banda transferencia'},
@@ -170,6 +172,7 @@ export const REGISTRY=[
   {id:'language',page:'language',title:'language',kind:'language',keywords:'english spanish ingles espanol'},
   {id:'app_update_check',page:'updates',title:'notifyUpdates',kind:'boolean',keywords:'avisos update actualizar'},
 ];
+export const sponsorCategories=['sponsor','selfpromo','interaction','intro','outro','preview','filler','music_offtopic'];
 export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').replace(/\p{Mn}/gu,'');
 export function searchEntries(query,entries){const words=normalize(query).trim().split(/\s+/).filter(Boolean);if(!words.length)return [];return entries.map(entry=>{const title=normalize(entry.titles.join(' ')),all=title+' '+normalize(entry.keywords.join(' '));return {entry,matches:words.every(word=>all.includes(word)),score:words.every(word=>title.includes(word))?0:1};}).filter(item=>item.matches).sort((a,b)=>a.score-b.score).map(item=>item.entry);}
 export function settingsRegistry(advanced=false){return REGISTRY.filter(item=>!item.advanced||advanced===true);}
