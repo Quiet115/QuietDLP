@@ -32,6 +32,119 @@ fn listed(first: usize, count: usize) -> Vec<PlaylistEntry> {
         .collect()
 }
 #[test]
+fn changing_automatic_mode_preserves_discoveries_seen_and_the_download_counter() {
+    let root = common::directory("follow-automatic-option");
+    let store = FollowStore::open(&root).unwrap();
+    store
+        .add(page(), &["https://example.test/baseline".into()])
+        .unwrap();
+    let entries = listed(0, 3);
+    store.discover("page-1", &entries, 1000).unwrap();
+    let before = store
+        .acknowledge_accepted("page-1", &[entries[0].url.clone()])
+        .unwrap();
+    let changed = store.set_automatic("page-1", false).unwrap();
+    assert!(!changed.page.auto);
+    assert_eq!(changed.page.pending, before.page.pending);
+    assert_eq!(changed.page.counter, 1);
+    assert_eq!(changed.seen_count, 2);
+    assert_eq!(changed.page.last_check, 1000);
+    assert_eq!(changed.page.days, 1.0);
+    assert_eq!(changed.page.quality, before.page.quality);
+    assert_eq!(
+        FollowStore::open(&root).unwrap().get("page-1").unwrap(),
+        changed
+    );
+}
+#[test]
+fn changing_the_interval_uses_the_portable_limits_without_resetting_discoveries() {
+    let root = common::directory("follow-interval-option");
+    let store = FollowStore::open(&root).unwrap();
+    store.add(page(), &[]).unwrap();
+    store.discover("page-1", &listed(0, 2), 1000).unwrap();
+    let before = store.get("page-1").unwrap();
+    let changed = store.set_interval("page-1", 0.026).unwrap();
+    assert_eq!(changed.page.days, 0.03);
+    assert_eq!(changed.page.pending, before.page.pending);
+    assert_eq!(changed.page.last_check, 1000);
+    assert_eq!(changed.page.auto, before.page.auto);
+    assert_eq!(changed.seen_count, 0);
+    assert_eq!(changed.page.counter, 0);
+    assert_eq!(store.set_interval("page-1", 0.0).unwrap().page.days, 0.02);
+    assert_eq!(
+        store.set_interval("page-1", 5000.0).unwrap().page.days,
+        3650.0
+    );
+    let fallback = store.set_interval("page-1", f64::NAN).unwrap();
+    assert_eq!(fallback.page.days, 1.0);
+    assert_eq!(
+        FollowStore::open(&root).unwrap().get("page-1").unwrap(),
+        fallback
+    );
+}
+#[test]
+fn failed_or_noop_option_changes_do_not_publish_a_change_or_advance_memory() {
+    let root = common::directory("follow-option-failure");
+    let store = FollowStore::open(&root).unwrap();
+    store.add(page(), &[]).unwrap();
+    store.discover("page-1", &listed(0, 2), 1000).unwrap();
+    let before = store.get("page-1").unwrap();
+    let bytes = fs::read(root.join("follows.json")).unwrap();
+    let mut changes = store.subscribe_changes();
+    store.set_automatic("page-1", true).unwrap();
+    store.set_interval("page-1", 1.0).unwrap();
+    assert!(!changes.has_changed().unwrap());
+    assert_eq!(fs::read(root.join("follows.json")).unwrap(), bytes);
+    fs::rename(root.join("follows.bak"), root.join("held-backup")).unwrap();
+    fs::create_dir(root.join("follows.bak")).unwrap();
+    assert!(store.set_automatic("page-1", false).is_err());
+    assert!(store.set_interval("page-1", 2.0).is_err());
+    assert!(!changes.has_changed().unwrap());
+    assert_eq!(store.get("page-1").unwrap(), before);
+    assert_eq!(fs::read(root.join("follows.json")).unwrap(), bytes);
+    fs::remove_dir(root.join("follows.bak")).unwrap();
+    fs::rename(root.join("held-backup"), root.join("follows.bak")).unwrap();
+    store.set_automatic("page-1", false).unwrap();
+    assert!(changes.has_changed().unwrap());
+    changes.borrow_and_update();
+    let saved = fs::read(root.join("follows.json")).unwrap();
+    assert_eq!(
+        store.set_interval("../missing", 2.0).unwrap_err().kind(),
+        std::io::ErrorKind::NotFound
+    );
+    assert!(!changes.has_changed().unwrap());
+    assert_eq!(fs::read(root.join("follows.json")).unwrap(), saved);
+}
+#[test]
+fn concurrent_option_changes_do_not_replace_each_others_fields() {
+    let root = common::directory("follow-options-concurrent");
+    let store = FollowStore::open(&root).unwrap();
+    store
+        .add(page(), &["https://example.test/baseline".into()])
+        .unwrap();
+    store.discover("page-1", &listed(0, 2), 1000).unwrap();
+    let start = std::sync::Barrier::new(3);
+    std::thread::scope(|scope| {
+        let automatic = scope.spawn(|| {
+            start.wait();
+            store.set_automatic("page-1", false).unwrap();
+        });
+        let interval = scope.spawn(|| {
+            start.wait();
+            store.set_interval("page-1", 2.0).unwrap();
+        });
+        start.wait();
+        automatic.join().unwrap();
+        interval.join().unwrap();
+    });
+    let result = FollowStore::open(&root).unwrap().get("page-1").unwrap();
+    assert!(!result.page.auto);
+    assert_eq!(result.page.days, 2.0);
+    assert_eq!(result.page.last_check, 1000);
+    assert_eq!(result.seen_count, 1);
+    assert_eq!(result.page.pending, listed(0, 2));
+}
+#[test]
 fn five_hundred_and_one_pending_items_survive_reopen_without_being_marked_seen() {
     let root = common::directory("follow-overflow");
     let store = FollowStore::open(&root).unwrap();

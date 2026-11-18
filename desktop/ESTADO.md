@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 16:09 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 16:20 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 16:20: opciones de automático/intervalo persistidas por campo, sin perder pendientes/vistos/contador ni cambios concurrentes; fallo real y no-op no escriben ni notifican. Controlador despierta sin reiniciar y entrega antes del siguiente sondeo o revisa al acortar intervalo. Regresión de shutdown interrumpido conserva confirmación pendiente para reintentar. -Shell 303 Rust/25 nativas/78 UI/16 herramientas/release/PE correctos. docs/evidence/M4-OPCIONES-SEGUIDOS.md. Aún sin comandos/controles de seguimiento; M4 abierto. Siguiente: mantener ventana y ofrecer reintento ante fallo de guardado al salir. Permiso de PC vigente; reanudación única a las 20:31:58 Bogotá ya programada en este chat.
 
 - Control M4 16:09: pausas de cierre agrupadas en un guardado después de detener trabajadores; diarios/cancelaciones/admisiones siguen inmediatos. shutdown_checked devuelve fallo y permite reintento; nativo lo expone en estado. Cinco pruebas de fallo/reinicio/cancelación/concurrencia/vacío/archivo terminado y una nativa nuevas; -Shell 296 Rust/25 nativas/78 UI/16 herramientas/release/PE correctos. Caso de 1.001 reforzado con reapertura sin nueva escritura: 1,21 s en suite, frente a 106–165 s observados antes; no medida de GUI. docs/evidence/M4-CIERRE-COLA-EN-TANDA.md. Falta aviso/reintento de guardado al salir en pantalla; M4 abierto. Siguiente: completar operaciones de seguimiento y sus carreras, manteniendo un solo hito principal.
 

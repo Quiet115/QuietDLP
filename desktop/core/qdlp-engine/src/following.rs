@@ -299,6 +299,20 @@ impl FollowStore {
             Ok(record.snapshot())
         })
     }
+    pub fn set_automatic(&self, id: &str, automatic: bool) -> io::Result<FollowSnapshot> {
+        self.change(|book| {
+            let record = book.record_mut(id)?;
+            record.page.auto = automatic;
+            Ok(record.snapshot())
+        })
+    }
+    pub fn set_interval(&self, id: &str, days: f64) -> io::Result<FollowSnapshot> {
+        self.change(|book| {
+            let record = book.record_mut(id)?;
+            record.page.days = clamp_days(days);
+            Ok(record.snapshot())
+        })
+    }
     /// A probe only discovers pending work. Queue admission remains a separate commit.
     pub async fn check_with_probe(
         &self,

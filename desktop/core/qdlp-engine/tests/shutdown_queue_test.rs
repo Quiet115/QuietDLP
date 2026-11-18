@@ -193,3 +193,44 @@ async fn a_shutdown_batch_keeps_completed_outputs_and_their_ownership_intact() {
     assert!(retained.matches().unwrap());
     assert_eq!(fs::read_dir(root.join("outputs")).unwrap().count(), 1);
 }
+#[tokio::test]
+async fn dropping_a_pending_shutdown_keeps_its_uncommitted_pauses_available_for_retry() {
+    use std::{future::Future, task::Poll};
+    let root = common::directory("shutdown-dropped");
+    let queue = open(&root);
+    let ids = queue
+        .enqueue_group(entries(3), "Synthetic".into())
+        .unwrap()
+        .ids;
+    let before = fs::read(root.join("state/queue.json")).unwrap();
+    let mut changes = queue.subscribe();
+    let mut closing = Box::pin(queue.shutdown_checked());
+    // Poll once: Pause requests are sent, then the controller waits for workers.
+    std::future::poll_fn(|context| {
+        assert!(closing.as_mut().poll(context).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            if queue.items().iter().all(|r| r.state == State::Paused) {
+                break;
+            }
+            changes.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(fs::read(root.join("state/queue.json")).unwrap(), before);
+    drop(closing);
+    queue.shutdown_checked().await.unwrap();
+    assert_ne!(fs::read(root.join("state/queue.json")).unwrap(), before);
+    assert!(open(&root).items().iter().all(|r| r.state == State::Paused));
+    queue.resume(&ids[0]).unwrap();
+    queue.cancel(&ids[0]).await.unwrap();
+    queue.shutdown_checked().await.unwrap();
+    assert_eq!(
+        queue.items().iter().find(|r| r.id == ids[0]).unwrap().state,
+        State::Canceled
+    );
+}

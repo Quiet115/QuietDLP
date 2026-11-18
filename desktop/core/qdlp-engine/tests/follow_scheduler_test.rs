@@ -203,6 +203,68 @@ async fn overlapping_checks_are_rejected_without_advancing_or_acknowledging_page
 }
 
 #[tokio::test]
+async fn enabling_automatic_delivery_wakes_the_controller_before_the_next_check_is_due() {
+    use std::time::Duration;
+    use tokio::sync::watch;
+    let root = common::directory("follow-option-auto-wake");
+    let (store, probes, queue, scheduler) = fixture(&root);
+    store
+        .add(
+            page("manual", "https://fixture.invalid/wait", i64::MAX, false),
+            &[],
+        )
+        .unwrap();
+    store
+        .discover(
+            "manual",
+            &[qdlp_core::selection::PlaylistEntry {
+                url: "https://fixture.invalid/pending".into(),
+                title: "Pending".into(),
+                thumbnail: None,
+            }],
+            1000,
+        )
+        .unwrap();
+    let mut reports = scheduler.subscribe_reports();
+    let mut changes = store.subscribe_changes();
+    let (_settings_sender, settings) = watch::channel(Settings::default());
+    let (_network_sender, network) = watch::channel(NetworkState::Unmetered);
+    let (stop_sender, stop) = watch::channel(false);
+    let task = tokio::spawn(scheduler.run(settings, network, stop));
+    tokio::time::timeout(Duration::from_secs(5), reports.changed())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(reports.borrow().checked, 0);
+    assert!(queue.items().is_empty());
+    store.set_automatic("manual", true).unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while store.get("manual").unwrap().page.counter != 1 {
+            changes.changed().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    let saved = store.get("manual").unwrap();
+    assert!(saved.page.pending.is_empty());
+    assert_eq!(saved.seen_count, 1);
+    assert_eq!(saved.page.last_check, i64::MAX);
+    assert_eq!(queue.items().len(), 1);
+    assert_eq!(queue.items()[0].follow_id.as_deref(), Some("manual"));
+    assert!(!probes.busy());
+    stop_sender.send(true).unwrap();
+    task.await.unwrap().unwrap();
+    queue.shutdown_checked().await.unwrap();
+    assert_eq!(
+        FollowStore::open(&root.join("state"))
+            .unwrap()
+            .get("manual")
+            .unwrap(),
+        saved
+    );
+}
+
+#[tokio::test]
 async fn blocked_networks_preserve_pending_work_and_explicit_metered_permission_allows_it() {
     let root = common::directory("follow-scheduler-network");
     let (store, probes, queue, scheduler) = fixture(&root);
@@ -249,6 +311,62 @@ async fn blocked_networks_preserve_pending_work_and_explicit_metered_permission_
     assert_eq!(queue.items().len(), 1);
     assert_eq!(store.get("new").unwrap().page.counter, 1);
     queue.shutdown().await;
+}
+
+#[tokio::test]
+async fn shortening_the_interval_rechecks_a_now_due_page_without_restarting_the_controller() {
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use tokio::sync::watch;
+    let root = common::directory("follow-option-interval-wake");
+    let (store, probes, queue, scheduler) = fixture(&root);
+    let last = i64::try_from(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis(),
+    )
+    .unwrap()
+        - 2 * 86_400_000;
+    let mut subscription = page("later", "https://fixture.invalid/one-entry", last, false);
+    subscription.days = 3650.0;
+    store.add(subscription, &[]).unwrap();
+    let mut reports = scheduler.subscribe_reports();
+    let mut changes = store.subscribe_changes();
+    let (_settings_sender, settings) = watch::channel(Settings::default());
+    let (_network_sender, network) = watch::channel(NetworkState::Unmetered);
+    let (stop_sender, stop) = watch::channel(false);
+    let task = tokio::spawn(scheduler.run(settings, network, stop));
+    tokio::time::timeout(Duration::from_secs(5), reports.changed())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(reports.borrow().checked, 0);
+    assert_eq!(store.get("later").unwrap().page.last_check, last);
+    store.set_interval("later", 1.0).unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while store.get("later").unwrap().page.last_check == last {
+            changes.changed().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    let saved = store.get("later").unwrap();
+    assert_eq!(saved.page.days, 1.0);
+    assert_eq!(saved.page.pending.len(), 1);
+    assert_eq!(saved.seen_count, 0);
+    assert_eq!(saved.page.counter, 0);
+    assert!(queue.items().is_empty());
+    assert!(!probes.busy());
+    stop_sender.send(true).unwrap();
+    task.await.unwrap().unwrap();
+    queue.shutdown_checked().await.unwrap();
+    assert_eq!(
+        FollowStore::open(&root.join("state"))
+            .unwrap()
+            .get("later")
+            .unwrap(),
+        saved
+    );
 }
 
 #[tokio::test]
