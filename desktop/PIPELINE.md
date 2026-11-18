@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 06:22 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 07:03 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control 07:03: fallo real de reproducibilidad del paquete por orden de carpetas de Tauri reproducido/corregido; guion temporal estabilizado y empaquetador oficial conservados. Paquete ccf0332, SHA 46627f…d3e, 107648099 bytes; repetición idéntica, firma de prueba y cuatro rechazos correctos, ensayo conserva bloqueo de M1–M9. Suite 247 Rust/20 nativas/76 UI/16 herramientas/release/PE correcta. docs/evidence/M9-ORDEN-DETERMINISTA.md. Se vuelve a M4; GUI/TLS/contrato de limpieza siguen aplazados. Android 0.5.2 sin cambio; guía de pruebas del Redmi en docs/ANDROID-INSTALACION-REDMI.md.
 
 Control 06:22: SponsorBlock opcional y apagado por defecto conectado en Avanzado; categorías acotadas, captura por enlace de grupo/tarea, reanudación y detalle traducido. Cuatro casos con motor real/API local comprueban quitar vídeo/audio, marcar y no modificar vídeo sin segmentos. -Shell 247 Rust ordinarias/20 nativas/76 UI/12 herramientas/release/PE correcto; lint cero fallos/avisos. docs/evidence/M4-M6-SPONSORBLOCK.md. Sin servicio externo ni QA de ventana; nueve hitos abiertos. Se continúa lo independiente y se conservan bloqueos de GUI, TLS y propiedad de temporales.
 

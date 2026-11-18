@@ -1,10 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 06:22 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 07:03 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último control: -Shell 247 Rust ordinarias de núcleo/motor, 20 nativas, 76 UI y 12 herramientas; release/PE/formato/Clippy correctos. SponsorBlock optativo en Avanzado conectado a ajustes/grupos/cola/detalle; cuatro casos reales con motor fijado, vídeo generado y API local: quitar vídeo/audio, marcar capítulo 2–4 y ausencia de segmentos sin alterar bytes. docs/evidence/M4-M6-SPONSORBLOCK.md. No servicio externo ni extracción remota, ventana o cierre de hitos; instalador anterior.
+- Control actual M9: paquete de ensayo actualizado a ccf0332, 107648099 bytes, SHA 46627f617607ed786ba43ddfd1fd14276f6e59154ac098b2c17dd992aa3d9d3e. Orden aleatorio de carpetas del empaquetador reproducido y estabilizado sin modificar herramientas; repetición oficial idéntica, firma de prueba/alteraciones y ensayo bloqueado correctos. Suite completa: 247 Rust ordinarias/20 nativas/76 UI/16 herramientas, release/PE/formato/Clippy correctos, más una prueba explícita de firma. docs/evidence/M9-ORDEN-DETERMINISTA.md. No instalación ni cierre de hitos. Reanudación 05:05 consumida y eliminada.
+
+- Control previo 06:22: -Shell 247 Rust ordinarias de núcleo/motor, 20 nativas, 76 UI y 12 herramientas; release/PE/formato/Clippy correctos. SponsorBlock optativo en Avanzado conectado a ajustes/grupos/cola/detalle; cuatro casos reales con motor fijado, vídeo generado y API local: quitar vídeo/audio, marcar capítulo 2–4 y ausencia de segmentos sin alterar bytes. docs/evidence/M4-M6-SPONSORBLOCK.md. No servicio externo ni extracción remota, ventana o cierre de hitos; su paquete ya queda incluido en el de 07:03.
 
 - Control previo 06:11: -Shell 242 Rust ordinarias de núcleo/motor, 19 nativas, 74 UI y 12 herramientas; release/PE/formato/Clippy correctos. Auditoría de 320 casos Android: 94 portados, 216 adaptados, ocho no aplicables y dos huecos (perfil en índice de ajustes). Nombre global avanzado conectado a Descargas/buscador y capturado en tareas, tres trabajos reales de recorte/nombres sin sobrescritura correctos: docs/evidence/M5-M6-NOMBRE-PREDETERMINADO.md. Parser de candidatas sin transporte; métodos adicionales de UrlUtils probados. Continúa contraste por método además de casos. No se cierra ningún hito.
 

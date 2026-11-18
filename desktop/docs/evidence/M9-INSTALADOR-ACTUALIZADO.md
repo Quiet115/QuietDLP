@@ -1,5 +1,7 @@
 # M9 · Instalador actualizado, procedencia y ensayo
 
+Control posterior de 07:03: el paquete vigente y la corrección de orden no determinista están en M9-ORDEN-DETERMINISTA.md. Este documento conserva la evidencia histórica de 00:30; su huella y su repetición no describen el paquete vigente.
+
 Comprobado el 2026-11-18, 00:30 Bogotá. Se regeneró el instalador de ensayo incluyendo los avances actuales, sin instalarlo, ejecutar la aplicación, tocar el registro ni publicar. No es una candidata aceptada: M1–M9 siguen abiertos.
 
 `build-windows.ps1` añade revisión Git, indicador de cambios sin guardar, target y versión del compilador al registro del artefacto. Si HEAD cambia durante el build se detiene sin producir un registro final nuevo. El indicador dirty solo describe las comprobaciones de inicio/final; no acredita un entorno aislado ni detecta una modificación transitoria que se deshiciera entre ambas. Se comprobó sintaxis PowerShell y se ejecutó el script completo después de guardar el cambio.
