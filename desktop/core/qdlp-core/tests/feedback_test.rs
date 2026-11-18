@@ -11,6 +11,16 @@ fn info() -> DiagnosticInfo {
     }
 }
 #[test]
+fn windows_family_version_is_decoded_without_collecting_device_identifiers() {
+    assert_eq!(
+        windows_family_version("2814751250254931").as_deref(),
+        Some("10.0.22631.3155")
+    );
+    for value in ["", "unknown", "-1", "18446744073709551616", "0", "1.2.3.4"] {
+        assert!(windows_family_version(value).is_none());
+    }
+}
+#[test]
 fn kotlin_report_labels_encoding_and_windows_diagnostic_allowlist() {
     let info = info();
     let address = issue_url(FeedbackKind::Bug, &info, 2000).unwrap();

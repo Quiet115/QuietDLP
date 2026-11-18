@@ -1,8 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 00:04 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 00:19 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Comentarios: preparación/revisión de enlace oficial y diagnóstico mínimo de cuatro datos, copia explícita y errores ENES conectados. Lectura real de versión Windows 3 veces correcta; cero dependencias nuevas/lock idéntico y mismos avisos. -Shell: 212 Rust ordinarias, 19 nativas, 68 UI, 12 herramientas/release/PE; anuncio final verificado con UI/release nuevos. docs/evidence/M6-COMENTARIOS.md. Portapapeles real, apertura directa y ventana pendientes; nada enviado.
+
+- Android, incidencia de instalación de 0.5.2 en el Redmi del padre de Sebas: APK local firmado válido, API mínima 24, ARM64; causa sin confirmar y archivo recibido sin cotejar. Guía y plantilla en docs/ANDROID-INSTALACION-REDMI.md; recoger modelo/Android/mensaje exacto/origen mañana. Sin cambiar Android ni usar dispositivos; se sigue Windows.
 
 - Listas: inspección, selección parcial/todos, recuento y aviso de límite conectados en ambos modos al formulario de grupo, sin descargar antes de enviar. Carruseles y entrada única excluidos según Android tras regresión roja. -Shell: 211 Rust ordinarias, 18 nativas, 65 UI, 12 herramientas/release/PE. Lista real generada de tres medios descargada como grupo con bytes fuente/historial correctos. docs/evidence/M4-M5-LISTAS.md. Selección parcial probada en modelo/controlador; ventana y demás casos siguen pendientes.
 

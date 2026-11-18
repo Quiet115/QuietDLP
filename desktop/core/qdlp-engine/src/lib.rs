@@ -1,6 +1,7 @@
 //! Process and persistence adapters; never depend on the UI shell.
 mod capture;
 pub mod conversion;
+pub mod diagnostics;
 pub mod engines;
 pub mod gate;
 pub mod instance;

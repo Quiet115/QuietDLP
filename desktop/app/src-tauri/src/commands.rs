@@ -246,6 +246,66 @@ fn prepare_group_entries(
         })
         .collect()
 }
+#[derive(serde::Serialize)]
+pub struct FeedbackReport {
+    diagnostic: String,
+    body: String,
+    url: String,
+    windows_version_available: bool,
+}
+fn feedback_report(
+    kind: &str,
+    language: &str,
+    windows: Option<String>,
+) -> Result<FeedbackReport, String> {
+    use qdlp_core::feedback::{self, DiagnosticInfo, FeedbackKind};
+    let kind = match kind {
+        "bug" => FeedbackKind::Bug,
+        "suggestion" => FeedbackKind::Suggestion,
+        _ => return Err("invalid_feedback".into()),
+    };
+    if !["en", "es"].contains(&language) {
+        return Err("invalid_feedback".into());
+    }
+    let available = windows.is_some();
+    let info = DiagnosticInfo {
+        app_version: env!("CARGO_PKG_VERSION").into(),
+        windows: windows.unwrap_or_else(|| "Unavailable".into()),
+        architecture: std::env::consts::ARCH.into(),
+        language: language.into(),
+    };
+    Ok(FeedbackReport {
+        diagnostic: info.text(),
+        body: feedback::body(kind, &info),
+        url: feedback::issue_url(kind, &info, 2000).map_err(|_| "invalid_feedback".to_owned())?,
+        windows_version_available: available,
+    })
+}
+#[tauri::command]
+pub async fn prepare_feedback(
+    window: tauri::WebviewWindow,
+    kind: String,
+    state: tauri::State<'_, Application>,
+) -> Result<FeedbackReport, String> {
+    crate::access::require_main(&window)?;
+    if !["bug", "suggestion"].contains(&kind.as_str()) {
+        return Err("invalid_feedback".into());
+    }
+    let state = state.ready()?;
+    let language = state.settings.lock().map_err(failure)?.values()["language"]
+        .as_str()
+        .expect("validated language")
+        .to_owned();
+    tokio::task::spawn_blocking(move || {
+        feedback_report(
+            &kind,
+            &language,
+            qdlp_engine::diagnostics::windows_version(),
+        )
+    })
+    .await
+    .map_err(|_| "feedback_unavailable".to_owned())?
+}
 #[tauri::command]
 pub async fn enqueue_group(
     window: tauri::WebviewWindow,
@@ -574,6 +634,33 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn prepared_reports_contain_only_four_allowlisted_facts_and_a_bounded_official_url() {
+        for language in ["en", "es"] {
+            for kind in ["bug", "suggestion"] {
+                let report =
+                    feedback_report(kind, language, Some("10.0.22631.3155".into())).unwrap();
+                assert_eq!(report.diagnostic.lines().count(), 4);
+                assert_eq!(
+                    report.diagnostic,
+                    format!(
+                        "App version: {}\nWindows: 10.0.22631.3155\nArchitecture: {}\nLanguage: {language}",
+                        env!("CARGO_PKG_VERSION"),
+                        std::env::consts::ARCH
+                    )
+                );
+                assert!(report.body.contains(&report.diagnostic));
+                assert!(report.url.starts_with(qdlp_core::feedback::NEW_ISSUE_URL));
+                assert!(report.url.len() <= 2000 && report.windows_version_available);
+                assert!(!report.diagnostic.contains(['\\', '/']));
+            }
+        }
+        let unavailable = feedback_report("bug", "es", None).unwrap();
+        assert!(!unavailable.windows_version_available);
+        assert!(unavailable.diagnostic.contains("Windows: Unavailable"));
+        assert!(feedback_report("unknown", "en", None).is_err());
+        assert!(feedback_report("bug", "unknown", None).is_err());
+    }
     #[test]
     fn group_requests_apply_site_and_music_defaults_or_an_explicit_common_quality() {
         let settings = Settings::default()

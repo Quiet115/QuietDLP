@@ -1,5 +1,20 @@
 //! Builds a user-reviewed report URL; performs no network or browser action.
 pub const NEW_ISSUE_URL: &str = "https://github.com/Quiet115/QuietDLP/issues/new";
+pub fn windows_family_version(text: &str) -> Option<String> {
+    if text.is_empty() || text.len() > 20 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let version = text.parse::<u64>().ok()?;
+    let major = version >> 48;
+    (major > 0).then(|| {
+        format!(
+            "{major}.{}.{}.{}",
+            (version >> 32) & 65535,
+            (version >> 16) & 65535,
+            version & 65535
+        )
+    })
+}
 #[derive(Debug, Clone, Copy)]
 pub enum FeedbackKind {
     Bug,

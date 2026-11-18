@@ -33,6 +33,7 @@ fn main() {
             commands::save_site_rule,
             commands::remove_site_rule,
             commands::prepare_filename,
+            commands::prepare_feedback,
             commands::incoming,
             commands::ack_incoming,
             commands::probe_link,
