@@ -1,12 +1,14 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 16:36 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 16:50 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
 Control M4 16:20: automático/intervalo se modifican por campo y notifican solo tras commit; no-op, fallo de disco y concurrencia conservan datos. Planificador despierta por cambios, sin reinicio; cierre interrumpido reintenta pausas no confirmadas. -Shell 303 Rust/25 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-OPCIONES-SEGUIDOS.md. Motor sin IPC/UI de seguimiento todavía; M3 único cerrado (1 de 9), M4 principal. Siguiente ficha: impedir salida silenciosa si falla el guardado y ofrecer reintento. Permiso de PC vigente; aviso de continuación ya programado para 20:31:58 Bogotá en este chat.
 
 Control M4 16:36: cierre nativo conserva ventana hasta guardar; fallo expuesto con reintento EN/ES, sin duplicar solicitudes. Prueba primero roja de closed tras error y recuperación/reapertura; -Shell 303 Rust/25 nativas/81 UI/16 herramientas/release/PE correcto, repetido por ajuste de foco. GUI real en ES con clic y EN con Enter, vídeo generado en loopback, backup temporal bloqueado/restaurado: principal intacto durante fallos, mismo ID pausado al salir/reabrir, vídeo Done/SHA conservado, cero procesos y servidor detenido. docs/evidence/M4-SALIDA-CON-REINTENTO.md. M3 único cerrado, M4 principal; siguiente: almacén DPAPI con datos sintéticos, sin acceder a sesiones reales. Instalador anterior sin reconstruir.
+
+Control M4 16:50: almacén de cookies importadas con DPAPI/AtomicStore, validación estricta, límites sin recorte, recuperación y formato futuro preservado; parser no interpreta booleanos inválidos como false. Inicio nativo bloquea datos ilegibles/futuros y snapshot solo contiene metadata. Seis pruebas del almacén y una nativa, primero rojas las API/validación/conexión ausentes; -Shell 309 Rust/26 nativas/81 UI/16 herramientas/release/PE correcto. docs/evidence/M4-ALMACEN-SESIONES.md. Sin importación UI ni uso por motores; siguiente ficha: selector, vista previa y confirmación, solo datos sintéticos en QA. M3 único cerrado, M4 principal; TLS/layout/limpieza siguen aplazados.
 
 ## Brief (Fase 1)
 - Idea / referencias: versión de escritorio de QuietDLP. La app Android (`C:\AI\QuietDLP`, 0.5.2) es la especificación funcional y la «app de referencia»; no hay otra. Competidores ya analizados en `C:\AI\QuietDLP\replica\downloaders\fixes.md` (no hace falta repetir la fase 3).

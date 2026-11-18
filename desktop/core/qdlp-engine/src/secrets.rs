@@ -56,6 +56,7 @@ fn transform(value: &[u8], encrypt: bool) -> io::Result<Vec<u8>> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Cookie {
     pub domain: String,
     pub subdomains: bool,
@@ -64,6 +65,25 @@ pub struct Cookie {
     pub expires: i64,
     pub name: String,
     pub value: String,
+}
+pub(crate) fn validate_cookie(cookie: &Cookie) -> io::Result<()> {
+    if cookie.domain.is_empty()
+        || cookie.domain.len() > 253
+        || cookie.domain.chars().any(char::is_control)
+        || qdlp_core::input::host_of(&format!("https://{}", cookie.domain)).as_deref()
+            != Some(cookie.domain.as_str())
+        || !cookie.path.starts_with('/')
+        || cookie.path.chars().any(char::is_control)
+        || cookie.name.is_empty()
+        || cookie.name.chars().any(char::is_control)
+        || cookie.value.chars().any(char::is_control)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid cookie row",
+        ));
+    }
+    Ok(())
 }
 pub fn parse_cookies(text: &str) -> io::Result<Vec<Cookie>> {
     if text.len() > 1_000_000 {
@@ -80,6 +100,8 @@ pub fn parse_cookies(text: &str) -> io::Result<Vec<Cookie>> {
             || fields[0].is_empty()
             || !fields[2].starts_with('/')
             || fields[5].is_empty()
+            || !matches!(fields[1], "TRUE" | "FALSE")
+            || !matches!(fields[3], "TRUE" | "FALSE")
         {
             return Err(io::Error::other("invalid cookie row"));
         }
@@ -87,7 +109,7 @@ pub fn parse_cookies(text: &str) -> io::Result<Vec<Cookie>> {
         if domain.contains(['/', ':', ' ', '\\']) || domain.is_empty() {
             return Err(io::Error::other("invalid cookie domain"));
         }
-        out.push(Cookie {
+        let cookie = Cookie {
             domain,
             subdomains: fields[1] == "TRUE",
             path: fields[2].into(),
@@ -95,7 +117,9 @@ pub fn parse_cookies(text: &str) -> io::Result<Vec<Cookie>> {
             expires: fields[4].parse().map_err(io::Error::other)?,
             name: fields[5].into(),
             value: fields[6].into(),
-        });
+        };
+        validate_cookie(&cookie)?;
+        out.push(cookie);
     }
     Ok(out)
 }

@@ -11,6 +11,7 @@ pub struct Application {
 struct Services {
     queue: Queue,
     follows: std::sync::Arc<qdlp_engine::following::FollowStore>,
+    sessions: qdlp_engine::sessions::SessionStore,
     follow_worker: std::sync::Arc<crate::following::Worker>,
     probes: qdlp_engine::probe::ProbeService,
     settings: Mutex<Settings>,
@@ -137,8 +138,9 @@ pub fn snapshot(
     let settings = state.settings.lock().map_err(failure)?.clone();
     let site_rules = settings.site_rules();
     let following = state.follow_worker.snapshot();
+    let sessions = state.sessions.metadata().map_err(failure)?;
     Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"following":following,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"following":following,"sessions":sessions,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()||state.sessions.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -596,6 +598,7 @@ fn open_services(
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
     let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
     let follows = std::sync::Arc::new(qdlp_engine::following::FollowStore::open(&data)?);
+    let sessions = qdlp_engine::sessions::SessionStore::open(&data)?;
     let engine = engines.join("yt-dlp.exe");
     let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), data.join("probe-work"))?;
     let queue = Queue::open_with_conversion(
@@ -615,6 +618,7 @@ fn open_services(
     Ok(Services {
         queue,
         follows,
+        sessions,
         follow_worker,
         probes,
         settings: Mutex::new(settings),
@@ -982,6 +986,53 @@ mod tests {
         assert!(app.queue().is_none());
         assert_eq!(fs::read(root.join("follows.json")).unwrap(), bytes);
         assert!(!root.join("data/queue.json").exists());
+    }
+    #[test]
+    fn startup_loads_only_decryptable_sessions_and_preserves_future_or_unreadable_credentials() {
+        for recovered in [false, true] {
+            let root = fixture();
+            let store = qdlp_engine::sessions::SessionStore::open(&root).unwrap();
+            let original = store
+                .import_cookies("example.test\tFALSE\t/\tTRUE\t0\tmarker\tsynthetic-private-value")
+                .unwrap();
+            if recovered {
+                store
+                    .import_cookies("next.test\tFALSE\t/\tTRUE\t0\tmarker\tsynthetic-next-value")
+                    .unwrap();
+                fs::write(root.join("sessions.json"), b"damaged synthetic primary").unwrap();
+            }
+            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            let services = app.ready().unwrap();
+            assert_eq!(services.sessions.recovered_from_backup(), recovered);
+            assert_eq!(services.sessions.metadata().unwrap(), original);
+            assert!(services.queue.items().is_empty());
+        }
+        for future in [false, true] {
+            let root = fixture();
+            let primary = if future {
+                b"{\"version\":999,\"value\":\"future protected sessions\"}".as_slice()
+            } else {
+                b"damaged synthetic primary".as_slice()
+            };
+            fs::write(root.join("sessions.json"), primary).unwrap();
+            fs::write(root.join("sessions.bak"), b"damaged synthetic backup").unwrap();
+            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            assert_eq!(
+                app.ready().err().as_deref(),
+                Some(if future {
+                    "startup_data_newer"
+                } else {
+                    "startup_data_unavailable"
+                })
+            );
+            assert!(app.queue().is_none());
+            assert_eq!(fs::read(root.join("sessions.json")).unwrap(), primary);
+            assert_eq!(
+                fs::read(root.join("sessions.bak")).unwrap(),
+                b"damaged synthetic backup"
+            );
+            assert!(!root.join("data/queue.json").exists());
+        }
     }
     #[test]
     fn damaged_followed_page_files_are_kept_and_startup_does_not_replace_them_with_defaults() {

@@ -1,0 +1,229 @@
+#![cfg(windows)]
+use qdlp_engine::sessions::SessionStore;
+use std::fs;
+mod common;
+
+const FIRST: &str = "# Netscape HTTP Cookie File\n.example.test\tTRUE\t/private\tTRUE\t0\tmarker\tsynthetic-private-value\nother.test\tFALSE\t/\tFALSE\t200\tmarker\tsynthetic-other-value\n";
+
+#[test]
+fn imported_sessions_reopen_with_their_original_scope_and_only_ciphertext_on_disk() {
+    let root = common::directory("session-roundtrip");
+    let store = SessionStore::open(&root).unwrap();
+    assert_eq!(store.metadata().unwrap().cookie_count, 0);
+    assert!(!root.join("sessions.json").exists());
+    let info = store.import_cookies(FIRST).unwrap();
+    assert_eq!(info.cookie_count, 2);
+    assert_eq!(info.domains, ["example.test", "other.test"]);
+    let metadata = serde_json::to_string(&info).unwrap();
+    assert!(!metadata.contains("synthetic-private-value"));
+    assert!(!metadata.contains("marker"));
+    let reopened = SessionStore::open(&root).unwrap();
+    assert_eq!(reopened.metadata().unwrap(), info);
+    let selected = reopened
+        .cookies_for("sub.example.test", true, "/private/clip", 100)
+        .unwrap();
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].value, "synthetic-private-value");
+    for (host, https, path, now) in [
+        ("evilexample.test", true, "/private/clip", 100),
+        ("example.test", false, "/private/clip", 100),
+        ("example.test", true, "/privately", 100),
+        ("sub.other.test", true, "/", 100),
+        ("other.test", true, "/", 201),
+    ] {
+        assert!(
+            reopened
+                .cookies_for(host, https, path, now)
+                .unwrap()
+                .is_empty()
+        );
+    }
+    assert_eq!(
+        reopened
+            .cookies_for("other.test", false, "/", 100)
+            .unwrap()
+            .len(),
+        1
+    );
+    for entry in fs::read_dir(&root).unwrap() {
+        let bytes = fs::read(entry.unwrap().path()).unwrap();
+        for plaintext in [
+            "synthetic-private-value",
+            "synthetic-other-value",
+            "example.test",
+            "marker",
+        ] {
+            assert!(
+                !bytes
+                    .windows(plaintext.len())
+                    .any(|part| part == plaintext.as_bytes())
+            );
+        }
+    }
+}
+
+#[test]
+fn malformed_or_empty_imports_cannot_replace_an_existing_session() {
+    let root = common::directory("session-invalid-import");
+    let store = SessionStore::open(&root).unwrap();
+    let info = store.import_cookies(FIRST).unwrap();
+    let before = fs::read(root.join("sessions.json")).unwrap();
+    for text in [
+        "# no credentials\n",
+        "example.test\tMAYBE\t/\tTRUE\t0\tmarker\tvalue",
+        "example.test\tTRUE\t/\tMAYBE\t0\tmarker\tvalue",
+        "example.test/other\tTRUE\t/\tTRUE\t0\tmarker\tvalue",
+        "example.test\tTRUE\t/\tTRUE\t0\tmarker\tvalue\0hidden",
+        "example.test\tTRUE\t/\tTRUE\t0\tmark\u{7f}er\tvalue",
+    ] {
+        assert!(
+            store.import_cookies(text).is_err(),
+            "malformed input accepted"
+        );
+        assert_eq!(store.metadata().unwrap(), info);
+        assert_eq!(fs::read(root.join("sessions.json")).unwrap(), before);
+    }
+}
+
+#[test]
+fn a_failed_import_or_identical_reimport_keeps_memory_and_the_saved_session_unchanged() {
+    let root = common::directory("session-atomic-import");
+    let store = SessionStore::open(&root).unwrap();
+    let info = store.import_cookies(FIRST).unwrap();
+    let before = fs::read(root.join("sessions.json")).unwrap();
+    fs::create_dir(root.join("sessions.bak")).unwrap();
+    assert_eq!(store.import_cookies(FIRST).unwrap(), info);
+    assert_eq!(fs::read(root.join("sessions.json")).unwrap(), before);
+    let next = "next.test\tFALSE\t/\tTRUE\t0\tmarker\tsynthetic-next-value";
+    assert_eq!(
+        store.import_cookies(next).unwrap_err().to_string(),
+        "session_save_failed"
+    );
+    assert_eq!(store.metadata().unwrap(), info);
+    assert_eq!(fs::read(root.join("sessions.json")).unwrap(), before);
+    assert_eq!(SessionStore::open(&root).unwrap().metadata().unwrap(), info);
+    fs::remove_dir(root.join("sessions.bak")).unwrap();
+    let replaced = store.import_cookies(next).unwrap();
+    assert_eq!(replaced.cookie_count, 1);
+    assert_eq!(replaced.domains, ["next.test"]);
+    assert!(
+        store
+            .cookies_for("example.test", true, "/private", 100)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        SessionStore::open(&root).unwrap().metadata().unwrap(),
+        replaced
+    );
+    for entry in fs::read_dir(&root).unwrap() {
+        let bytes = fs::read(entry.unwrap().path()).unwrap();
+        for plaintext in [
+            "synthetic-private-value",
+            "synthetic-next-value",
+            "example.test",
+            "next.test",
+        ] {
+            assert!(
+                !bytes
+                    .windows(plaintext.len())
+                    .any(|part| part == plaintext.as_bytes())
+            );
+        }
+    }
+}
+
+#[test]
+fn damaged_ciphertext_recovers_a_valid_backup_without_promoting_it_and_future_data_is_preserved() {
+    let root = common::directory("session-cipher-recovery");
+    let store = SessionStore::open(&root).unwrap();
+    let original = store.import_cookies(FIRST).unwrap();
+    let next = "next.test\tFALSE\t/\tTRUE\t0\tmarker\tsynthetic-next-value";
+    store.import_cookies(next).unwrap();
+    let backup = fs::read(root.join("sessions.bak")).unwrap();
+    let mut damaged: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("sessions.json")).unwrap()).unwrap();
+    let cipher = damaged["value"]["dpapi"].as_array_mut().unwrap();
+    let last = cipher.last_mut().unwrap();
+    *last = (last.as_u64().unwrap() ^ 1).into();
+    fs::write(
+        root.join("sessions.json"),
+        serde_json::to_vec(&damaged).unwrap(),
+    )
+    .unwrap();
+    let recovered = SessionStore::open(&root).unwrap();
+    assert!(recovered.recovered_from_backup());
+    assert_eq!(recovered.metadata().unwrap(), original);
+    recovered.import_cookies(next).unwrap();
+    assert_eq!(fs::read(root.join("sessions.bak")).unwrap(), backup);
+    assert!(!SessionStore::open(&root).unwrap().recovered_from_backup());
+    let mut future: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("sessions.json")).unwrap()).unwrap();
+    future["version"] = 2.into();
+    let future = serde_json::to_vec(&future).unwrap();
+    fs::write(root.join("sessions.json"), &future).unwrap();
+    let error = SessionStore::open(&root)
+        .err()
+        .expect("future data must block open");
+    assert_eq!(error.kind(), std::io::ErrorKind::Unsupported);
+    assert_eq!(error.to_string(), "session_unavailable");
+    assert_eq!(fs::read(root.join("sessions.json")).unwrap(), future);
+    let before = recovered.metadata().unwrap();
+    let error = recovered.import_cookies(FIRST).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::Unsupported);
+    assert_eq!(error.to_string(), "session_save_failed");
+    assert_eq!(recovered.metadata().unwrap(), before);
+    assert_eq!(fs::read(root.join("sessions.json")).unwrap(), future);
+    assert_eq!(fs::read(root.join("sessions.bak")).unwrap(), backup);
+}
+
+#[test]
+fn unreadable_sessions_never_become_an_empty_store_or_echo_stored_data_in_errors() {
+    for with_backup in [false, true] {
+        let root = common::directory("session-unreadable");
+        let store = SessionStore::open(&root).unwrap();
+        store.import_cookies(FIRST).unwrap();
+        if with_backup {
+            store
+                .import_cookies("next.test\tFALSE\t/\tTRUE\t0\tmarker\tsynthetic-next-value")
+                .unwrap();
+            fs::write(root.join("sessions.bak"), b"damaged synthetic backup").unwrap();
+        }
+        fs::write(root.join("sessions.json"), b"damaged synthetic primary").unwrap();
+        let before = fs::read(root.join("sessions.json")).unwrap();
+        let backup = fs::read(root.join("sessions.bak")).ok();
+        let error = SessionStore::open(&root)
+            .err()
+            .expect("unreadable data must block open");
+        assert_eq!(error.to_string(), "session_unavailable");
+        assert_eq!(fs::read(root.join("sessions.json")).unwrap(), before);
+        assert_eq!(fs::read(root.join("sessions.bak")).ok(), backup);
+    }
+}
+
+#[test]
+fn an_oversized_import_and_invalid_request_scope_do_not_change_saved_credentials() {
+    let root = common::directory("session-limits");
+    let store = SessionStore::open(&root).unwrap();
+    let info = store.import_cookies(FIRST).unwrap();
+    let before = fs::read(root.join("sessions.json")).unwrap();
+    let text = format!(
+        "example.test\tTRUE\t/\tTRUE\t0\tmarker\t{}",
+        "x".repeat(520_000)
+    );
+    assert_eq!(
+        store.import_cookies(&text).unwrap_err().to_string(),
+        "session_too_large"
+    );
+    for (host, path, now) in [
+        ("example.test/other", "/", 0),
+        ("example.test:443", "/", 0),
+        ("example.test", "relative", 0),
+        ("example.test", "/private?query", 0),
+        ("example.test", "/private", -1),
+    ] {
+        assert!(store.cookies_for(host, true, path, now).is_err());
+    }
+    assert_eq!(store.metadata().unwrap(), info);
+    assert_eq!(fs::read(root.join("sessions.json")).unwrap(), before);
+}

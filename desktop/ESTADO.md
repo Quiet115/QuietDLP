@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 16:36 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 16:50 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 16:50: SessionStore cifra principal/backup/temporales con DPAPI, metadata sin nombres/valores y selección por ámbito original. Importación vacía/inválida/grande/fallida no reemplaza datos; no-op sin escritura, corrupción recupera backup, futuro y datos ilegibles se preservan. Parser corregido tras rojo: booleano desconocido no puede degradar secure a falso. Integrado al arranque antes de cola, snapshot solo recuento/dominios y aviso de recuperación. Seis pruebas de almacén y una nativa nuevas; -Shell 309 Rust/26 nativas/81 UI/16 herramientas/release/PE correcto. docs/evidence/M4-ALMACEN-SESIONES.md. Sin UI/selector/uso por motores/sesión real; siguiente: importar mediante selector nativo con vista previa y confirmación. M4 sigue abierto.
 
 - Control M4 16:36: salida impide destruir la ventana antes de guardar; fallo mantiene aviso EN/ES y reintento, closed solo tras éxito. -Shell 303 Rust/25 nativas/81 UI/16 herramientas/release/PE correctos, repetido tras recuperar foco nativo. GUI real con vídeo sintético en loopback: fallo de backup conserva principal, primer reintento vuelve a avisar, retirar obstáculo guarda/sale; reapertura conserva ID pausado y vídeo Done/SHA. Repetición en inglés: reanudar mismo ID, fallo de nuevo, Enter reintenta y Enter tras restaurar guarda/sale; cero procesos de instancia, servidor detenido y backup original restaurado. Release 34909061...feb2c. docs/evidence/M4-SALIDA-CON-REINTENTO.md. Sin instalación ni nuevo instalador; M4 abierto. Siguiente ficha: almacén de sesiones con DPAPI y datos exclusivamente sintéticos, sin cuentas/perfiles reales ni borrar datos.
 

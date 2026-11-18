@@ -14,6 +14,8 @@ pub mod process;
 pub mod queue;
 pub mod scratch;
 pub mod secrets;
+#[cfg(windows)]
+pub mod sessions;
 pub mod space;
 pub mod storage;
 #[cfg(all(windows, feature = "desktop-fixtures"))]
