@@ -34,3 +34,7 @@ Se completaron opciones/cálculo total de Slideshow y diez casos de temporizador
 ## Integración posterior (22:12 Bogotá)
 
 Subtítulos dentro de MP4/MKV y capítulos dentro del vídeo ya conectados y probados con motores reales; ver evidence/M4-M5-SUBTITULOS-CAPITULOS.md. La afirmación anterior de ausencia de integración corresponde a las 03:32. Catálogo completo de idiomas, sidecars y división siguen pendientes.
+
+## Catálogo Windows posterior (01:07 Bogotá)
+
+La integración Windows ahora consulta el catálogo del sistema para nombres ingleses; el núcleo conserva un respaldo portátil. Idiomas/regiones y códigos inválidos comprobados en pruebas y ejemplo OS: evidence/M3-M4-IDIOMAS-SUBTITULOS.md. Corrige la limitación histórica de doce idiomas de la integración. Sidecars y división siguen pendientes.

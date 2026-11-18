@@ -307,6 +307,14 @@ fn language_name(code: &str, site: Option<&str>) -> String {
     }
 }
 pub fn subtitle_tracks(root: &Value) -> Vec<SubtitleTrack> {
+    subtitle_tracks_with_names(root, |_| None)
+}
+/// Resolve display names without coupling the portable parser to an OS catalog.
+/// The provider receives a tag without the engine's `-orig` suffix; IDs stay intact.
+pub fn subtitle_tracks_with_names(
+    root: &Value,
+    name: impl Fn(&str) -> Option<String>,
+) -> Vec<SubtitleTrack> {
     let tracks = |key: &str, auto: bool| -> Vec<SubtitleTrack> {
         root[key]
             .as_object()
@@ -318,7 +326,13 @@ pub fn subtitle_tracks(root: &Value) -> Vec<SubtitleTrack> {
                 }
                 Some(SubtitleTrack {
                     code: code.clone(),
-                    name: language_name(code, rows[0]["name"].as_str()),
+                    name: name(code.trim_end_matches("-orig"))
+                        .filter(|s| {
+                            !s.trim().is_empty()
+                                && s.len() <= 512
+                                && !s.chars().any(char::is_control)
+                        })
+                        .unwrap_or_else(|| language_name(code, rows[0]["name"].as_str())),
                     auto,
                 })
             })

@@ -5,6 +5,7 @@ pub mod diagnostics;
 pub mod engines;
 pub mod gate;
 pub mod instance;
+pub mod languages;
 pub mod network;
 pub mod probe;
 pub mod process;

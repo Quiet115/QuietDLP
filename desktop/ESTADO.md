@@ -151,3 +151,5 @@ Actualizado el 2026-11-18, 00:48 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 ## Siguiente trabajo ejecutable
 
 Completar módulos puros con vectores de Android, reforzar perfiles y adaptar motor/almacenes; después conectar funciones a comandos/UI y continuar M7–M9. Revisar el intercambio de Claude antes de cada bloque grande. Las dos reanudaciones solicitadas ya se ejecutaron; la segunda programación de un solo uso se retiró tras consumirse.
+
+- Control 2026-11-18 01:07 Bogotá: catálogo local Windows conectado a nombres ingleses de subtítulos, con respaldo puro y códigos originales intactos. Ejemplo OS y regresiones correctos; sin paquetes/lock/avisos nuevos. -Shell 216 Rust ordinarias/19 nativas/69 UI/12 herramientas/release/PE. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md. Sin ventana, instalador previo y nueve hitos abiertos.

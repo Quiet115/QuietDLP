@@ -113,7 +113,10 @@ pub async fn probe(
             if !root["title"].is_string() && !root["id"].is_string() {
                 return Err(io::Error::other("probe_invalid_data"));
             }
-            (qdlp_core::media::media_probe(&text), None)
+            (
+                qdlp_core::media::media_probe_with_names(&text, crate::languages::english_name),
+                None,
+            )
         }
         ProbeMode::Playlist => (None, playlist(&text, Some(&address))),
     };

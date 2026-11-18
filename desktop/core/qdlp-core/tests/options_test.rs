@@ -1,6 +1,46 @@
 use qdlp_core::{media::Kind, options::*};
 use serde_json::json;
 #[test]
+fn subtitle_catalog_names_preserve_original_tracks_and_fallbacks() {
+    let root = json!({"title":"Example", "subtitles":{
+        "nl":[{"name":"Site Dutch"}], "tr":[{}],
+        "unknown":[{"name":"Site language"}], "es-419":[{}]
+    }, "automatic_captions":{"uk-orig":[{}], "en":[{}]}});
+    let names = |code: &str| match code {
+        "nl" => Some("Dutch".to_owned()),
+        "tr" => Some("Turkish".to_owned()),
+        "uk" => Some("Ukrainian".to_owned()),
+        _ => None,
+    };
+    let probe = qdlp_core::media::media_probe_with_names(&root.to_string(), names).unwrap();
+    let tracks: Vec<SubtitleTrack> = serde_json::from_value(probe["subtitles"].clone()).unwrap();
+    assert_eq!(
+        tracks.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+        [
+            "Dutch",
+            "Site language",
+            "Spanish (Latin America)",
+            "Turkish",
+            "Ukrainian"
+        ]
+    );
+    assert!(tracks[..4].iter().all(|t| !t.auto));
+    assert_eq!(tracks[4].code, "uk-orig");
+    assert!(tracks[4].auto);
+    for invalid in [
+        "".to_owned(),
+        "  ".to_owned(),
+        "x".repeat(513),
+        "bad\nname".to_owned(),
+    ] {
+        let tracks = subtitle_tracks_with_names(&root, |_| Some(invalid.clone()));
+        assert_eq!(
+            tracks.iter().find(|t| t.code == "unknown").unwrap().name,
+            "Site language"
+        );
+    }
+}
+#[test]
 fn embedded_video_options_are_bounded_and_do_not_enable_multifile_outputs() {
     use qdlp_core::media::Quality;
     let value = json!({"subtitles":{"codes":["es-419","en"],"mode":"mkv","include_auto":true},"embed_chapters":true});

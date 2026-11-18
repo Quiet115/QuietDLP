@@ -221,6 +221,12 @@ impl TrimRange {
 }
 
 pub fn media_probe(text: &str) -> Option<serde_json::Value> {
+    media_probe_with_names(text, |_| None)
+}
+pub fn media_probe_with_names(
+    text: &str,
+    name: impl Fn(&str) -> Option<String>,
+) -> Option<serde_json::Value> {
     let root: serde_json::Value = serde_json::from_str(text).ok().or_else(|| {
         text.lines()
             .filter_map(|line| serde_json::from_str(line).ok())
@@ -246,7 +252,7 @@ pub fn media_probe(text: &str) -> Option<serde_json::Value> {
         .filter(|v| !v.trim().is_empty())
         .or_else(|| root["fulltitle"].as_str().filter(|v| !v.trim().is_empty()));
     Some(
-        serde_json::json!({"title":title,"thumbnail":root["thumbnail"].as_str().and_then(crate::input::web_url),"duration":root["duration"].as_f64().unwrap_or(0.0).clamp(0.0,i32::MAX as f64)as i32,"heights":heights,"uploader":root["uploader"],"subtitles":crate::options::subtitle_tracks(&root),"storyboard":crate::processing::Storyboard::parse(&root),"chapterCount":root["chapters"].as_array().map_or(0,Vec::len)}),
+        serde_json::json!({"title":title,"thumbnail":root["thumbnail"].as_str().and_then(crate::input::web_url),"duration":root["duration"].as_f64().unwrap_or(0.0).clamp(0.0,i32::MAX as f64)as i32,"heights":heights,"uploader":root["uploader"],"subtitles":crate::options::subtitle_tracks_with_names(&root,name),"storyboard":crate::processing::Storyboard::parse(&root),"chapterCount":root["chapters"].as_array().map_or(0,Vec::len)}),
     )
 }
 
