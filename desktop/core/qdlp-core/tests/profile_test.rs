@@ -9,19 +9,11 @@ fn row(id: &str, state: &str) -> Value {
 
 #[test]
 fn settings_round_trip_and_import_types_match_android() {
-    let values = json!({"mode":"audio","advanced":true,"max_parallel":3,"sub_langs":"en,es",
-        "folder_uri":"content://synthetic","last_update_ms":123,"last_clip_key":"synthetic",
-        "unknown_setting":"synthetic"});
-    let encoded = Profile::encode(values.as_object().unwrap(), vec![], vec![]).unwrap();
+    let v = contract_vectors();
+    let v = &v["profile"];
+    let encoded = Profile::encode(v["input"].as_object().unwrap(), vec![], vec![]).unwrap();
     let profile = Profile::check(&encoded).unwrap();
-    assert_eq!(
-        profile.settings,
-        json!({"mode":"audio","advanced":true,"max_parallel":3,
-        "sub_langs":"en,es"})
-        .as_object()
-        .unwrap()
-        .clone()
-    );
+    assert_eq!(&profile.settings, v["expected"].as_object().unwrap());
     assert!(!encoded.contains("synthetic"));
     let profile = Profile::check(r#"{"app":"QuietDLP","format":1,"settings":{"advanced":"yes","max_parallel":"3","mode":"audio","wifi_only":true,"brand_new":"x"}}"#).unwrap();
     assert_eq!(
@@ -276,4 +268,8 @@ fn every_portable_key_has_a_section_and_machine_keys_have_none() {
     assert_eq!(group_of("win_proxy"), Some(Group::Sites));
     assert_eq!(group_of("win_speed_kib"), Some(Group::Queue));
     assert_eq!(group_of("win_tray"), Some(Group::Appearance));
+}
+
+fn contract_vectors() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../spec/vectors/module-contracts.json")).unwrap()
 }

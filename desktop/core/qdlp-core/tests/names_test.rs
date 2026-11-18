@@ -27,17 +27,11 @@ fn kotlin_templates_and_previews_share_the_same_cleaning() {
 }
 #[test]
 fn kotlin_folder_names_preserve_normal_names_and_bound_junk_or_long_input() {
-    for (input, expected) in [
-        ("QuietDLP", "QuietDLP"),
-        ("  Mis descargas 2026 ", "Mis descargas 2026"),
-        ("a/b", "ab"),
-        ("a:b*c?", "abc"),
-        ("..x..", "x"),
-        ("", "QuietDLP"),
-        ("   ", "QuietDLP"),
-        ("///", "QuietDLP"),
-    ] {
-        assert_eq!(folder_name(input), expected);
+    for row in contract_vectors()["folder"].as_array().unwrap() {
+        assert_eq!(
+            folder_name(row[0].as_str().unwrap()),
+            row[1].as_str().unwrap()
+        );
     }
     assert_eq!(folder_name(&"x".repeat(100)).len(), 40);
 }
@@ -81,4 +75,8 @@ fn kotlin_quality_labels_and_resolution_names_are_compatible_data() {
     ] {
         assert_eq!(resolution_name(height), label);
     }
+}
+
+fn contract_vectors() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../spec/vectors/module-contracts.json")).unwrap()
 }

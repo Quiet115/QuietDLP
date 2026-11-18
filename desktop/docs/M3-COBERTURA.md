@@ -41,3 +41,7 @@ La matriz enumera pruebas existentes, no todos los métodos del código Android.
 ## Nombre global avanzado · 06:11 Bogotá
 
 Preferencia name_template y control real de Descargas conectados, con guardado, vista previa y cuatro plantillas; pantalla/búsqueda comparten visibilidad contextual y títulos EN/ES. Dos casos de SettingsIndex pasan a adaptados: pestaña que contiene el control y aparición exclusiva en Avanzado. Matriz actual: 94 portados, 216 adaptados, ocho no aplicables y dos huecos (tarjeta de perfil y búsqueda de su título). -Shell 242 Rust ordinarias/19 nativas/74 UI/12 herramientas/release/PE correcto, más tres trabajos reales con dos preferencias globales y una explícita. evidence/M5-M6-NOMBRE-PREDETERMINADO.md. Los métodos adicionales de UrlUtils también se portaron después de la nota anterior; evidence/M3-URLS-Y-PRESENTACION.md. Sin cierre por contar casos.
+
+## Cierre del núcleo puro · 2026-11-18, 12:18 Bogotá
+
+M3 cerrado tras contraste adicional de métodos y vectores JSON: ver M3-CIERRE.md. Sus 290 casos incluyen 92 portados, 197 adaptados y uno no aplicable; el resto del corpus abarca interfaz/actualización/Android. El global permanece en 94/216/8/2: los dos huecos son de UI de perfil (M6). tools/check.ps1 -Shell completo correcto: 255 Rust ordinarias, 20 nativas, 78 UI, 16 herramientas, release/PE. No acredita funciones integradas todavía pendientes ni aprobación de Claude.

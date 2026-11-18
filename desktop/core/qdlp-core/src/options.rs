@@ -217,8 +217,18 @@ pub fn music_arguments() -> Vec<String> {
 pub fn music_template(part: &str) -> String {
     format!("%(meta_artist).60B - %(meta_title).100B{part}%(playlist_index& - {{}}|)s.%(ext)s")
 }
+pub fn audio_cover_supported(format: &str) -> bool {
+    format != "wav"
+}
+pub fn cover_available(kind: Kind, format: &str) -> bool {
+    match kind {
+        Kind::Video => true,
+        Kind::Audio => audio_cover_supported(format),
+        Kind::Photo => false,
+    }
+}
 pub fn cover_arguments(kind: Kind, format: &str) -> Vec<String> {
-    if kind == Kind::Photo || (kind == Kind::Audio && format == "wav") {
+    if !cover_available(kind, format) {
         return vec![];
     }
     let mut args = vec!["--embed-thumbnail", "--convert-thumbnails", "jpg"];
@@ -331,6 +341,15 @@ impl SubtitleTrack {
 pub const SUBTITLE_FILE_EXTENSIONS: &[&str] = &["srt", "vtt", "ass", "ttml", "lrc"];
 pub fn subtitle_arguments(choice: Option<&SubtitleChoice>) -> Result<Vec<String>, String> {
     choice.map_or_else(|| Ok(Vec::new()), SubtitleChoice::arguments)
+}
+/// Default mode for a missing or unknown preference ID. Executable choices
+/// still pass the separate strict argument validation.
+pub fn subtitle_mode(id: Option<&str>) -> &'static str {
+    match id {
+        Some("mkv") => "mkv",
+        Some("file") => "file",
+        _ => "inside",
+    }
 }
 pub fn subtitle_container(choice: Option<&SubtitleChoice>) -> &'static str {
     choice.map_or("mp4", SubtitleChoice::container)

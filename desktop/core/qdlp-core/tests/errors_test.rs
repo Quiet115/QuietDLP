@@ -136,28 +136,27 @@ fn kotlin_log_retention_and_utf8_byte_cap() {
 }
 #[test]
 fn kotlin_url_extraction_keeps_order_and_removes_share_punctuation() {
-    assert_eq!(
-        qdlp_core::input::extract_all(
-            "Mira: https://a.com/1, y https://b.com/2) https://a.com/1\nhttps://c.com/3."
-        ),
-        ["https://a.com/1", "https://b.com/2", "https://c.com/3"]
-    );
-    assert!(qdlp_core::input::extract_all("sin enlaces").is_empty());
+    for row in contract_vectors()["allLinks"].as_array().unwrap() {
+        assert_eq!(
+            serde_json::to_value(qdlp_core::input::extract_all(row[0].as_str().unwrap())).unwrap(),
+            row[1]
+        );
+    }
 }
 #[test]
 fn kotlin_error_entry_header_fallback_and_windows_private_header_safety() {
     use qdlp_core::errors::log_entry;
-    assert_eq!(
-        log_entry(
-            "2026-10-26 03:00",
-            Some("example.com"),
-            "Audio M4A",
-            "ERROR: nope"
-        ),
-        "2026-10-26 03:00 · example.com · Audio M4A\nERROR: nope"
-    );
-    assert_eq!(log_entry("t", None, "k", "  "), "t · ? · k\n(no details)");
-    assert_eq!(log_entry("t", None, "k", "x"), "t · ? · k\nx");
+    for row in contract_vectors()["errorEntries"].as_array().unwrap() {
+        assert_eq!(
+            log_entry(
+                row[0].as_str().unwrap(),
+                row[1].as_str(),
+                row[2].as_str().unwrap(),
+                row[3].as_str().unwrap()
+            ),
+            row[4].as_str().unwrap()
+        );
+    }
     let entry = log_entry(
         "t\n---\ninjected",
         Some("name:secret@example.test"),
@@ -173,4 +172,8 @@ fn log_entry_limits_count_utf16_units_without_splitting_emoji() {
     let clean = sanitize_log(&"🦀".repeat(2000));
     assert_eq!(clean.encode_utf16().count(), 2000);
     assert!(!clean.contains('\u{fffd}'));
+}
+
+fn contract_vectors() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../spec/vectors/module-contracts.json")).unwrap()
 }

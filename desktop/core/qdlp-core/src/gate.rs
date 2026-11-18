@@ -45,6 +45,11 @@ pub enum Space {
     Enough,
 }
 pub const MIN_FREE_BYTES: u64 = 300 * 1024 * 1024;
+/// Android model compatibility. The Windows production gate uses `space_status`
+/// with an explicit unknown state and the fixed safety minimum.
+pub fn is_low_space(bytes: i64, minimum: Option<i64>) -> bool {
+    bytes < minimum.unwrap_or(MIN_FREE_BYTES as i64)
+}
 pub fn space_status(bytes: Option<u64>) -> Space {
     match bytes {
         None => Space::Unknown,

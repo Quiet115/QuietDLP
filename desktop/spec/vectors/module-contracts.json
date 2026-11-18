@@ -1,0 +1,523 @@
+{
+  "source": "Android QuietDLP 0.5.2; complements existing Kotlin-case assertions. All URLs and paths are synthetic; no network or file access.",
+  "spaceBounds": [
+    [
+      314572799,
+      null,
+      true
+    ],
+    [
+      314572800,
+      null,
+      false
+    ],
+    [
+      314572801,
+      null,
+      false
+    ],
+    [
+      -1,
+      null,
+      true
+    ],
+    [
+      100,
+      100,
+      false
+    ],
+    [
+      99,
+      100,
+      true
+    ],
+    [
+      -9223372036854775808,
+      -9223372036854775808,
+      false
+    ]
+  ],
+  "spaceMessages": [
+    [
+      52428800,
+      "Not enough free space (50 MB left). Free some up and retry."
+    ],
+    [
+      -5,
+      "Not enough free space (0 MB left). Free some up and retry."
+    ]
+  ],
+  "spaceFormat": [
+    [
+      125829120,
+      "120 MB"
+    ],
+    [
+      1610612736,
+      "1.5 GB"
+    ],
+    [
+      0,
+      "0 MB"
+    ]
+  ],
+  "gate": {
+    "initialLimit": 5,
+    "acquire": 3,
+    "lowerLimit": 1,
+    "clampedZero": 1,
+    "clampedHigh": 8
+  },
+  "cover": [
+    [
+      "m4a",
+      true
+    ],
+    [
+      "mp3",
+      true
+    ],
+    [
+      "opus",
+      true
+    ],
+    [
+      "flac",
+      true
+    ],
+    [
+      "alac",
+      true
+    ],
+    [
+      "best",
+      true
+    ],
+    [
+      "wav",
+      false
+    ]
+  ],
+  "subtitleModes": [
+    [
+      null,
+      "inside"
+    ],
+    [
+      "",
+      "inside"
+    ],
+    [
+      "inside",
+      "inside"
+    ],
+    [
+      "mkv",
+      "mkv"
+    ],
+    [
+      "file",
+      "file"
+    ],
+    [
+      "unknown",
+      "inside"
+    ]
+  ],
+  "mime": [
+    [
+      null,
+      false,
+      false
+    ],
+    [
+      "audio/flac",
+      true,
+      false
+    ],
+    [
+      "video/mp4",
+      false,
+      true
+    ],
+    [
+      "image/png",
+      false,
+      false
+    ],
+    [
+      "Audio/aac",
+      false,
+      false
+    ],
+    [
+      "audio/unknown",
+      true,
+      false
+    ],
+    [
+      "file:///synthetic.mp4",
+      false,
+      false
+    ]
+  ],
+  "firstLinks": [
+    [
+      "Mira este vídeo: https://example.test/a?x=1), después https://other.test/",
+      "https://example.test/a?x=1"
+    ],
+    [
+      "HTTPS://example.test/path.",
+      "HTTPS://example.test/path"
+    ],
+    [
+      "",
+      null
+    ],
+    [
+      "sin enlaces",
+      null
+    ],
+    [
+      "texto https://[",
+      "https://["
+    ]
+  ],
+  "allLinks": [
+    [
+      "Mira: https://a.com/1, y https://b.com/2) https://a.com/1\nhttps://c.com/3.",
+      [
+        "https://a.com/1",
+        "https://b.com/2",
+        "https://c.com/3"
+      ]
+    ],
+    [
+      "sin enlaces",
+      []
+    ]
+  ],
+  "folder": [
+    [
+      "QuietDLP",
+      "QuietDLP"
+    ],
+    [
+      "  Mis descargas 2026 ",
+      "Mis descargas 2026"
+    ],
+    [
+      "a/b",
+      "ab"
+    ],
+    [
+      "a:b*c?",
+      "abc"
+    ],
+    [
+      "..x..",
+      "x"
+    ],
+    [
+      "",
+      "QuietDLP"
+    ],
+    [
+      "   ",
+      "QuietDLP"
+    ],
+    [
+      "///",
+      "QuietDLP"
+    ]
+  ],
+  "music": {
+    "titles": [
+      [
+        "Never Gonna Give You Up (Official Video) (4K Remaster)",
+        "Never Gonna Give You Up"
+      ],
+      [
+        "Bohemian Rhapsody (Official Video Remastered)",
+        "Bohemian Rhapsody"
+      ],
+      [
+        "Song [Official Audio]",
+        "Song"
+      ],
+      [
+        "Song (Lyrics)",
+        "Song"
+      ],
+      [
+        "Song (lyric video)",
+        "Song"
+      ],
+      [
+        "Song (Visualizer)",
+        "Song"
+      ],
+      [
+        "Song (HD)",
+        "Song"
+      ],
+      [
+        "Song (Official Video) (4K Remaster)",
+        "Song"
+      ],
+      [
+        "Song (feat. Someone)",
+        "Song (feat. Someone)"
+      ],
+      [
+        "Song (Live)",
+        "Song (Live)"
+      ],
+      [
+        "Song (2022 Remaster)",
+        "Song (2022 Remaster)"
+      ],
+      [
+        "Song (Acoustic Version)",
+        "Song (Acoustic Version)"
+      ],
+      [
+        "Official Secrets",
+        "Official Secrets"
+      ]
+    ],
+    "artists": [
+      [
+        "Queen Official",
+        "Queen"
+      ],
+      [
+        "Rick Astley - Topic",
+        "Rick Astley"
+      ],
+      [
+        "LuisFonsiVEVO",
+        "LuisFonsi"
+      ],
+      [
+        "Queen",
+        "Queen"
+      ],
+      [
+        "Official Charts Company",
+        "Official Charts Company"
+      ]
+    ],
+    "template": "%(meta_artist).60B - %(meta_title).100B%(playlist_index& - {}|)s.%(ext)s"
+  },
+  "mediaProbe": [
+    {
+      "input": {
+        "title": "My video",
+        "fulltitle": "My video (full)",
+        "thumbnail": "https://x/t.jpg",
+        "uploader": "Me",
+        "duration": 123.4,
+        "formats": [
+          {
+            "vcodec": "none",
+            "acodec": "mp4a",
+            "height": null,
+            "width": null
+          },
+          {
+            "vcodec": "avc1",
+            "width": 1920,
+            "height": 1080
+          },
+          {
+            "vcodec": "avc1",
+            "width": 1080,
+            "height": 1920
+          },
+          {
+            "vcodec": "vp9",
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "vcodec": "vp9",
+            "width": 160,
+            "height": 90
+          },
+          {
+            "vcodec": "avc1",
+            "height": 480
+          }
+        ],
+        "subtitles": {
+          "en": [
+            {
+              "ext": "vtt",
+              "name": "English"
+            }
+          ]
+        },
+        "automatic_captions": {
+          "en-orig": [
+            {
+              "ext": "vtt"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "title": "My video",
+        "thumbnail": "https://x/t.jpg",
+        "uploader": "Me",
+        "duration": 123,
+        "heights": [
+          1080,
+          720,
+          480
+        ]
+      },
+      "codes": [
+        "en",
+        "en-orig"
+      ]
+    },
+    {
+      "input": {
+        "title": null,
+        "fulltitle": "Full",
+        "thumbnail": null,
+        "duration": null
+      },
+      "expected": {
+        "title": "Full",
+        "thumbnail": null,
+        "uploader": null,
+        "duration": 0,
+        "heights": [],
+        "subtitles": []
+      }
+    },
+    {
+      "input": {
+        "title": "Song",
+        "formats": [
+          {
+            "vcodec": "none",
+            "acodec": "opus"
+          }
+        ]
+      },
+      "expected": {
+        "heights": []
+      }
+    },
+    {
+      "raw": "WARNING: something\n{\"title\":\"First\"}\n{\"title\":\"Second\"}\n",
+      "expected": {
+        "title": "First"
+      }
+    },
+    {
+      "raw": "",
+      "expected": null
+    },
+    {
+      "raw": "not json",
+      "expected": null
+    },
+    {
+      "raw": "{broken",
+      "expected": null
+    }
+  ],
+  "playlist": {
+    "input": {
+      "_type": "playlist",
+      "title": "Road trip",
+      "entries": [
+        {
+          "url": "https://example.test/a",
+          "title": "One",
+          "thumbnails": [
+            {
+              "url": "https://i/1s.jpg"
+            },
+            {
+              "url": "https://i/1.jpg"
+            }
+          ]
+        },
+        {
+          "url": "https://example.test/b",
+          "title": "Two",
+          "thumbnail": "https://i/2.jpg"
+        },
+        {
+          "url": "https://example.test/c",
+          "title": null
+        },
+        {
+          "id": "missing"
+        }
+      ]
+    },
+    "source": "https://example.test/list",
+    "title": "Road trip",
+    "entries": [
+      [
+        "One",
+        "https://i/1.jpg"
+      ],
+      [
+        "Two",
+        "https://i/2.jpg"
+      ],
+      [
+        "https://example.test/c",
+        null
+      ]
+    ]
+  },
+  "errorEntries": [
+    [
+      "2026-10-26 03:00",
+      "example.com",
+      "Audio M4A",
+      "ERROR: nope",
+      "2026-10-26 03:00 · example.com · Audio M4A\nERROR: nope"
+    ],
+    [
+      "t",
+      null,
+      "k",
+      "  ",
+      "t · ? · k\n(no details)"
+    ],
+    [
+      "t",
+      null,
+      "k",
+      "x",
+      "t · ? · k\nx"
+    ]
+  ],
+  "profile": {
+    "input": {
+      "mode": "audio",
+      "advanced": true,
+      "max_parallel": 3,
+      "sub_langs": "en,es",
+      "folder_uri": "content://synthetic",
+      "last_update_ms": 123,
+      "last_clip_key": "synthetic",
+      "unknown_setting": "synthetic"
+    },
+    "expected": {
+      "mode": "audio",
+      "advanced": true,
+      "max_parallel": 3,
+      "sub_langs": "en,es"
+    }
+  }
+}

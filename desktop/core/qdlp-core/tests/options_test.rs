@@ -101,46 +101,20 @@ fn embedded_video_options_are_bounded_and_do_not_enable_multifile_outputs() {
 }
 #[test]
 fn kotlin_music_noise_arguments_and_template() {
-    for (input, expected) in [
-        (
-            "Never Gonna Give You Up (Official Video) (4K Remaster)",
-            "Never Gonna Give You Up",
-        ),
-        (
-            "Bohemian Rhapsody (Official Video Remastered)",
-            "Bohemian Rhapsody",
-        ),
-    ] {
-        assert_eq!(clean_music_title(input), expected);
+    let v = contract_vectors();
+    for row in v["music"]["titles"].as_array().unwrap() {
+        assert_eq!(
+            clean_music_title(row[0].as_str().unwrap()),
+            row[1].as_str().unwrap()
+        );
     }
-    for input in [
-        "Song [Official Audio]",
-        "Song (Lyrics)",
-        "Song (lyric video)",
-        "Song (Visualizer)",
-        "Song (HD)",
-        "Song (Official Video) (4K Remaster)",
-    ] {
-        assert_eq!(clean_music_title(input), "Song");
+    for row in v["music"]["artists"].as_array().unwrap() {
+        assert_eq!(
+            clean_music_artist(row[0].as_str().unwrap()),
+            row[1].as_str().unwrap()
+        );
     }
-    for input in [
-        "Song (feat. Someone)",
-        "Song (Live)",
-        "Song (2022 Remaster)",
-        "Song (Acoustic Version)",
-        "Official Secrets",
-    ] {
-        assert_eq!(clean_music_title(input), input);
-    }
-    for (input, expected) in [
-        ("Queen Official", "Queen"),
-        ("Rick Astley - Topic", "Rick Astley"),
-        ("LuisFonsiVEVO", "LuisFonsi"),
-        ("Queen", "Queen"),
-        ("Official Charts Company", "Official Charts Company"),
-    ] {
-        assert_eq!(clean_music_artist(input), expected);
-    }
+    assert_eq!(music_template(""), v["music"]["template"].as_str().unwrap());
     let args = music_arguments();
     let mut i = 0;
     let mut parse = 0;
@@ -341,4 +315,8 @@ fn kotlin_sponsor_categories_modes_chapters_and_host_boundaries() {
     ] {
         assert_eq!(is_chapter_file(name), expected);
     }
+}
+
+fn contract_vectors() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../spec/vectors/module-contracts.json")).unwrap()
 }

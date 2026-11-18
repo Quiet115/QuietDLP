@@ -1,10 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 11:59 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 12:18 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
 
-- Control actual M4/M5: ocultar/restaurar historial conectado, persistente y reversible, con archivos/propiedad/duplicados conservados; tareas activas/pausadas o con diario pendiente protegidas. Reintentar restaura visibilidad. -Shell: 252 Rust ordinarias/20 nativas/78 UI/16 herramientas/release/PE/formato/Clippy correctos; pruebas dirigidas/78 UI/release repetidos tras ajustes mínimos de textos y aserciones. docs/evidence/M4-M5-VISIBILIDAD-HISTORIAL.md. Instalador 07:03 anterior a esta ficha. Se concentra el siguiente bloque en M3 y su lista de cierre; otros hitos quedan aparcados salvo bloqueo real.
+- Control actual M3: núcleo puro cerrado tras contraste por módulo/método y vectores JSON consumidos. Subconjunto exigido: 290 casos (92 portados, 197 adaptados, Wallpaper no aplicable); dos huecos globales siguen en UI de perfil/M6. tools/check.ps1 -Shell: 255 Rust ordinarias/20 nativas/78 UI/16 herramientas, formato/Clippy/release/PE correctos. docs/M3-CIERRE.md. Nuevo foco único M4, comenzando por su lista de cierre; bloqueos reales GUI/TLS/limpieza se mantienen. Instalador anterior.
+
+- Control previo M4/M5: ocultar/restaurar historial conectado, persistente y reversible, con archivos/propiedad/duplicados conservados; tareas activas/pausadas o con diario pendiente protegidas. Reintentar restaura visibilidad. -Shell: 252 Rust ordinarias/20 nativas/78 UI/16 herramientas/release/PE/formato/Clippy correctos; pruebas dirigidas/78 UI/release repetidos tras ajustes mínimos de textos y aserciones. docs/evidence/M4-M5-VISIBILIDAD-HISTORIAL.md. Instalador 07:03 anterior a esta ficha. Se concentra el siguiente bloque en M3 y su lista de cierre; otros hitos quedan aparcados salvo bloqueo real.
 
 - Control previo M9, 07:03: paquete de ensayo de ccf0332, 107648099 bytes, SHA 46627f617607ed786ba43ddfd1fd14276f6e59154ac098b2c17dd992aa3d9d3e. Orden aleatorio de carpetas del empaquetador reproducido y estabilizado sin modificar herramientas; repetición oficial idéntica, firma de prueba/alteraciones y ensayo bloqueado correctos. Suite completa: 247 Rust ordinarias/20 nativas/76 UI/16 herramientas, release/PE/formato/Clippy correctos, más una prueba explícita de firma. docs/evidence/M9-ORDEN-DETERMINISTA.md. No incluye la ficha posterior de historial ni acredita instalación/cierre de hitos. Reanudación 05:05 consumida y eliminada.
 
@@ -140,7 +142,7 @@ Actualizado el 2026-11-18, 11:59 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 | --- | --- |
 | M1 | Parcial: IPC de instancia única, identidad de pruebas y parser del protocolo comprobados sin WebViews. Faltan V1 visual; V2 registro OS del protocolo, bandeja/avisos y ventana/instalación/rendimiento; vías de sesión V5 y avisos/licencias V6. V3 recomendado con evidencia y límites; firma de prueba V4 comprobada. |
 | M2 | Parcial: motor/cola/historial probados sin UI; falta recorrido real, cierre forzado sobre app y prueba del instalador. |
-| M3 | Parcial: completar todos los módulos/vectores Kotlin y registrar omisiones. |
+| M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, espacio, Papelera, cadena multimedia, galería, seguimiento y pruebas de fallo integradas. |
 | M5 | Parcial: diálogos/funciones pendientes y recorrido completo de teclado y 5 000 filas en la app real. |
 | M6 | Parcial: ampliar ajustes, perfiles, actualización, comentarios, funciones/acerca de; lista del estándar completa. |

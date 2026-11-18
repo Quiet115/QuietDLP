@@ -452,8 +452,14 @@ pub fn convert_targets() -> Vec<ConvertTarget> {
     }
     out
 }
+pub fn is_audio_mime(mime: Option<&str>) -> bool {
+    mime.is_some_and(|value| value.starts_with("audio/"))
+}
+pub fn is_video_mime(mime: Option<&str>) -> bool {
+    mime.is_some_and(|value| value.starts_with("video/"))
+}
 pub fn can_convert(mime: Option<&str>) -> bool {
-    mime.is_some_and(|m| m.starts_with("audio/") || m.starts_with("video/"))
+    is_audio_mime(mime) || is_video_mime(mime)
 }
 pub fn is_lossless_source(mime: Option<&str>) -> bool {
     mime.is_some_and(|m| {

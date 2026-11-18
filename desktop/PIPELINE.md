@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 11:59 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 12:18 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -18,6 +18,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control 12:18: M3 cerrado; docs/M3-CIERRE.md contiene correspondencia completa por módulo, vectores y adaptaciones. Subconjunto puro 290 casos (92 portados, 197 adaptados, uno no aplicable); el global conserva dos huecos de UI de perfil/M6. Check -Shell 255 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. 1 de 9 hitos cerrado. Siguiente foco único M4 con lista de cierre y fichas secuenciales; GUI/TLS/limpieza siguen aplazados.
 
 Control 11:59: ficha de visibilidad de historial terminada con ocultación/restauración persistente, propiedad/archivos/duplicados conservados y protección de trabajos/diarios pendientes. -Shell 252 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto, más verificaciones dirigidas tras textos/aserciones. docs/evidence/M4-M5-VISIBILIDAD-HISTORIAL.md. Por indicación de Sebas se pasa a un hito principal con lista de cierre: siguiente bloque M3, contraste por módulo/método y resolución de lo pendiente. No se abren nuevas fichas M4–M9 mientras M3 avance sin bloqueo real. Cierres formales: 0 de 9. El instalador 07:03 sigue como snapshot anterior al historial.
 
@@ -63,7 +65,7 @@ Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior l
 
 ### Hitos M2 a M6 · Construcción (fase 8)
 - [ ] M2 Rebanada vertical
-- [ ] M3 Núcleo puro completo
+- [x] M3 Núcleo puro completo (2026-11-18; docs/M3-CIERRE.md)
 - [ ] M4 Motor y cola completos
 - [ ] M5 Interfaz principal completa
 - [ ] M6 Ajustes y piezas comunes
@@ -94,7 +96,7 @@ Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior l
 - Dudas abiertas:
   - Dependencia directa rustls propuesta a Claude 20:41, sin respuesta aún. No añadir proveedor nuevo mientras tanto.
 - A medias:
-  - M3: completar matriz global de casos Kotlin; subtítulos, SponsorBlock y preferencias portables contrastados (M3-CASOS.md), aún sin conexión de producto. Después conectar perfiles/ajustes.
+  - M4: convertir sus criterios de cierre en una lista comprobable y terminar motor/cola/almacenes, una ficha por vez. M3 cerrado; conexiones de perfiles/ajustes corresponden a M4/M6.
   - M5: revisar texto largo/acciones en filas fijas de 88 px al 200 %. Riesgo observado leyendo CSS, sin recorrido nativo todavía.
   - M8: Tauri recorre todo frontendDist, incluido ui/tests; comprobar y limitar los assets de producto. Lectura de código, no inspección del paquete final aún.
   - M7: inventory.mjs sobrescribe los estados curados de features.csv si se vuelve a ejecutar; protegerlos antes de usarlo de nuevo. Detectado por lectura, no se ejecutó sobre la matriz actual.
@@ -107,7 +109,7 @@ Tipo: A = Aclaración, P = Pausa. En el modo continuo (ver `docs/ENCARGO-CODEX.m
 | --- | --- | --- | --- | --- |
 
 ## Siguiente paso
-M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larga, 3 pruebas del ejecutor pasan; Tauri release e instalador NSIS se construyen. La apertura visual caducó por autorización. Completar las pruebas independientes, núcleo y adaptadores; no cerrar V2/M2/M5/M7 sin el recorrido real.
+M3 cerrado. Siguiente foco M4: revisar pruebas de fallo/almacenes/cola y completar fichas independientes. M1/M2 y M5–M9 abiertos. La apertura visual caducó por autorización: no cerrar los recorridos nativos ni el instalador sin ejecutarlos.
 
 ## Inferencias y cobertura actual (2026-11-16)
 

@@ -2,18 +2,13 @@ use qdlp_core::input::*;
 
 #[test]
 fn shared_text_extracts_the_first_link_but_still_requires_web_validation() {
-    assert_eq!(
-        extract_first("Mira este vídeo: https://example.test/a?x=1), después https://other.test/"),
-        Some("https://example.test/a?x=1".into())
-    );
-    assert_eq!(
-        extract_first("HTTPS://example.test/path."),
-        Some("HTTPS://example.test/path".into())
-    );
-    assert_eq!(extract_first(""), None);
-    assert_eq!(extract_first("sin enlaces"), None);
+    for row in contract_vectors()["firstLinks"].as_array().unwrap() {
+        assert_eq!(
+            extract_first(row[0].as_str().unwrap()).as_deref(),
+            row[1].as_str()
+        );
+    }
     let malformed = extract_first("texto https://[").unwrap();
-    assert_eq!(malformed, "https://[");
     assert!(web_url(&malformed).is_none());
 }
 #[test]
@@ -73,4 +68,8 @@ fn shortened_links_keep_the_display_budget_without_splitting_unicode() {
     assert!(short.encode_utf16().count() <= 48);
     assert!(short.ends_with('…'));
     assert!(!short.contains('\u{fffd}'));
+}
+
+fn contract_vectors() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../spec/vectors/module-contracts.json")).unwrap()
 }

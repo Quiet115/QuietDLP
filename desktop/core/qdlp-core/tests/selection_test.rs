@@ -214,18 +214,20 @@ fn kotlin_duplicate_keys_and_private_hashes() {
 }
 #[test]
 fn kotlin_playlist_order_thumbnails_missing_links_and_warnings() {
-    let root = json!({"_type":"playlist","title":"Road trip","entries":[{"url":"https://example.test/a","title":"One","thumbnails":[{"url":"https://i/1s.jpg"},{"url":"https://i/1.jpg"}]},{"url":"https://example.test/b","title":"Two","thumbnail":"https://i/2.jpg"},{"url":"https://example.test/c","title":null},{"id":"missing"}]});
+    let v = contract_vectors();
+    let v = &v["playlist"];
     let p = playlist(
-        &format!("WARNING: sample\n{root}"),
-        Some("https://example.test/list"),
+        &format!("WARNING: sample\n{}", v["input"]),
+        v["source"].as_str(),
     )
     .unwrap();
-    assert_eq!(p.title, "Road trip");
-    assert_eq!(p.entries.len(), 3);
-    assert_eq!(p.entries[0].title, "One");
-    assert_eq!(p.entries[0].thumbnail.as_deref(), Some("https://i/1.jpg"));
-    assert_eq!(p.entries[1].thumbnail.as_deref(), Some("https://i/2.jpg"));
-    assert_eq!(p.entries[2].title, "https://example.test/c");
+    assert_eq!(p.title, v["title"].as_str().unwrap());
+    let rows = v["entries"].as_array().unwrap();
+    assert_eq!(p.entries.len(), rows.len());
+    for (entry, expected) in p.entries.iter().zip(rows) {
+        assert_eq!(entry.title, expected[0].as_str().unwrap());
+        assert_eq!(entry.thumbnail.as_deref(), expected[1].as_str());
+    }
     assert!(playlist("not json", None).is_none());
     assert!(playlist("", Some("https://example.test/list")).is_none());
     assert!(playlist(r#"{"id":"a","formats":[]}"#, None).is_none());
@@ -246,4 +248,8 @@ fn kotlin_playlist_order_thumbnails_missing_links_and_warnings() {
     // Windows explicitly reports truncation instead of silently discarding a large channel.
     let many = json!({"_type":"playlist","entries":(0..1001).map(|n|json!({"url":format!("https://example.test/{n}")})).collect::<Vec<_>>()});
     assert!(playlist(&many.to_string(), None).unwrap().overflow);
+}
+
+fn contract_vectors() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../spec/vectors/module-contracts.json")).unwrap()
 }
