@@ -31,6 +31,10 @@ test('details identify requested embedded languages and chapters in both languag
     assert.equal(f.dialogs[0].children[8].textContent,languages[language].embedChapters+' · '+languages[language].subtitleSummary.replace('{codes}','es-419, en').replace('{container}','MKV'));
   }
 });
+test('group membership shows its full descriptive name and original position',()=>{
+  const f=fixture('es');f.set({...f.get(),group:{id:'synthetic',title:'Música y vídeo',index:2}});f.controller.open('one');
+  assert.equal(f.dialogs[0].children[10].textContent,languages.es.groupSummary.replace('{title}','Música y vídeo').replace('{index}',3));
+});
 test('details preserve complete titles and translated errors outside the fixed list row',()=>{
   for(const language of ['en','es']){
     const f=fixture(language);f.set({...f.get(),title:'雪'.repeat(5000),message:'local_input_reselect',trim:{start:2,end:5},processing:{music_tags:true,cover:true,filename:'{title}'}});

@@ -213,6 +213,77 @@ pub enum Enqueued {
         existing: qdlp_engine::queue::Duplicate,
     },
 }
+fn prepare_group_entries(
+    urls: Vec<String>,
+    mode: Option<String>,
+    settings: &Settings,
+) -> Result<Vec<qdlp_engine::queue::GroupEntry>, String> {
+    if urls.is_empty() || urls.len() > 1000 {
+        return Err("invalid_group".into());
+    }
+    let quality = mode
+        .map(|mode| {
+            qdlp_core::selection::mode_quality(&mode)
+                .flatten()
+                .ok_or_else(|| "invalid_group".to_owned())
+        })
+        .transpose()?;
+    urls.into_iter()
+        .map(|url| {
+            if url.len() > 8192 || qdlp_core::input::web_url(&url).is_none() {
+                return Err("invalid_group".to_owned());
+            }
+            let quality = quality
+                .clone()
+                .unwrap_or_else(|| settings.quality_for_link(&url));
+            let processing = settings.processing_defaults(&quality);
+            Ok(qdlp_engine::queue::GroupEntry {
+                url,
+                title: String::new(),
+                quality,
+                processing,
+            })
+        })
+        .collect()
+}
+#[tauri::command]
+pub async fn enqueue_group(
+    window: tauri::WebviewWindow,
+    urls: Vec<String>,
+    title: String,
+    mode: Option<String>,
+    allow_duplicates: Option<bool>,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::queue::GroupAccepted, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let settings = state.settings.lock().map_err(failure)?.clone();
+    let entries = prepare_group_entries(urls, mode, &settings)?;
+    if allow_duplicates != Some(true) {
+        let checks = entries
+            .iter()
+            .map(|entry| (entry.url.clone(), entry.quality.kind))
+            .collect::<Vec<_>>();
+        let queue = state.queue.clone();
+        let duplicate = tokio::task::spawn_blocking(move || {
+            queue
+                .find_first_duplicate(&checks)
+                .map(|duplicate| duplicate.is_some())
+        })
+        .await
+        .map_err(|_| "duplicate_check_failed".to_owned())?
+        .map_err(failure)?;
+        if duplicate {
+            return Err("group_duplicates".into());
+        }
+    }
+    state.integrity.ensure().await?;
+    let queue = state.queue.clone();
+    tokio::task::spawn_blocking(move || queue.enqueue_group(entries, title))
+        .await
+        .map_err(|_| "group_queue_failed".to_owned())?
+        .map_err(failure)
+}
 fn remember_quality(state: &Services, quality: &Quality) -> Result<Option<Quality>, String> {
     let mut current = state.settings.lock().map_err(failure)?;
     let Some(next) = current.remember_quality(quality).map_err(failure)? else {
@@ -503,6 +574,32 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn group_requests_apply_site_and_music_defaults_or_an_explicit_common_quality() {
+        let settings = Settings::default()
+            .updated(&serde_json::json!({"mode":"video_1080"}))
+            .unwrap()
+            .with_site_rule("audio.example", "music_mp3")
+            .unwrap();
+        let urls = vec![
+            "https://audio.example/one".into(),
+            "https://video.example/two".into(),
+        ];
+        let entries = prepare_group_entries(urls.clone(), None, &settings).unwrap();
+        assert_eq!(entries[0].quality.kind, qdlp_core::media::Kind::Audio);
+        assert_eq!(entries[0].quality.audio_bitrate, 128);
+        assert!(entries[0].processing.music_tags && entries[0].processing.cover);
+        assert_eq!(entries[1].quality.height, 1080);
+        let entries =
+            prepare_group_entries(urls.clone(), Some("video_720".into()), &settings).unwrap();
+        assert!(
+            entries
+                .iter()
+                .all(|entry| entry.quality.height == 720 && !entry.processing.music_tags)
+        );
+        assert!(prepare_group_entries(urls, Some("ask".into()), &settings).is_err());
+        assert!(prepare_group_entries(vec!["file:///synthetic".into()], None, &settings).is_err());
+    }
     #[test]
     fn site_rule_changes_commit_atomically_and_keep_other_preferences_on_failure() {
         for fail in [false, true] {

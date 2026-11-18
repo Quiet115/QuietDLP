@@ -185,6 +185,28 @@ async fn duplicate_warning_uses_completed_same_kind_files_and_never_changes_hist
         .unwrap()
         .unwrap();
     assert_eq!(duplicate.id, id);
+    let sources = vec![
+        ("https://fixture.invalid/unseen".into(), Kind::Audio),
+        (
+            "https://fixture.invalid/trim?utm_source=group".into(),
+            Kind::Video,
+        ),
+    ];
+    assert_eq!(
+        queue.find_first_duplicate(&sources).unwrap().unwrap().id,
+        id
+    );
+    assert!(
+        queue
+            .find_first_duplicate(&[("https://fixture.invalid/trim".into(), Kind::Audio)])
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        queue
+            .find_first_duplicate(&[("file:///synthetic".into(), Kind::Video)])
+            .is_err()
+    );
     assert!(
         queue
             .find_duplicate("https://fixture.invalid/trim", Kind::Audio)

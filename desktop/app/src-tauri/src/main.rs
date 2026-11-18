@@ -37,6 +37,7 @@ fn main() {
             commands::ack_incoming,
             commands::probe_link,
             commands::enqueue,
+            commands::enqueue_group,
             commands::pick_local_input,
             commands::clear_local_input,
             commands::enqueue_local,

@@ -61,6 +61,8 @@ pub struct Download {
     #[serde(default)]
     pub processing: qdlp_core::options::DownloadOptions,
     #[serde(default)]
+    pub group: Option<DownloadGroup>,
+    #[serde(default)]
     pub job: Job,
     pub state: State,
     pub progress: f64,
@@ -68,6 +70,23 @@ pub struct Download {
     pub output: Option<OwnedOutput>,
     #[serde(default)]
     pub pending_publication: Option<Publication>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DownloadGroup {
+    pub id: String,
+    pub title: String,
+    pub index: u32,
+}
+pub struct GroupEntry {
+    pub url: String,
+    pub title: String,
+    pub quality: Quality,
+    pub processing: qdlp_core::options::DownloadOptions,
+}
+#[derive(Debug, Serialize)]
+pub struct GroupAccepted {
+    pub ids: Vec<String>,
+    pub warning: Option<&'static str>,
 }
 enum Control {
     Pause,
@@ -302,8 +321,20 @@ impl Queue {
         address: &str,
         kind: qdlp_core::media::Kind,
     ) -> io::Result<Option<Duplicate>> {
-        let address = web_url(address).ok_or_else(|| io::Error::other("invalid_url"))?;
-        let key = qdlp_core::selection::duplicate_key(&address);
+        self.find_first_duplicate(&[(address.into(), kind)])
+    }
+    pub fn find_first_duplicate(
+        &self,
+        sources: &[(String, qdlp_core::media::Kind)],
+    ) -> io::Result<Option<Duplicate>> {
+        if sources.len() > 1000 {
+            return Err(io::Error::other("invalid_group"));
+        }
+        let mut keys = std::collections::HashSet::with_capacity(sources.len());
+        for (address, kind) in sources {
+            let address = web_url(address).ok_or_else(|| io::Error::other("invalid_url"))?;
+            keys.insert((qdlp_core::selection::duplicate_key(&address), *kind));
+        }
         let candidates = {
             let items = self
                 .0
@@ -316,8 +347,10 @@ impl Queue {
                     row.state == State::Done
                         && matches!(row.job, Job::Download)
                         && row.pending_publication.is_none()
-                        && row.quality.kind == kind
-                        && qdlp_core::selection::duplicate_key(&row.url) == key
+                        && keys.contains(&(
+                            qdlp_core::selection::duplicate_key(&row.url),
+                            row.quality.kind,
+                        ))
                 })
                 .filter_map(|row| {
                     row.output.as_ref().map(|output| {
@@ -434,6 +467,7 @@ impl Queue {
                     quality,
                     trim,
                     processing,
+                    group: None,
                     job: Job::Download,
                     state: State::Queued,
                     progress: 0.0,
@@ -453,6 +487,97 @@ impl Queue {
         }
         self.start(id.clone(), false)?;
         Ok(id)
+    }
+    /// Commit every validated description before spawning the first worker.
+    /// Once committed, return acceptance even if a worker cannot be launched.
+    pub fn enqueue_group(
+        &self,
+        entries: Vec<GroupEntry>,
+        title: String,
+    ) -> io::Result<GroupAccepted> {
+        if entries.is_empty()
+            || entries.len() > 1000
+            || title.chars().count() > 200
+            || title.chars().any(char::is_control)
+        {
+            return Err(io::Error::other("invalid_group"));
+        }
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_nanos();
+        let group_id = format!("group-{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+        let mut urls = std::collections::HashSet::new();
+        let mut added = Vec::with_capacity(entries.len());
+        for (index, entry) in entries.into_iter().enumerate() {
+            if entry.url.len() > 8192
+                || entry.title.chars().count() > 500
+                || entry.title.chars().any(char::is_control)
+            {
+                return Err(io::Error::other("invalid_group"));
+            }
+            let url = web_url(&entry.url).ok_or_else(|| io::Error::other("invalid_url"))?;
+            if !urls.insert(url.clone()) {
+                return Err(io::Error::other("duplicate_group_link"));
+            }
+            entry.quality.arguments().map_err(io::Error::other)?;
+            let processing = entry.processing.cleaned().map_err(io::Error::other)?;
+            processing
+                .arguments(&entry.quality)
+                .map_err(io::Error::other)?;
+            let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+            added.push(Download {
+                id,
+                url: url.clone(),
+                title: if entry.title.trim().is_empty() {
+                    url
+                } else {
+                    entry.title.trim().into()
+                },
+                quality: entry.quality,
+                trim: None,
+                processing,
+                group: Some(DownloadGroup {
+                    id: group_id.clone(),
+                    title: title.trim().into(),
+                    index: index as u32,
+                }),
+                job: Job::Download,
+                state: State::Queued,
+                progress: 0.0,
+                message: None,
+                output: None,
+                pending_publication: None,
+            });
+        }
+        if !self.0.engine.is_file() {
+            return Err(io::Error::other("engine_missing"));
+        }
+        self.check_space()?;
+        let ids = added.iter().map(|item| item.id.clone()).collect::<Vec<_>>();
+        {
+            let mut items = self
+                .0
+                .items
+                .lock()
+                .map_err(|_| io::Error::other("queue unavailable"))?;
+            let mut next = added.clone();
+            next.extend(items.iter().cloned());
+            self.0.store.save(&next)?;
+            *items = next;
+            for item in added {
+                let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
+                let _ = self.0.events.send(QueueChange { sequence, item });
+            }
+        }
+        let mut warning = None;
+        for id in &ids {
+            if let Err(error) = self.start(id.clone(), false) {
+                warning = Some("group_start_failed");
+                self.report_failure(id, &error);
+            }
+        }
+        Ok(GroupAccepted { ids, warning })
     }
     pub fn enqueue_conversion(
         &self,
@@ -480,6 +605,7 @@ impl Queue {
             quality: target.quality,
             trim: None,
             processing: Default::default(),
+            group: None,
             job: Job::Conversion {
                 target: target_id.into(),
             },
@@ -1213,6 +1339,7 @@ mod tests {
             quality: Quality::default(),
             trim: None,
             processing: Default::default(),
+            group: None,
             job: Job::Download,
             state: State::Downloading,
             progress: 99.,

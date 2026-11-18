@@ -21,6 +21,8 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     view.processing.hidden=!view.processing.textContent;
     view.filename.textContent=item.processing?.filename===undefined||item.processing?.filename===null?'':t('filenamePattern')+': '+item.processing.filename;
     view.filename.hidden=!view.filename.textContent;
+    view.group.textContent=item.group?t('groupSummary').replace('{title}',item.group.title).replace('{index}',item.group.index+1):'';
+    view.group.hidden=!view.group.textContent;
     view.progress.hidden=!['downloading','processing'].includes(item.state);
     view.progress.value=item.progress;view.progress.setAttribute('aria-label',t(item.state));
     const keys=rowActions(item),signature=keys.join('|');
@@ -52,11 +54,12 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     const trim=el('p');
     const processing=el('p');
     const filename=el('p');
+    const group=el('p');
     const closeButton=button(t('close'),close);
     const dialog=el('dialog',{class:'job-details','aria-labelledby':'job-detail-title','aria-describedby':'job-detail-state job-detail-message'},[
-      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,
+      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,
     ]);
-    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,closeButton,busy:false,signature:null};
+    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,closeButton,busy:false,signature:null};
     dialog.addEventListener('close',()=>finish(view));
     active=view;update();append(dialog);dialog.showModal();closeButton.focus({preventScroll:true});
   }

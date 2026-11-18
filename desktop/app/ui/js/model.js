@@ -11,7 +11,7 @@ export function filterHistory(items,query){
     let host='';try{const url=new URL(item?.url);if(['http:','https:'].includes(url.protocol))host=url.hostname.replace(/^www\./,'').replace(/^m\./,'');}catch{}
     const kind=item?.quality?.kind;
     const type=kind==='video'?'video vídeo':kind==='audio'?'audio':kind==='photo'?'photos fotos':'';
-    const text=[item?.title,item?.details?.group_title,host,type,item?.quality?.audio_format,item?.quality?.height].filter(value=>typeof value==='string'||typeof value==='number').join(' ');
+    const text=[item?.title,item?.group?.title,item?.details?.group_title,host,type,item?.quality?.audio_format,item?.quality?.height].filter(value=>typeof value==='string'||typeof value==='number').join(' ');
     const searchable=normalize(text);return words.every(word=>searchable.includes(word));
   });
 }
@@ -66,6 +66,17 @@ export function subtitleTracksView(info){
     if(!track||typeof track.code!=='string'||!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(track.code)||['all','live_chat'].includes(track.code)||seen.has(track.code))return false;
     seen.add(track.code);return true;
   }).map(track=>({code:track.code,name:typeof track.name==='string'?track.name:track.code,auto:track.auto===true}));
+}
+export function parseGroupLinks(text){
+  if(typeof text!=='string'||text.length>262144)throw Error('invalid_group');
+  const lines=text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  if(lines.length<1||lines.length>1000)throw Error('invalid_group');
+  const seen=new Set();
+  return lines.map(line=>{
+    let url;try{url=new URL(line);}catch{throw Error('invalid_group');}
+    if(!['https:','http:'].includes(url.protocol)||!url.hostname||url.username||url.password||line.length>8192||/\s/.test(line))throw Error('invalid_group');
+    if(seen.has(url.href))throw Error('duplicate_group_link');seen.add(url.href);return url.href;
+  });
 }
 export function videoProcessingRequest(advanced,kind,inspection,address,{mode,codes,embedChapters},trimming=false){
   if(!advanced||kind!=='video'||trimming)return {};

@@ -18,6 +18,7 @@ async fn main() -> io::Result<()> {
                 || args[3] == "music"
                 || args[3] == "music-defaults"
                 || args[3] == "video-options"
+                || args[3] == "group"
                 || args[3] == "filename")))
     {
         return Err(io::Error::other(
@@ -37,6 +38,7 @@ async fn main() -> io::Result<()> {
     let music = args.get(3).is_some_and(|value| value == "music");
     let music_defaults = args.get(3).is_some_and(|value| value == "music-defaults");
     let filename = args.get(3).is_some_and(|value| value == "filename");
+    let group = args.get(3).is_some_and(|value| value == "group");
     let video_options = args.get(3).is_some_and(|value| value == "video-options");
     let port = address
         .strip_prefix("http://127.0.0.1:")
@@ -151,7 +153,7 @@ async fn main() -> io::Result<()> {
             })
             .collect()
     };
-    let mut choices = if video_options {
+    let mut choices = if video_options || group {
         vec![
             (Quality::default(), None),
             (Quality::default(), None),
@@ -164,6 +166,7 @@ async fn main() -> io::Result<()> {
         choices.push((Quality::default(), Some(TrimRange { start: 2, end: 5 })));
     }
     let expected_count = choices.len();
+    let mut grouped = Vec::new();
     for (index, (quality, trim)) in choices.into_iter().enumerate() {
         let processing = if video_options {
             qdlp_core::options::DownloadOptions {
@@ -190,7 +193,23 @@ async fn main() -> io::Result<()> {
         } else {
             address
         };
-        ids.push(queue.enqueue_configured(source, quality, trim, processing)?);
+        if group {
+            grouped.push(qdlp_engine::queue::GroupEntry {
+                url: format!("{source}?item={index}"),
+                title: format!("Synthetic entry {}", index + 1),
+                quality,
+                processing: qdlp_core::options::DownloadOptions::default(),
+            });
+        } else {
+            ids.push(queue.enqueue_configured(source, quality, trim, processing)?);
+        }
+    }
+    if group {
+        let accepted = queue.enqueue_group(grouped, "Synthetic group".into())?;
+        if accepted.warning.is_some() {
+            return Err(io::Error::other("group fixture did not start"));
+        }
+        ids = accepted.ids;
     }
     let result = tokio::time::timeout(Duration::from_secs(180), async {
         while !ids.iter().all(|id| {

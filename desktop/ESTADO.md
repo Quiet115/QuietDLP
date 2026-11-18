@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 22:12 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 23:56 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Varios enlaces conectados como grupo persistente en ambos modos: validación y guardado íntegro antes de arrancar, calidad común/defaults por sitio, consentimiento de duplicados, borrador conservado y detalle/búsqueda del grupo. -Shell: 210 Rust ordinarias, 18 nativas, 60 UI y 12 herramientas/release/PE. Tres descargas reales con nombres repetidos, hashes idénticos a fuente e historial reabierto. Consulta de 1000 enlaces/5000 filas pasa de 12,2 s a mediana 25,5 ms en motor debug, sin medir ventana. docs/evidence/M4-M5-GRUPOS-ENLACES.md. Listas, presentación/acciones colectivas y QA nativa pendientes. Hitos abiertos.
 
 - Subtítulos incrustados MP4/MKV y capítulos dentro del vídeo conectados a cola/IPC/Avanzado/detalle ENES. Tiempos incompatibles con recorte rechazados antes de guardar y al reabrir. -Shell: 208 Rust ordinarias, 17 nativas, 56 UI, 12 herramientas/release/PE; tres trabajos reales con ambos idiomas/textos y dos capítulos correctos, fuente intacta e historial reabierto. docs/evidence/M4-M5-SUBTITULOS-CAPITULOS.md. Sidecars, dividir capítulos, SponsorBlock, avisos de ausencia posterior y ventana pendientes. Hitos abiertos.
 
