@@ -91,7 +91,7 @@ pub fn sanitize_template(value: &str) -> String {
         80,
     )
 }
-fn prepared_template(value: &str) -> String {
+pub fn prepared_template(value: &str) -> String {
     let clean = sanitize_template(value);
     let supported = ["title", "channel", "date", "id", "resolution"];
     let clean = TOKEN.replace_all(&clean, |c: &Captures<'_>| {

@@ -3,6 +3,69 @@ use qdlp_engine::queue::{Queue, State};
 use std::{fs, path::PathBuf, time::Duration};
 mod common;
 #[tokio::test]
+async fn filename_patterns_are_cleaned_before_persistence_and_keep_validated_trim_arguments() {
+    use qdlp_core::{media::TrimRange, options::DownloadOptions};
+    let root = root();
+    let open = || {
+        Queue::open(
+            root.join("state"),
+            root.join("outputs"),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    assert!(
+        queue
+            .enqueue_configured(
+                "https://fixture.invalid/trim",
+                Quality::default(),
+                None,
+                DownloadOptions {
+                    filename: Some("x".repeat(513)),
+                    ..Default::default()
+                }
+            )
+            .is_err()
+    );
+    assert!(queue.items().is_empty());
+    let mut events = queue.subscribe();
+    let id = queue
+        .enqueue_configured(
+            "https://fixture.invalid/trim",
+            Quality::default(),
+            Some(TrimRange { start: 2, end: 5 }),
+            DownloadOptions {
+                filename: Some("../x\\y%(id)s{title}".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !queue
+            .items()
+            .iter()
+            .any(|row| row.id == id && matches!(row.state, State::Done | State::Failed))
+        {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    let row = queue.items().into_iter().find(|row| row.id == id).unwrap();
+    assert_eq!(row.state, State::Done);
+    assert_eq!(row.processing.filename.as_deref(), Some("..xy(id)s{title}"));
+    let args: Vec<String> =
+        serde_json::from_slice(&fs::read(row.output.unwrap().path).unwrap()).unwrap();
+    assert_eq!(
+        args[args.iter().position(|arg| arg == "-o").unwrap() + 1],
+        "..xy(id)s%(title).100B (0m02s-0m05s).%(ext)s"
+    );
+    assert_eq!(open().items()[0].processing, row.processing);
+}
+#[tokio::test]
 async fn music_and_cover_choices_are_validated_persisted_and_sent_as_fixed_arguments() {
     use qdlp_core::{media::Kind, options::DownloadOptions};
     let root = root();
@@ -19,6 +82,7 @@ async fn music_and_cover_choices_are_validated_persisted_and_sent_as_fixed_argum
     let processing = DownloadOptions {
         cover: true,
         music_tags: true,
+        ..Default::default()
     };
     assert!(
         queue
@@ -26,7 +90,7 @@ async fn music_and_cover_choices_are_validated_persisted_and_sent_as_fixed_argum
                 "https://fixture.invalid/trim",
                 Quality::default(),
                 None,
-                processing
+                processing.clone()
             )
             .is_err()
     );
@@ -39,7 +103,12 @@ async fn music_and_cover_choices_are_validated_persisted_and_sent_as_fixed_argum
     };
     let mut events = queue.subscribe();
     let id = queue
-        .enqueue_configured("https://fixture.invalid/trim", quality, None, processing)
+        .enqueue_configured(
+            "https://fixture.invalid/trim",
+            quality,
+            None,
+            processing.clone(),
+        )
         .unwrap();
     tokio::time::timeout(Duration::from_secs(10), async {
         while !queue

@@ -39,6 +39,18 @@ fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 #[tauri::command]
+pub fn prepare_filename(window: tauri::WebviewWindow, value: String) -> Result<String, String> {
+    crate::access::require_main(&window)?;
+    let options = qdlp_core::options::DownloadOptions {
+        filename: Some(value),
+        ..Default::default()
+    }
+    .cleaned()?;
+    Ok(qdlp_core::names::prepared_template(
+        options.filename.as_deref().unwrap_or_default(),
+    ))
+}
+#[tauri::command]
 pub fn incoming(
     window: tauri::WebviewWindow,
     state: tauri::State<'_, crate::startup::LaunchState>,
@@ -67,7 +79,7 @@ pub fn snapshot(
     };
     let queue = state.queue.snapshot();
     Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"settings":state.settings.lock().map_err(failure)?.clone(),"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()}),
     )
 }
 #[tauri::command]

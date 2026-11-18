@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-17, 02:56 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-17, 19:56 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -168,3 +168,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control 19:24 Bogotá: protocolo HKCU preparado y entrada --protocol de un URI con dos regresiones nativas; avisos/GPL empaquetados. Instalador nuevo 107467423 bytes, SHA e7dcb78c017c999a5684ce67ddcdcbf360f8681affbbdd7fb15b1a5a23b69510. Build completo: 180 Rust, 14 nativas, 35 UI, 12 herramientas; firma de prueba y ensayo correctos, sin instalar ni tocar registro. Ver docs/evidence/M1-PROTOCOLO-INSTALADOR.md. Matriz conserva parciales. Reproducibilidad anterior corresponde solo al snapshot anterior; todos los hitos abiertos.
 
 - Control 19:40 Bogotá: música y portada conectadas con opciones tipadas/persistidas y controles Avanzado. Regresión JPEG rectangular corregida; ocho trabajos reales con tres imágenes/sin imagen correctos, plugins externos deshabilitados. tools/check.ps1 -Shell: 184 Rust, 14 nativas, 36 UI, 12 herramientas; release/PE correctos. docs/evidence/M4-M5-MUSICA-PORTADA.md. Instalador 19:24 previo, QA visual/matriz de formatos pendientes, hitos abiertos.
+
+- Control 19:56 Bogotá: plantillas seguras conectadas a cola/IPC/Avanzado/detalle, cuatro presets y ejemplo EN/ES. 186 Rust, 14 nativas, 38 UI, 12 herramientas con -Shell y release/PE; tres trabajos reales con nombres repetidos y recorte sin sobrescritura. Ver docs/evidence/M4-M5-NOMBRES.md. Decisión: plantilla personalizada prevalece sobre nombre musical y conserva etiquetas/recorte; ejemplo con metadatos ficticios, no promesa de nombre final. Hitos abiertos.

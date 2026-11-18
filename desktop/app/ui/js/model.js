@@ -1,9 +1,18 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
-export function processingRequest(advanced,quality,cover,music){
+export function createFilenamePreview(prepare,show){
+  let generation=0;
+  return {cancel(){generation++;},async request(value){
+    const request=++generation;
+    try{const pattern=await prepare(value);if(request===generation)show({pattern});}
+    catch{if(request===generation)show({error:'invalid_filename_template'});}
+  }};
+}
+export function processingRequest(advanced,quality,cover,music,filename=null){
   return {cover:Boolean(advanced&&cover&&!(quality.kind==='audio'&&quality.audio_format==='wav')),
-    music_tags:Boolean(advanced&&music&&quality.kind==='audio')};
+    music_tags:Boolean(advanced&&music&&quality.kind==='audio'),
+    ...(advanced&&typeof filename==='string'?{filename}:{})};
 }
 export function trimRequest(advanced,enabled,start,end,inspection,address){
   if(!advanced||!enabled)return null;

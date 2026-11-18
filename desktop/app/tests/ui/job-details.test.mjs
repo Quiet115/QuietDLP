@@ -26,13 +26,14 @@ function fixture(language='en',perform=null){
 }
 test('details preserve complete titles and translated errors outside the fixed list row',()=>{
   for(const language of ['en','es']){
-    const f=fixture(language);f.set({...f.get(),title:'雪'.repeat(5000),message:'local_input_reselect',trim:{start:2,end:5},processing:{music_tags:true,cover:true}});
+    const f=fixture(language);f.set({...f.get(),title:'雪'.repeat(5000),message:'local_input_reselect',trim:{start:2,end:5},processing:{music_tags:true,cover:true,filename:'{title}'}});
     f.controller.open('one');const dialog=f.dialogs[0];
     assert.equal(dialog.children[1].textContent,'雪'.repeat(5000));
     assert.equal(dialog.children[3].textContent,languages[language].local_input_reselect);
     assert.equal(dialog.attributes['aria-labelledby'],'job-detail-title');
     assert.equal(dialog.children[7].textContent,languages[language].trimRangeSummary.replace('{start}',2).replace('{end}',5));
     assert.equal(dialog.children[8].textContent,languages[language].musicNamesTags+' · '+languages[language].coverImage);
+    assert.equal(dialog.children[9].textContent,languages[language].filenamePattern+': {title}');
     assert.equal(dialog.children[0].focused,true);
     f.set({...f.get(),message:'synthetic private engine content'});f.controller.update();
     assert.equal(dialog.children[3].textContent,languages[language].download_failed);

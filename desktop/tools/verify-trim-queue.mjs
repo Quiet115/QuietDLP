@@ -4,6 +4,8 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 const root=path.resolve(import.meta.dirname,'..'),engines=path.join(root,'app/src-tauri/resources/engines');
+const filename=process.argv[2]==='filename';
+if(process.argv.length>3||(process.argv[2]&&!filename))throw Error('Expected no argument or filename');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const spec=JSON.parse(await fs.readFile(path.join(root,'spec/engines.json'),'utf8'));
 for(const name of Object.keys(spec))if(hash(await fs.readFile(path.join(engines,name)))!==spec[name].sha256)throw Error('Unverified fixture engine');
@@ -37,19 +39,21 @@ const server=http.createServer((request,response)=>{
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
 try{
   const address=`http://127.0.0.1:${server.address().port}/original.mp4`;
-  const result=JSON.parse(await run(path.join(root,'target/debug/examples/audio-queued.exe'),[engines,data,address,'trim']));
-  if(result.rows.length!==2||!result.historyReopened)throw Error('Missing trimmed rows');
+  const result=JSON.parse(await run(path.join(root,'target/debug/examples/audio-queued.exe'),[engines,data,address,filename?'filename':'trim']));
+  if(result.rows.length!==(filename?3:2)||!result.historyReopened)throw Error('Missing trimmed rows');
   const observations=[];
   for(const row of result.rows){
     if(row.state!=='done'||row.trim.start!==2||row.trim.end!==5||row.pending_publication!==null)throw Error('Trim not committed');
     if(!path.basename(row.output.path).includes('0m02s-0m05s'))throw Error('Trim filename missing');
+    if(filename&&(row.processing.filename!=='..Preview(exec)s{title}'||!path.basename(row.output.path).startsWith('..Preview(exec)s')||path.basename(row.output.path).includes('%')))throw Error('Unsafe filename syntax survived');
     if(hash(await fs.readFile(row.output.path))!==row.output.sha256)throw Error('Trim hash mismatch');
     const info=JSON.parse(await run(path.join(engines,'ffprobe.exe'),['-v','error','-show_streams','-show_format','-of','json',row.output.path]));
     const duration=Number(info.format.duration),video=info.streams.some(stream=>stream.codec_type==='video');
     if(Math.abs(duration-3)>.3||video!==(row.quality.kind==='video'))throw Error('Wrong trimmed tracks or duration');
-    observations.push({kind:row.quality.kind,start:2,end:5,duration,codecs:info.streams.map(stream=>stream.codec_name)});
+    observations.push({kind:row.quality.kind,start:2,end:5,duration,codecs:info.streams.map(stream=>stream.codec_name),...(filename?{filename:path.basename(row.output.path)}:{})});
   }
+  if(filename&&new Set(result.rows.map(row=>row.output.path.toLowerCase())).size!==3)throw Error('Repeated name overwritten');
   if(hash(await fs.readFile(source))!==sourceHash)throw Error('Original changed');
-  const evidence={date:new Date().toISOString(),verification:'real queue trims 2–5 seconds of generated 8-second video and audio',jobs:2,rangedRequests,originalUnchanged:true,sourceSha256:sourceHash,hashesAndIdentitiesVerified:true,historyReopened:true,observations,ui:'not exercised',retainedWork:'not deleted; durable ownership contract pending'};
-  await fs.writeFile(path.join(root,'spikes/evidence/trim-queue.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence,null,2));
+  const evidence={date:new Date().toISOString(),verification:filename?'real queue custom filenames, sanitization, collision and 2–5-second trims':'real queue trims 2–5 seconds of generated 8-second video and audio',jobs:result.rows.length,rangedRequests,originalUnchanged:true,sourceSha256:sourceHash,hashesAndIdentitiesVerified:true,historyReopened:true,observations,ui:'not exercised',retainedWork:'not deleted; durable ownership contract pending'};
+  await fs.writeFile(path.join(root,filename?'spikes/evidence/filename-queue.json':'spikes/evidence/trim-queue.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence,null,2));
 }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

@@ -3,13 +3,27 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::LazyLock;
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DownloadOptions {
     pub cover: bool,
     pub music_tags: bool,
+    pub filename: Option<String>,
 }
 impl DownloadOptions {
+    pub fn cleaned(mut self) -> Result<Self, String> {
+        self.filename = self
+            .filename
+            .map(|value| {
+                if value.len() > 512 {
+                    Err("invalid_filename_template".to_owned())
+                } else {
+                    Ok(crate::names::sanitize_template(&value))
+                }
+            })
+            .transpose()?;
+        Ok(self)
+    }
     pub fn arguments(&self, quality: &crate::media::Quality) -> Result<Vec<String>, String> {
         if self.music_tags && quality.kind != Kind::Audio {
             return Err("invalid_processing_options".into());
@@ -46,7 +60,15 @@ impl DownloadOptions {
         } else {
             String::new()
         };
-        Ok(if self.music_tags {
+        Ok(if let Some(pattern) = &self.filename {
+            if pattern.len() > 512 {
+                return Err("invalid_filename_template".into());
+            }
+            format!(
+                "{}{label}.%(ext)s",
+                crate::names::filename_template(pattern)
+            )
+        } else if self.music_tags {
             music_template(&label)
         } else {
             format!("%(title).100B [%(id)s]{label}.%(ext)s")

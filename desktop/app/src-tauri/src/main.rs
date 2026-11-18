@@ -30,6 +30,7 @@ fn main() {
         .setup(commands::setup)
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
+            commands::prepare_filename,
             commands::incoming,
             commands::ack_incoming,
             commands::probe_link,

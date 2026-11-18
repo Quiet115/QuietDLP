@@ -13,6 +13,7 @@ fn metadata_and_cover_are_typed_options_with_safe_defaults_and_fixed_arguments()
     let options = DownloadOptions {
         cover: true,
         music_tags: true,
+        ..Default::default()
     };
     let quality = Quality {
         kind: Kind::Audio,
@@ -94,5 +95,39 @@ fn audio_cover_conversion_cannot_be_skipped_when_the_source_already_is_jpeg() {
             .rfind(|pair| pair[0] == "--convert-thumbnails")
             .map(|pair| pair[1].as_str()),
         Some("none")
+    );
+}
+#[test]
+fn custom_filenames_are_sanitized_and_override_music_naming_without_losing_trim() {
+    let options = DownloadOptions {
+        music_tags: true,
+        filename: Some("{channel} - {title}".into()),
+        ..Default::default()
+    };
+    let clean = options.cleaned().unwrap();
+    assert_eq!(clean.filename.as_deref(), Some("{channel} - {title}"));
+    assert_eq!(
+        clean
+            .filename_template(Some(TrimRange { start: 2, end: 5 }))
+            .unwrap(),
+        "%(uploader).60B - %(title).100B (0m02s-0m05s).%(ext)s"
+    );
+    let unsafe_input = DownloadOptions {
+        filename: Some("../x\\y%(id)s{title}".into()),
+        ..Default::default()
+    };
+    let clean = unsafe_input.cleaned().unwrap();
+    assert_eq!(clean.filename.as_deref(), Some("..xy(id)s{title}"));
+    assert_eq!(
+        clean.filename_template(None).unwrap(),
+        "..xy(id)s%(title).100B.%(ext)s"
+    );
+    assert!(
+        DownloadOptions {
+            filename: Some("x".repeat(513)),
+            ..Default::default()
+        }
+        .cleaned()
+        .is_err()
     );
 }

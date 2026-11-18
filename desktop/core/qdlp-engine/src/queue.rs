@@ -314,6 +314,7 @@ impl Queue {
     ) -> io::Result<String> {
         let url = web_url(url).ok_or_else(|| io::Error::other("invalid_url"))?;
         quality.arguments().map_err(io::Error::other)?;
+        let processing = processing.cleaned().map_err(io::Error::other)?;
         processing.arguments(&quality).map_err(io::Error::other)?;
         if let Some(range) = trim {
             range.arguments().map_err(io::Error::other)?;
