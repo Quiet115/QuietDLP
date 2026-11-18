@@ -3,6 +3,96 @@ use qdlp_engine::queue::{Queue, State};
 use std::{fs, path::PathBuf, time::Duration};
 mod common;
 #[tokio::test]
+async fn duplicate_warning_uses_completed_same_kind_files_and_never_changes_history() {
+    use qdlp_core::media::Kind;
+    let root = root().canonicalize().unwrap();
+    let data = root.join("state");
+    let open = || {
+        Queue::open(
+            data.clone(),
+            root.join("outputs"),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    assert!(queue.find_duplicate("not a URL", Kind::Video).is_err());
+    assert!(
+        queue
+            .find_duplicate("https://fixture.invalid/trim", Kind::Video)
+            .unwrap()
+            .is_none()
+    );
+    let mut events = queue.subscribe();
+    let id = queue
+        .enqueue("https://fixture.invalid/trim", Quality::default())
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !queue
+            .items()
+            .iter()
+            .any(|row| row.id == id && matches!(row.state, State::Done | State::Failed))
+        {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    assert_eq!(queue.items()[0].state, State::Done);
+    let before = fs::read(data.join("queue.json")).unwrap();
+    let seq = queue.snapshot().sequence;
+    let duplicate = queue
+        .find_duplicate(
+            "https://fixture.invalid/trim?utm_source=synthetic#fragment",
+            Kind::Video,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(duplicate.id, id);
+    assert!(
+        queue
+            .find_duplicate("https://fixture.invalid/trim", Kind::Audio)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        queue
+            .find_duplicate("https://fixture.invalid/trim?different=one", Kind::Video)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(queue.snapshot().sequence, seq);
+    assert_eq!(fs::read(data.join("queue.json")).unwrap(), before);
+    let rows = queue.items();
+    for state in [State::Paused, State::Failed, State::Canceled] {
+        let mut changed = rows.clone();
+        changed[0].state = state;
+        qdlp_engine::storage::AtomicStore::new(&data, "queue")
+            .unwrap()
+            .save(&changed)
+            .unwrap();
+        assert!(
+            open()
+                .find_duplicate("https://fixture.invalid/trim", Kind::Video)
+                .unwrap()
+                .is_none()
+        );
+    }
+    let path = &rows[0].output.as_ref().unwrap().path;
+    let moved = root.join("moved-synthetic.media");
+    assert!(path.is_absolute() && path.starts_with(&root) && moved.starts_with(&root));
+    fs::rename(path, moved).unwrap();
+    assert!(
+        queue
+            .find_duplicate("https://fixture.invalid/trim", Kind::Video)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(queue.items().len(), 1);
+}
+#[tokio::test]
 async fn filename_patterns_are_cleaned_before_persistence_and_keep_validated_trim_arguments() {
     use qdlp_core::{media::TrimRange, options::DownloadOptions};
     let root = root();

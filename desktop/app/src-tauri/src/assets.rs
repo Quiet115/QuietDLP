@@ -12,6 +12,7 @@ fn packaged_frontend_contains_only_product_assets() {
             "/index.html",
             "/js/app.js",
             "/js/conversion.js",
+            "/js/duplicate.js",
             "/js/job-details.js",
             "/js/model.js",
             "/js/strings-en.js",

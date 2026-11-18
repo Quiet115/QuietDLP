@@ -78,6 +78,12 @@ pub struct QueueSnapshot {
     pub sequence: u64,
     pub items: Vec<Download>,
 }
+/// An informational match, never a grant to open, remove or adopt the saved file.
+#[derive(Debug, Clone, Serialize)]
+pub struct Duplicate {
+    pub id: String,
+    pub title: String,
+}
 struct Inner {
     items: Mutex<Vec<Download>>,
     store: AtomicStore,
@@ -252,6 +258,51 @@ impl Queue {
     }
     pub fn items(&self) -> Vec<Download> {
         self.snapshot().items
+    }
+    pub fn find_duplicate(
+        &self,
+        address: &str,
+        kind: qdlp_core::media::Kind,
+    ) -> io::Result<Option<Duplicate>> {
+        let address = web_url(address).ok_or_else(|| io::Error::other("invalid_url"))?;
+        let key = qdlp_core::selection::duplicate_key(&address);
+        let candidates = {
+            let items = self
+                .0
+                .items
+                .lock()
+                .map_err(|_| io::Error::other("duplicate_check_failed"))?;
+            items
+                .iter()
+                .filter(|row| {
+                    row.state == State::Done
+                        && matches!(row.job, Job::Download)
+                        && row.pending_publication.is_none()
+                        && row.quality.kind == kind
+                        && qdlp_core::selection::duplicate_key(&row.url) == key
+                })
+                .filter_map(|row| {
+                    row.output.as_ref().map(|output| {
+                        (
+                            Duplicate {
+                                id: row.id.clone(),
+                                title: row.title.clone(),
+                            },
+                            output.path.clone(),
+                        )
+                    })
+                })
+                .collect::<Vec<_>>()
+        };
+        for (duplicate, path) in candidates {
+            match fs::metadata(path) {
+                Ok(metadata) if metadata.is_file() => return Ok(Some(duplicate)),
+                Ok(_) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(_) => return Err(io::Error::other("duplicate_check_failed")),
+            }
+        }
+        Ok(None)
     }
     pub fn snapshot(&self) -> QueueSnapshot {
         let items = self.0.items.lock().unwrap_or_else(|e| e.into_inner());

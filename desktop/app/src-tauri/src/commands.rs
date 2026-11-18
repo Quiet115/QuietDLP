@@ -112,6 +112,7 @@ pub async fn enqueue(
     quality: Quality,
     trim: Option<TrimInput>,
     processing: Option<qdlp_core::options::DownloadOptions>,
+    allow_duplicate: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<Enqueued, String> {
     crate::access::require_main(&window)?;
@@ -122,20 +123,42 @@ pub async fn enqueue(
         })
         .transpose()?
         .flatten();
+    quality.arguments()?;
+    let processing = processing.unwrap_or_default().cleaned()?;
+    processing.arguments(&quality)?;
+    processing.filename_template(trim)?;
+    if allow_duplicate != Some(true) {
+        let queue = state.queue.clone();
+        let address = url.clone();
+        let kind = quality.kind;
+        let existing = tokio::task::spawn_blocking(move || queue.find_duplicate(&address, kind))
+            .await
+            .map_err(|_| "duplicate_check_failed".to_owned())?
+            .map_err(failure)?;
+        if let Some(existing) = existing {
+            return Ok(Enqueued::Duplicate { existing });
+        }
+    }
     state.integrity.ensure().await?;
     let id = state
         .queue
-        .enqueue_configured(&url, quality.clone(), trim, processing.unwrap_or_default())
+        .enqueue_configured(&url, quality.clone(), trim, processing)
         .map_err(failure)?;
     let warning = remember_quality(state, &quality)
         .err()
         .map(|_| "quality_not_remembered");
-    Ok(Enqueued { id, warning })
+    Ok(Enqueued::Accepted { id, warning })
 }
 #[derive(serde::Serialize)]
-pub struct Enqueued {
-    id: String,
-    warning: Option<&'static str>,
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum Enqueued {
+    Accepted {
+        id: String,
+        warning: Option<&'static str>,
+    },
+    Duplicate {
+        existing: qdlp_engine::queue::Duplicate,
+    },
 }
 fn remember_quality(state: &Services, quality: &Quality) -> Result<(), String> {
     let mut current = state.settings.lock().map_err(failure)?;
