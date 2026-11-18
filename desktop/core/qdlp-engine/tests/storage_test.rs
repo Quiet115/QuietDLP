@@ -25,6 +25,26 @@ fn directory() -> PathBuf {
 }
 
 #[test]
+#[ignore = "explicit local I/O budget; depends on the machine"]
+fn five_thousand_history_sized_records_load_within_the_local_budget() {
+    let root = common::directory("store-large-read");
+    let store = AtomicStore::new(&root, "history").unwrap();
+    let records=(0..5000).map(|index|json!({"id":index,"url":format!("https://fixture.invalid/item-{index}"),"title":"Synthetic media title ".repeat(8),"state":"paused","progress":0})).collect::<Vec<_>>();
+    store.save(&records).unwrap();
+    let start = std::time::Instant::now();
+    let loaded = store.load::<Vec<serde_json::Value>>().unwrap().unwrap();
+    let elapsed = start.elapsed();
+    assert!(!loaded.recovered);
+    assert_eq!(loaded.value, records);
+    eprintln!("Reopened 5000 records in {elapsed:?}");
+    // Reserve at most 0.5 s of the orientative 1.5 s startup budget for this store.
+    assert!(
+        elapsed < std::time::Duration::from_millis(500),
+        "large store read exceeded the explicit local 0.5 s budget: {elapsed:?}"
+    );
+}
+
+#[test]
 fn a_newer_store_version_is_not_mistaken_for_corruption_or_downgraded_to_backup() {
     let root = directory();
     let store = AtomicStore::new(&root, "history").unwrap();

@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 15:03 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 15:33 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 15:33: planificador del motor por vencimientos, red, cambios y parada, con exclusión de revisiones simultáneas e informes observables. Nueve integraciones correctas: interrupción segura, fallo de una página sin detener otras, reconciliación y 1.001 pendientes en tandas de 1.000+1 sin pérdida/duplicados. Lectura con búfer en AtomicStore reduce la reapertura local de 5.000 registros de 1,859 s a 88,783 ms; presupuesto explícito separado pasó. -Shell 290 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-PLANIFICADOR-SEGUIDOS.md. Caso grande y parada aún tardan 106,77 s en debug: muchas escrituras por fila, pendiente de optimizar. Siguiente ficha: integrar almacén/ciclo/informes con arranque y cierre nativos; después controles y avisos. M4 abierto, instalador anterior. Reanudación única solicitada hoy para las 20:31:58 Bogotá en este mismo chat.
 
 - Control M4 15:03: revisión de páginas por metadatos conectada al almacén, sin marcar visto/descargar; entrada única admitida solo para seguimiento, fallos registran fecha/clave sin perder pendientes y novedades preceden a antiguos. Contención/cancelación no avanzan fecha; límite de fuente 1001 explícito y fallo de guardado conservan datos. Ocho pruebas nuevas, -Shell 281 Rust/20 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-REVISION-SEGUIDOS.md. Próxima ficha: planificador único por vencimientos/red/cambios/parada; aún sin Services/IPC/UI. M3 cerrado (1 de 9), M1/M2 y M4 siguen abiertos.
 
@@ -162,7 +164,7 @@ Actualizado el 2026-11-18, 15:03 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 ## Límites comprobados
 
-- La herramienta de control de aplicaciones pidió autorización para abrir el ejecutable y terminó por timeout. No se elude por otra vía. Se aplazan los recorridos visuales y se continúa con tareas independientes.
+- El antiguo timeout de autorización de apertura quedó resuelto: Sebas autorizó la GUI y se probó la ventana real (M1-M2-VENTANA-REAL). El permiso sigue vigente, confirmado de nuevo por Sebas; las instalaciones mediante interfaz requieren confirmación en el momento de la acción.
 - Advertencia del enlazador GNU resuelta: un único manifiesto combinado, `asInvoker`, Common Controls y `longPathAware`, comprobado en el recurso PE real. Especificación GCC solo para este proyecto; herramientas instaladas intactas. El ejecutable de pruebas también recibió su manifiesto para probar Tauri sin ventanas.
 - No se hacen publicaciones, push, merges, uso de claves reales ni cambios de Windows. Todos los datos de prueba viven dentro de `desktop/`.
 - Los componentes oficiales GNU de formato/Clippy están en `spikes/rust-tools`, ignorados; verificación de hashes y preparación reproducibles. No se instaló software global.

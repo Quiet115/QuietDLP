@@ -14,7 +14,7 @@ fn invalid() -> io::Error {
 fn valid_link(url: &str) -> bool {
     url.len() <= 8192 && !url.chars().any(char::is_control) && web_url(url).is_some()
 }
-fn probe_failure_key(error: &io::Error) -> &'static str {
+pub(crate) fn probe_failure_key(error: &io::Error) -> &'static str {
     let message = error.to_string();
     [
         "errNetwork",
@@ -34,6 +34,11 @@ fn probe_failure_key(error: &io::Error) -> &'static str {
         "engine_output_too_large",
         "engine_output_invalid_utf8",
         "invalid_proxy",
+        "probe_busy",
+        "follow_source_limit",
+        "follow_photo_engine_required",
+        "follow_counter_full",
+        "space_unknown",
     ]
     .into_iter()
     .find(|key| *key == message)
@@ -185,6 +190,7 @@ pub struct FollowStore {
     store: AtomicStore,
     book: Mutex<Book>,
     recovered: bool,
+    changed: tokio::sync::watch::Sender<u64>,
 }
 impl FollowStore {
     pub fn open(root: &Path) -> io::Result<Self> {
@@ -195,10 +201,14 @@ impl FollowStore {
             store,
             book: Mutex::new(loaded.map(|v| v.value).unwrap_or_default()),
             recovered,
+            changed: tokio::sync::watch::channel(0).0,
         })
     }
     pub fn recovered_from_backup(&self) -> bool {
         self.recovered
+    }
+    pub fn subscribe_changes(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.changed.subscribe()
     }
     pub fn snapshot(&self) -> io::Result<Vec<FollowSnapshot>> {
         Ok(self
@@ -209,6 +219,16 @@ impl FollowStore {
             .iter()
             .map(Record::snapshot)
             .collect())
+    }
+    pub fn get(&self, id: &str) -> io::Result<FollowSnapshot> {
+        self.book
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?
+            .records
+            .iter()
+            .find(|record| record.page.id == id)
+            .map(Record::snapshot)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))
     }
     fn change(
         &self,
@@ -224,6 +244,8 @@ impl FollowStore {
         if next != *current {
             self.store.save(&next)?;
             *current = next;
+            self.changed
+                .send_modify(|sequence| *sequence = sequence.wrapping_add(1));
         }
         Ok(result)
     }
@@ -288,12 +310,7 @@ impl FollowStore {
         if checked_at < 0 {
             return Err(invalid());
         }
-        let page = self
-            .snapshot()?
-            .into_iter()
-            .find(|s| s.page.id == id)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))?
-            .page;
+        let page = self.get(id)?.page;
         if page.engine == qdlp_core::follow::FollowEngine::Gallery {
             self.record_check_failure(id, checked_at, "follow_photo_engine_required")?;
             return Err(io::Error::other("follow_photo_engine_required"));
@@ -370,11 +387,7 @@ impl FollowStore {
         queue: &crate::queue::Queue,
         settings: &qdlp_core::settings::Settings,
     ) -> io::Result<FollowDelivery> {
-        let snapshot = self
-            .snapshot()?
-            .into_iter()
-            .find(|s| s.page.id == id)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))?;
+        let snapshot = self.get(id)?;
         if snapshot.page.engine == qdlp_core::follow::FollowEngine::Gallery {
             return Err(io::Error::other("follow_photo_engine_required"));
         }
@@ -415,11 +428,7 @@ impl FollowStore {
         )?;
         let confirmation = self.acknowledge_accepted(id, &urls);
         let acknowledgment_pending = confirmation.is_err();
-        let current = self
-            .snapshot()?
-            .into_iter()
-            .find(|s| s.page.id == id)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))?;
+        let current = self.get(id)?;
         Ok(FollowDelivery {
             ids: accepted.ids,
             queue_warning: accepted.warning,

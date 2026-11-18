@@ -2,7 +2,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, Read, Write},
+    io::{self, BufReader, Read, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -76,7 +76,7 @@ impl AtomicStore {
             return Err(io::Error::other("store is too large"));
         }
         let envelope: serde_json::Value =
-            serde_json::from_reader(file).map_err(io::Error::other)?;
+            serde_json::from_reader(BufReader::new(file)).map_err(io::Error::other)?;
         let version = envelope["version"]
             .as_u64()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid store envelope"))?;
