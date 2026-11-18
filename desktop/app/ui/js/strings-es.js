@@ -1,4 +1,6 @@
 export default {
+  trimRangeSummary:'Intervalo elegido: {start}–{end} segundos.',
+  trimEnabled:'Guardar solo un intervalo',trimStart:'Tiempo inicial',trimEnd:'Tiempo final',trimHelp:'Usa segundos, minutos:segundos u horas:minutos:segundos. Cortar en tiempos exactos puede requerir recodificar y tardar más.',invalid_trim_range:'Introduce un inicio anterior al final, dentro de la duración. Usa segundos o un tiempo como 1:30.',trim_metadata_required:'Lee los datos de este enlace antes de elegir un intervalo. Su duración debe ser conocida.',featureTrim:'En Avanzado, guarda un intervalo de audio o vídeo tras leer su duración. El intervalo queda guardado con la tarea.',
   levelHigh:'Alta',levelMedium:'Media',levelLow:'Baja',
   featureAudioQuality:'Elige el audio original, formatos sin pérdida o un ajuste MP3, AAC u Opus, ordenados por calidad y con una explicación para cada opción.',
   audioTier_original:'Original',audioTier_lossless:'Sin pérdida',audioTier_high:'Alta',audioTier_standard:'Estándar',audioTier_small:'Pequeño',chooseAudioOption:'Elige una calidad de audio disponible.',

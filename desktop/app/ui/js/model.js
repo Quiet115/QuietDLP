@@ -1,6 +1,12 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function trimRequest(advanced,enabled,start,end,inspection,address){
+  if(!advanced||!enabled)return null;
+  const duration=currentInspection(inspection,address)?.media?.duration;
+  if(!Number.isSafeInteger(duration)||duration<=0)throw Error('trim_metadata_required');
+  return {start,end,duration};
+}
 export function simpleAudioId(option){return option?.tier==='small'?'mp3:128':option?.tier==='standard'?'mp3:192':'m4a:0';}
 export function videoHeightForMode(height,advanced){
   if(advanced)return String(height);

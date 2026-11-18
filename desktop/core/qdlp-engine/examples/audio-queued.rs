@@ -1,6 +1,6 @@
 //! Eleven real audio presets, restricted to a fresh local fixture and loopback source.
 use qdlp_core::{
-    media::{Kind, Quality},
+    media::{Kind, Quality, TrimRange},
     selection::audio_options,
 };
 use qdlp_engine::{
@@ -12,7 +12,7 @@ use std::{collections::HashMap, io, path::PathBuf, time::Duration};
 #[tokio::main]
 async fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if args.len() != 3 {
+    if !(args.len() == 3 || (args.len() == 4 && args[3] == "trim")) {
         return Err(io::Error::other(
             "expected engine directory, fresh fixture directory and loopback URL",
         ));
@@ -62,14 +62,38 @@ async fn main() -> io::Result<()> {
     let mut events = queue.subscribe();
     let mut ids = Vec::new();
     let mut states: HashMap<String, Vec<String>> = HashMap::new();
-    for option in audio_options() {
-        let quality = Quality {
-            kind: Kind::Audio,
-            audio_format: option.format.into(),
-            audio_bitrate: option.bitrate,
-            ..Default::default()
-        };
-        ids.push(queue.enqueue(address, quality)?);
+    let choices: Vec<_> = if args.len() == 4 {
+        vec![
+            (Quality::default(), Some(TrimRange { start: 2, end: 5 })),
+            (
+                Quality {
+                    kind: Kind::Audio,
+                    audio_format: "mp3".into(),
+                    audio_bitrate: 192,
+                    ..Default::default()
+                },
+                Some(TrimRange { start: 2, end: 5 }),
+            ),
+        ]
+    } else {
+        audio_options()
+            .into_iter()
+            .map(|option| {
+                (
+                    Quality {
+                        kind: Kind::Audio,
+                        audio_format: option.format.into(),
+                        audio_bitrate: option.bitrate,
+                        ..Default::default()
+                    },
+                    None,
+                )
+            })
+            .collect()
+    };
+    let expected_count = choices.len();
+    for (quality, trim) in choices {
+        ids.push(queue.enqueue_trimmed(address, quality, trim)?);
     }
     let result = tokio::time::timeout(Duration::from_secs(180), async {
         while !ids.iter().all(|id| {
@@ -112,7 +136,9 @@ async fn main() -> io::Result<()> {
     }
     drop(queue);
     let reopened = open()?;
-    if reopened.items().len() != 11 || reopened.items().iter().any(|row| row.state != State::Done) {
+    if reopened.items().len() != expected_count
+        || reopened.items().iter().any(|row| row.state != State::Done)
+    {
         return Err(io::Error::other("audio history did not reopen"));
     }
     println!(

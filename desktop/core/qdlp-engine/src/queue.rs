@@ -4,7 +4,10 @@ use crate::{
     process::ManagedProcess,
     storage::{AtomicStore, OwnedOutput, Publication, publish_recorded, recover_publication},
 };
-use qdlp_core::{input::web_url, media::Quality};
+use qdlp_core::{
+    input::web_url,
+    media::{Quality, TrimRange},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -43,6 +46,8 @@ pub struct Download {
     pub url: String,
     pub title: String,
     pub quality: Quality,
+    #[serde(default)]
+    pub trim: Option<TrimRange>,
     #[serde(default)]
     pub job: Job,
     pub state: State,
@@ -288,8 +293,19 @@ impl Queue {
         Ok(())
     }
     pub fn enqueue(&self, url: &str, quality: Quality) -> io::Result<String> {
+        self.enqueue_trimmed(url, quality, None)
+    }
+    pub fn enqueue_trimmed(
+        &self,
+        url: &str,
+        quality: Quality,
+        trim: Option<TrimRange>,
+    ) -> io::Result<String> {
         let url = web_url(url).ok_or_else(|| io::Error::other("invalid_url"))?;
         quality.arguments().map_err(io::Error::other)?;
+        if let Some(range) = trim {
+            range.arguments().map_err(io::Error::other)?;
+        }
         if !self.0.engine.is_file() {
             return Err(io::Error::other("engine_missing"));
         }
@@ -313,6 +329,7 @@ impl Queue {
                     title: url.clone(),
                     url,
                     quality,
+                    trim,
                     job: Job::Download,
                     state: State::Queued,
                     progress: 0.0,
@@ -357,6 +374,7 @@ impl Queue {
             url: "quietdlp-convert:".into(),
             title: selected.title(),
             quality: target.quality,
+            trim: None,
             job: Job::Conversion {
                 target: target_id.into(),
             },
@@ -593,6 +611,12 @@ impl Queue {
         let url = web_url(&item.url).ok_or_else(|| io::Error::other("invalid_url"))?;
         fs::create_dir_all(&work)?;
         let mut args = crate::probe::media_arguments(&self.0.engine);
+        let trim_label = if let Some(range) = item.trim {
+            args.extend(range.arguments().map_err(io::Error::other)?);
+            range.file_label()
+        } else {
+            String::new()
+        };
         args.extend([
             "--no-playlist".into(),
             "--continue".into(),
@@ -600,7 +624,7 @@ impl Queue {
             "--progress-template".into(),
             "download:%(progress)j".into(),
             "-o".into(),
-            "%(title).100B [%(id)s].%(ext)s".into(),
+            format!("%(title).100B [%(id)s]{trim_label}.%(ext)s"),
         ]);
         args.extend(item.quality.arguments().map_err(io::Error::other)?);
         args.extend(["--".into(), url]);
@@ -915,6 +939,7 @@ mod tests {
             url: "https://example.test/a".into(),
             title: "T".into(),
             quality: Quality::default(),
+            trim: None,
             job: Job::Download,
             state: State::Downloading,
             progress: 99.,

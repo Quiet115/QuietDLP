@@ -2,6 +2,70 @@ use qdlp_core::media::Quality;
 use qdlp_engine::queue::{Queue, State};
 use std::{fs, path::PathBuf, time::Duration};
 mod common;
+#[tokio::test]
+async fn trimming_is_persisted_and_invalid_ranges_do_not_create_jobs() {
+    use qdlp_core::media::TrimRange;
+    let root = root();
+    let open = || {
+        Queue::open(
+            root.join("state"),
+            root.join("outputs"),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    assert!(
+        queue
+            .enqueue_trimmed(
+                "https://fixture.invalid/trim",
+                Quality::default(),
+                Some(TrimRange { start: 20, end: 10 })
+            )
+            .is_err()
+    );
+    assert!(queue.items().is_empty());
+    let range = TrimRange { start: 1, end: 3 };
+    let id = queue
+        .enqueue_trimmed(
+            "https://fixture.invalid/trim",
+            Quality::default(),
+            Some(range),
+        )
+        .unwrap();
+    let mut updates = queue.subscribe();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !queue
+            .items()
+            .iter()
+            .any(|item| item.id == id && matches!(item.state, State::Done | State::Failed))
+        {
+            updates.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    let row = queue.items().into_iter().find(|row| row.id == id).unwrap();
+    assert_eq!(row.state, State::Done);
+    assert_eq!(row.trim, Some(range));
+    let output = row.output.unwrap();
+    // The synthetic engine writes a fixed name; the template sent to real engines carries the range.
+    let args: Vec<String> = serde_json::from_slice(&fs::read(output.path).unwrap()).unwrap();
+    assert_eq!(
+        args[args
+            .iter()
+            .position(|arg| arg == "--download-sections")
+            .unwrap()
+            + 1],
+        "*1-3"
+    );
+    assert!(args.iter().any(|arg| arg == "--force-keyframes-at-cuts"));
+    assert!(args[args.iter().position(|arg| arg == "-o").unwrap() + 1].contains("0m01s-0m03s"));
+    let reopened = open();
+    assert_eq!(reopened.items()[0].trim, Some(range));
+}
 fn root() -> PathBuf {
     common::directory("queue")
 }

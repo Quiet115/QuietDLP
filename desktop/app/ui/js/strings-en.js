@@ -1,4 +1,6 @@
 export default {
+  trimRangeSummary:'Chosen section: {start}–{end} seconds.',
+  trimEnabled:'Save only a section',trimStart:'Start time',trimEnd:'End time',trimHelp:'Use seconds, minutes:seconds or hours:minutes:seconds. Cutting at exact times may require re-encoding and take longer.',invalid_trim_range:'Enter a start before the end, within the media duration. Use seconds or a time such as 1:30.',trim_metadata_required:'Read media details for this link before choosing a section. Its duration must be known.',featureTrim:'In Advanced, save a chosen time section of audio or video after reading its duration. The time range is recorded with the task.',
   levelHigh:'High',levelMedium:'Medium',levelLow:'Low',
   featureAudioQuality:'Choose original audio, lossless formats or one of the MP3, AAC and Opus presets, ordered by quality with an explanation for each.',
   audioTier_original:'Original',audioTier_lossless:'Lossless',audioTier_high:'High',audioTier_standard:'Standard',audioTier_small:'Small',chooseAudioOption:'Choose an available audio quality.',

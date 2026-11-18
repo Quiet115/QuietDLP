@@ -7,6 +7,13 @@ use std::{
 };
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args
+        .last()
+        .is_some_and(|arg| arg == "https://fixture.invalid/trim")
+    {
+        std::fs::write("Synthetic.media", serde_json::to_vec(&args).unwrap()).unwrap();
+        return;
+    }
     if args.iter().any(|arg| arg == "-format_whitelist") {
         let input = &args[args.iter().position(|arg| arg == "-i").unwrap() + 1];
         let value: serde_json::Value =

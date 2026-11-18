@@ -15,6 +15,8 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     view.state.textContent=t(item.state)+(item.progress?' · '+Math.round(item.progress)+'%':'');
     view.message.textContent=item.message?t(Object.hasOwn(languages.en,item.message)?item.message:'download_failed'):'';
     view.message.hidden=!item.message;
+    view.trim.textContent=item.trim?t('trimRangeSummary').replace('{start}',item.trim.start).replace('{end}',item.trim.end):'';
+    view.trim.hidden=!item.trim;
     view.progress.hidden=!['downloading','processing'].includes(item.state);
     view.progress.value=item.progress;view.progress.setAttribute('aria-label',t(item.state));
     const keys=rowActions(item),signature=keys.join('|');
@@ -43,11 +45,12 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     const message=el('p',{id:'job-detail-message'}),progress=el('progress',{max:100});
     const actions=el('div',{class:'actions'});
     const feedback=el('p',{role:'alert'});
+    const trim=el('p');
     const closeButton=button(t('close'),close);
     const dialog=el('dialog',{class:'job-details','aria-labelledby':'job-detail-title','aria-describedby':'job-detail-state job-detail-message'},[
-      closeButton,title,state,message,progress,actions,feedback,
+      closeButton,title,state,message,progress,actions,feedback,trim,
     ]);
-    const view={id,dialog,title,state,message,progress,actions,feedback,closeButton,busy:false,signature:null};
+    const view={id,dialog,title,state,message,progress,actions,feedback,trim,closeButton,busy:false,signature:null};
     dialog.addEventListener('close',()=>finish(view));
     active=view;update();append(dialog);dialog.showModal();closeButton.focus({preventScroll:true});
   }

@@ -6,6 +6,16 @@ import {startupFailure} from '../../ui/js/model.js';
 import {audioOptionsView} from '../../ui/js/model.js';
 import {audioOptionsForMode,simpleAudioId,videoHeightForMode} from '../../ui/js/model.js';
 import {videoHeightForChoices} from '../../ui/js/model.js';
+import {trimRequest} from '../../ui/js/model.js';
+test('trim requires an enabled Advanced choice and metadata for the unchanged link',()=>{
+  const inspected={url:'https://example.test/one',info:{media:{duration:200}}};
+  assert.deepEqual(trimRequest(true,true,'0:30','0:40',inspected,inspected.url),{start:'0:30',end:'0:40',duration:200});
+  assert.equal(trimRequest(false,true,'1','2',inspected,inspected.url),null);
+  assert.equal(trimRequest(true,false,'1','2',inspected,inspected.url),null);
+  for(const metadata of [null,{...inspected,info:{media:{duration:0}}}])assert.throws(()=>trimRequest(true,true,'1','2',metadata,inspected.url),/trim_metadata_required/);
+  assert.throws(()=>trimRequest(true,true,'1','2',inspected,'https://example.test/two'),/trim_metadata_required/);
+  for(const key of ['trimEnabled','trimStart','trimEnd','trimHelp','invalid_trim_range','trim_metadata_required','featureTrim'])for(const strings of Object.values(languages))assert.ok(strings[key]);
+});
 
 test('inspection preserves a Simple level and Advanced never submits a hidden height',()=>{
   assert.equal(videoHeightForChoices('720',false,[480]),'720');

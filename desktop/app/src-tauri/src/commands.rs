@@ -98,12 +98,29 @@ pub async fn enqueue(
     window: tauri::WebviewWindow,
     url: String,
     quality: Quality,
+    trim: Option<TrimInput>,
     state: tauri::State<'_, Application>,
 ) -> Result<String, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
+    let trim = trim
+        .map(|value| {
+            qdlp_core::media::TrimRange::from_times(&value.start, &value.end, value.duration)
+        })
+        .transpose()?
+        .flatten();
     state.integrity.ensure().await?;
-    state.queue.enqueue(&url, quality).map_err(failure)
+    state
+        .queue
+        .enqueue_trimmed(&url, quality, trim)
+        .map_err(failure)
+}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrimInput {
+    start: String,
+    end: String,
+    duration: i32,
 }
 #[derive(serde::Serialize)]
 pub struct LocalChoice {

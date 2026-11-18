@@ -133,6 +133,25 @@ pub struct TrimRange {
     pub end: i32,
 }
 impl TrimRange {
+    pub fn length(&self) -> Option<i32> {
+        (self.start >= 0 && self.end > self.start).then(|| self.end - self.start)
+    }
+    pub fn arguments(&self) -> Result<Vec<String>, String> {
+        self.length().ok_or("invalid_trim_range")?;
+        Ok(vec![
+            "--download-sections".into(),
+            self.section(),
+            "--force-keyframes-at-cuts".into(),
+        ])
+    }
+    pub fn from_times(start: &str, end: &str, duration: i32) -> Result<Option<Self>, String> {
+        let start = Self::parse_time(start).ok_or("invalid_trim_range")?;
+        let end = Self::parse_time(end).ok_or("invalid_trim_range")?;
+        if duration <= 0 || start >= end || end > duration {
+            return Err("invalid_trim_range".into());
+        }
+        Ok(Self::choose(start, end, duration))
+    }
     pub fn decode(text: &str) -> Option<Self> {
         let (a, b) = text.split_once('-')?;
         let start = a.parse::<i32>().ok()?;
