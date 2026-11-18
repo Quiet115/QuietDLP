@@ -42,3 +42,7 @@ La integración Windows ahora consulta el catálogo del sistema para nombres ing
 ## Auditoría global iniciada (2026-11-18 01:36 Bogotá)
 
 M3-COBERTURA.md y spec/android-case-map.json conservan 320 casos de 45 clases con decisiones por caso, hashes y referencias. Esta tanda revisó 96: 47 portados, 42 adaptados y siete no aplicables; 224 siguen pendientes. El verificador estricto impide declarar cierre. Incluye corrección roja/verde del diagnóstico de espacio restante y ampliación de casos de nombres/medios.
+
+## Métodos sin prueba Kotlin propia (06:02 Bogotá)
+
+El inventario ya clasificado de 320 casos no sustituye comprobar métodos adicionales. UrlUtils aporta extracción inicial, ruta de vídeo individual, host, indicio de dominio y abreviación UTF-16; cuatro pruebas agrupadas rojas/verdes y control -Shell 240 Rust ordinarias/19 nativas/72 UI/12 herramientas correctos. evidence/M3-URLS-Y-PRESENTACION.md. Sin nueva integración UI ni cierre de M3.

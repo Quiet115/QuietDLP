@@ -1,10 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 05:51 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 06:02 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último control: -Shell 236 Rust ordinarias de núcleo/motor, 19 nativas, 72 UI y 12 herramientas; release/PE/formato/Clippy correctos. Auditoría de 320 casos Android finalizada: 94 portados, 214 adaptados, ocho no aplicables y cuatro huecos (índice de ajustes); parser de candidatas preparado sin transporte. Se revisan además métodos sin prueba propia de UrlUtils. docs/M3-COBERTURA.md conserva alcance y evidencia. No se cierra ningún hito.
+- Último control: -Shell 240 Rust ordinarias de núcleo/motor, 19 nativas, 72 UI y 12 herramientas; release/PE/formato/Clippy correctos. Auditoría de 320 casos Android: 94 portados, 214 adaptados, ocho no aplicables y cuatro huecos (índice de ajustes); parser de candidatas preparado sin transporte. Métodos adicionales de UrlUtils portados y probados: docs/evidence/M3-URLS-Y-PRESENTACION.md. Continúa contraste por método además de casos. No se cierra ningún hito.
 
 - Catálogo de idiomas Windows, límite de velocidad por descarga y proxy HTTP/HTTPS sin credenciales conectados y comprobados, con ensayos locales reales. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md, M4-M6-LIMITE-TRANSFERENCIA.md y M4-M6-PROXY.md. Instalador anterior. Reanudación de 05:05 consumida y eliminada. Orden de publicación de grupos corregido tras regresión roja; ver docs/evidence/M4-ORDEN-GRUPOS.md.
 

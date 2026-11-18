@@ -25,19 +25,98 @@ pub fn web_url(text: &str) -> Option<String> {
     }
     Some(value.into())
 }
-pub fn extract_all(text: &str) -> Vec<String> {
-    use std::{collections::HashSet, sync::LazyLock};
+fn link_tokens(text: &str) -> impl Iterator<Item = &str> {
+    use std::sync::LazyLock;
     static R: LazyLock<regex::Regex> =
         LazyLock::new(|| regex::Regex::new(r#"(?i)https?://[^\s<>"']+"#).unwrap());
-    let mut seen = HashSet::new();
     R.find_iter(text)
-        .map(|m| {
-            m.as_str()
-                .trim_end_matches(['.', ',', ')', ']', '!', ';'])
-                .to_owned()
-        })
+        .map(|m| m.as_str().trim_end_matches(['.', ',', ')', ']', '!', ';']))
+}
+
+/// First lexical link in shared text. The result still requires `web_url`
+/// validation before it can become an input to a process or network request.
+pub fn extract_first(text: &str) -> Option<String> {
+    link_tokens(text).next().map(str::to_owned)
+}
+
+pub fn extract_all(text: &str) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    link_tokens(text)
+        .map(str::to_owned)
         .filter(|s| web_url(s).is_some() && seen.insert(s.clone()))
         .collect()
+}
+
+pub fn host_of(text: &str) -> Option<String> {
+    let value = url::Url::parse(&web_url(text)?).ok()?;
+    value.host().map(|host| match host {
+        url::Host::Domain(name) => name.to_owned(),
+        url::Host::Ipv4(address) => address.to_string(),
+        url::Host::Ipv6(address) => address.to_string(),
+    })
+}
+
+pub fn single_video_link(text: &str) -> bool {
+    let Some(value) = web_url(text).and_then(|value| url::Url::parse(&value).ok()) else {
+        return false;
+    };
+    let host = value.host_str().unwrap_or_default();
+    let under = |domain: &str| host == domain || host.ends_with(&format!(".{domain}"));
+    if under("youtu.be") {
+        return value
+            .path_segments()
+            .is_some_and(|mut parts| parts.any(|part| !part.trim().is_empty()));
+    }
+    under("youtube.com")
+        && value.path() == "/watch"
+        && value
+            .query_pairs()
+            .any(|(key, value)| key == "v" && !value.trim().is_empty())
+}
+
+/// Display heuristic inherited from Android, not a public-suffix lookup.
+/// Never use this value to scope cookies, credentials, sessions or permissions.
+pub fn display_domain_hint(host: &str) -> String {
+    let lower = host.to_ascii_lowercase();
+    let host = lower.strip_prefix("www.").unwrap_or(&lower);
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return host.into();
+    }
+    let parts: Vec<_> = host.split('.').collect();
+    let count = parts.len();
+    let country = count >= 3
+        && parts[count - 1].len() == 2
+        && matches!(
+            parts[count - 2],
+            "co" | "com" | "org" | "net" | "gov" | "edu" | "ac"
+        );
+    parts[count.saturating_sub(if country { 3 } else { 2 })..].join(".")
+}
+
+/// Display-only shortening with an Android-compatible UTF-16 length budget.
+pub fn shortened_url(text: &str, max_units: usize) -> String {
+    let text = text
+        .strip_prefix("https://")
+        .or_else(|| text.strip_prefix("http://"))
+        .unwrap_or(text);
+    let text = text.strip_prefix("www.").unwrap_or(text);
+    if max_units == 0 {
+        return String::new();
+    }
+    if text.encode_utf16().count() <= max_units {
+        return text.into();
+    }
+    let mut result = String::new();
+    let mut used = 0;
+    for ch in text.chars() {
+        if used + ch.len_utf16() > max_units - 1 {
+            break;
+        }
+        result.push(ch);
+        used += ch.len_utf16();
+    }
+    result.push('…');
+    result
 }
 
 #[cfg(test)]
