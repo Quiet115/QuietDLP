@@ -34,4 +34,6 @@ Inspected 2026-11-16. The application inherits GPL-3.0 from the repository. Inde
 
 ## Open gates
 
+Windows-specific evidence (2026-11-17): `AVISOS-RUST-WINDOWS.md` and `docs/evidence/windows-license-files.json` cover the declared GNU Windows normal/build graph (274 registry packages). Every cached archive was independently matched against Cargo.lock; notice texts missing from six packages were supplemented from pinned official revisions or the official license text named in source. Provenance is explicit in `spec/notice-sources.json`. This does not establish complete redistribution compliance, binary linkage or coverage of native embedded components. See `docs/evidence/M8-AVISOS-WINDOWS.md`; all final release gates remain open.
+
 V5 and full binary notices are not complete. V3 recommends a verified runtime with explicit limits; broader site coverage is still a QA gate. Gallery standalone packaging is verified; its embedded-library notices are not complete. No installer from this stage is a public distributable candidate. New direct dependencies beyond those planned require a proposal to Claude; retrieving transitives of planned features is recorded in the lockfile.

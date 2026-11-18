@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 19:01 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-17, 19:09 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- M8: inventario offline del grafo declarado Windows normal/build, 274 archivos crate comprobados contra SHA del lock, 199 textos de avisos reunidos. Seis paquetes sin texto en archivo usan suplementos oficiales fijados con procedencia/hash; generador local verifica suplementos sin red. Dos generaciones idénticas y tres pruebas de seguridad del lector correctas. tools/check.ps1: 180 Rust, 35 UI, 12 herramientas; último -Shell anterior con 12 nativas/release correcto y 9 herramientas. AVISOS-RUST-WINDOWS.md y docs/evidence/M8-AVISOS-WINDOWS.md. No acredita enlace binario ni cumplimiento legal completo; fuente, motores, bibliotecas nativas y WebView2 siguen abiertos.
 
 - Recorte: núcleo valida tiempos/intervalo; cola persiste opción compatible con filas anteriores, revalida y prepara argumentos fijos/nombre con intervalo. Controles Avanzado tras duración del enlace actual; Simple desactiva, editar invalida, detalles muestran intervalo. Vectores de siete casos Kotlin y pruebas de cola/modelo. Ensayo real aprobado: vídeo H.264/AAC y MP3 2–5 s de clip generado de 8 s producen 3 s, huellas/identidades/historial correctos, original intacto. Fallo inicial era fixture HTTP sin rangos, corregido sin cambiar producto. tools/check.ps1 -Shell: 180 Rust, 12 nativas, 35 UI, 9 herramientas; release/PE correctos. docs/evidence/M4-M5-RECORTE.md. Sin preview/fotogramas, ventana ni cierre de hitos.
 
