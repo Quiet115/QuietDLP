@@ -3,6 +3,85 @@ use qdlp_engine::queue::{Queue, State};
 use std::{fs, path::PathBuf, time::Duration};
 mod common;
 #[tokio::test]
+async fn duplicate_warning_includes_queued_downloads_without_files_and_follows_explicit_stops() {
+    use qdlp_core::{connectivity::NetworkState, media::Kind};
+    let root = root();
+    let queue = Queue::open(
+        root.join("state"),
+        root.join("outputs"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        1,
+    )
+    .unwrap();
+    queue.configure_network(true, NetworkState::Offline);
+    let id = queue
+        .enqueue("https://fixture.invalid/trim", Quality::default())
+        .unwrap();
+    let duplicate = queue
+        .find_duplicate(
+            "https://fixture.invalid/trim?utm_source=synthetic",
+            Kind::Video,
+        )
+        .unwrap();
+    assert!(
+        duplicate.is_some(),
+        "queued work must be reported before an output exists"
+    );
+    let duplicate = duplicate.unwrap();
+    assert_eq!(duplicate.id, id);
+    assert!(duplicate.active);
+    assert!(queue.items()[0].output.is_none());
+    assert!(
+        queue
+            .find_duplicate("https://fixture.invalid/trim", Kind::Audio)
+            .unwrap()
+            .is_none()
+    );
+    queue.pause(&id).await.unwrap();
+    queue.shutdown().await;
+    assert_eq!(queue.items()[0].state, State::Paused);
+    assert!(
+        queue
+            .find_duplicate("https://fixture.invalid/trim", Kind::Video)
+            .unwrap()
+            .is_none()
+    );
+    drop(queue);
+    let queue = Queue::open(
+        root.join("state"),
+        root.join("outputs"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        1,
+    )
+    .unwrap();
+    queue.configure_network(true, NetworkState::Offline);
+    let mut events = queue.subscribe();
+    queue.resume(&id).unwrap();
+    assert_eq!(
+        queue
+            .find_first_duplicate(&[("https://fixture.invalid/trim".into(), Kind::Video)])
+            .unwrap()
+            .unwrap()
+            .id,
+        id
+    );
+    queue.cancel(&id).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while queue.items()[0].state != State::Canceled {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    assert!(
+        queue
+            .find_duplicate("https://fixture.invalid/trim", Kind::Video)
+            .unwrap()
+            .is_none()
+    );
+    queue.shutdown().await;
+}
+#[tokio::test]
 async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar_authority() {
     use qdlp_core::options::{DownloadOptions, SubtitleChoice};
     let root = root();
@@ -185,6 +264,7 @@ async fn duplicate_warning_uses_completed_same_kind_files_and_never_changes_hist
         .unwrap()
         .unwrap();
     assert_eq!(duplicate.id, id);
+    assert!(!duplicate.active);
     let sources = vec![
         ("https://fixture.invalid/unseen".into(), Kind::Audio),
         (

@@ -18,8 +18,8 @@ export function createDuplicatePrompt({el,button,t,append,returnFocus,reportErro
       const cancelButton=button(t('cancel'),()=>finish(view,false));
       const again=button(t('downloadAgain'),()=>finish(view,true),{class:'primary'});
       const dialog=el('dialog',{class:'duplicate-prompt','aria-labelledby':'duplicate-title','aria-describedby':'duplicate-help'},[
-        el('h2',{id:'duplicate-title',text:t('duplicateTitle')}),
-        el('p',{text:existing.title}),el('p',{id:'duplicate-help',text:t('duplicateHelp')}),
+        el('h2',{id:'duplicate-title',text:t(existing.active===true?'duplicateActiveTitle':'duplicateTitle')}),
+        el('p',{text:existing.title}),el('p',{id:'duplicate-help',text:t(existing.active===true?'duplicateActiveHelp':'duplicateHelp')}),
         el('div',{class:'actions'},[cancelButton,again]),
       ]);
       const view={dialog,resolve};active=view;

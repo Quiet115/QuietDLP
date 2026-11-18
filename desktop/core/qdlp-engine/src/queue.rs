@@ -112,6 +112,7 @@ pub struct QueueSnapshot {
 pub struct Duplicate {
     pub id: String,
     pub title: String,
+    pub active: bool,
 }
 struct Inner {
     items: Mutex<Vec<Download>>,
@@ -344,28 +345,41 @@ impl Queue {
             items
                 .iter()
                 .filter(|row| {
-                    row.state == State::Done
-                        && matches!(row.job, Job::Download)
-                        && row.pending_publication.is_none()
+                    matches!(
+                        row.state,
+                        State::Queued | State::Downloading | State::Processing | State::Done
+                    ) && matches!(row.job, Job::Download)
+                        && (row.state != State::Done || row.pending_publication.is_none())
                         && keys.contains(&(
                             qdlp_core::selection::duplicate_key(&row.url),
                             row.quality.kind,
                         ))
                 })
                 .filter_map(|row| {
-                    row.output.as_ref().map(|output| {
-                        (
-                            Duplicate {
-                                id: row.id.clone(),
-                                title: row.title.clone(),
-                            },
-                            output.path.clone(),
-                        )
-                    })
+                    let active = matches!(
+                        row.state,
+                        State::Queued | State::Downloading | State::Processing
+                    );
+                    let path = if active {
+                        None
+                    } else {
+                        Some(row.output.as_ref()?.path.clone())
+                    };
+                    Some((
+                        Duplicate {
+                            id: row.id.clone(),
+                            title: row.title.clone(),
+                            active,
+                        },
+                        path,
+                    ))
                 })
                 .collect::<Vec<_>>()
         };
         for (duplicate, path) in candidates {
+            let Some(path) = path else {
+                return Ok(Some(duplicate));
+            };
             match fs::metadata(path) {
                 Ok(metadata) if metadata.is_file() => return Ok(Some(duplicate)),
                 Ok(_) => {}

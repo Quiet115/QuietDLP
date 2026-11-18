@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 00:35 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 00:42 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Fidelidad de duplicados: consulta individual/por lote incluye trabajos en cola/en curso sin archivo, como Android; aviso activo distinto de completado, repetición explícita también en grupos. Pausa/reapertura/reanudar/cancelar y consulta de completados comprobadas. -Shell: 213 Rust ordinarias, 19 nativas, 69 UI, 12 herramientas/release/PE; lint correcto. docs/evidence/M4-DUPLICADOS-ACTIVOS.md. Instalador 00:30 anterior; ventana y cierre de hitos pendientes.
 
 - Guía Windows creada en README.md con alcance comprobado, uso previsto, compilación, límites y enlaces (13 destinos locales verificados). Revisión de rutas detecta temporales derivados de app_data_dir en vez de raíz local separada según DESIGN; propuesta de layout/migración enviada a Claude en docs/evidence/M4-RUTAS-PENDIENTES.md, sin inspeccionar ni mover datos reales. Documentación, sin nuevo cambio de producto ni repetición de suite.
 

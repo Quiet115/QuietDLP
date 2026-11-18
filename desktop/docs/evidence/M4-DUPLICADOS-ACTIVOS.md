@@ -1,0 +1,13 @@
+# M4 · Aviso de duplicados también en cola/en curso
+
+Comprobado el 2026-11-18, 00:42 Bogotá. La revisión M3 encontró una omisión de integración: el núcleo puro ya portaba Duplicates.find de Android, que incluye trabajos activos, pero el adaptador Queue solo consultaba archivos terminados. La nueva regresión reprodujo ausencia de aviso para un trabajo en cola sin salida. Se amplió la consulta individual/por lote a Queued, Downloading y Processing, además del caso Done con archivo presente. Pausados, cancelados, fallidos, conversiones y otros tipos siguen excluidos.
+
+La respuesta indica active; el aviso EN/ES distingue «Ya está en la cola» de «Ya descargado» y no afirma que exista un archivo terminado en el primer caso. La ayuda de grupos y el consentimiento incluyen ambas situaciones. Confirmar sigue reenviando la solicitud capturada con permiso explícito de repetición; cancelar no envía otra. Es un aviso informativo y puede cambiar el estado entre consulta y confirmación; no bloquea una segunda descarga elegida ni concede propiedad de archivo.
+
+Prueba pública de cola: offline simulado conserva trabajo sin salida, enlace normalizado coincidente avisa y otro tipo no; pausa completada deja de avisar; relectura y reanudación vuelven a avisar; cancelación observada por evento deja de avisar. La primera versión del fixture suponía que aceptar el comando de pausa ya había completado la transición: se ajustó a esperar la parada/evento, sin cambiar el contrato del producto. La regresión de completados, existencia, tipos, estados y consulta sin mutación también pasó.
+
+Prueba de controlador EN/ES primero roja por texto de completado; después verde con título/ayuda de activo y cancelación predeterminada. La prueba detectó además el recurso de ayuda que faltaba en la primera edición y se añadió antes de repetir. Controles sintéticos, no ventana real. Las cuatro guías visuales se mantienen en el aviso existente; lint app: cero fallos/avisos.
+
+`tools/check.ps1 -Shell` final: 213 Rust ordinarias núcleo/motor, 19 nativas, 69 UI y 12 herramientas correctas; formato, Clippy, sintaxis y release/PE correctos. Un primer inicio de la suite se detuvo en formato de la prueba recién editada; se formateó y la ejecución final pasó. Evidencia active-duplicates-check.log. Dos ensayos ignorados por defecto ya documentados y ejecutados previamente. Sin motores reales/red real nuevos porque la corrección afecta la consulta de estado, cubierta por el adaptador y controlador.
+
+Actualiza la afirmación de «solo completados» de M4-M5-DUPLICADOS y M4-M5-GRUPOS-ENLACES. El instalador 00:30 corresponde a a04b1bd anterior a esta ficha; no se volvió a empaquetar. M3 necesita completar su auditoría global y ningún hito se cierra.

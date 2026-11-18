@@ -34,6 +34,15 @@ test('cancel, close and a replacement prompt cannot confirm stale downloads',asy
   const third=f.prompt.ask({title:'Cancel'});f.dialogs[2].children[3].children[0].click();
   assert.equal(await third,false);assert.equal(f.focus.length,3);
 });
+test('an active duplicate describes queued work instead of claiming a completed file',async()=>{
+  for(const language of ['en','es']){
+    const f=fixture(language),answer=f.prompt.ask({id:'active',title:'Synthetic queued work',active:true}),dialog=f.dialogs[0];
+    assert.equal(dialog.children[0].textContent,languages[language].duplicateActiveTitle);
+    assert.equal(dialog.children[2].textContent,languages[language].duplicateActiveHelp);
+    assert.notEqual(dialog.children[0].textContent,languages[language].duplicateTitle);
+    dialog.children[3].children[0].click();assert.equal(await answer,false);
+  }
+});
 test('duplicate confirmation retains the captured request and cancel never submits another job',async()=>{
   const request={url:'https://example.test/old',quality:{kind:'audio',audio_format:'mp3',audio_bitrate:192},trim:{start:'2',end:'5',duration:8},processing:{filename:'{title}'}};
   const calls=[];let confirm,started;
