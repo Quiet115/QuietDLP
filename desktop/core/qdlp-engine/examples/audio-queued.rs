@@ -19,6 +19,7 @@ async fn main() -> io::Result<()> {
                 || args[3] == "music-defaults"
                 || args[3] == "video-options"
                 || args[3] == "group"
+                || args[3] == "playlist"
                 || args[3] == "filename")))
     {
         return Err(io::Error::other(
@@ -39,6 +40,7 @@ async fn main() -> io::Result<()> {
     let music_defaults = args.get(3).is_some_and(|value| value == "music-defaults");
     let filename = args.get(3).is_some_and(|value| value == "filename");
     let group = args.get(3).is_some_and(|value| value == "group");
+    let playlist_mode = args.get(3).is_some_and(|value| value == "playlist");
     let video_options = args.get(3).is_some_and(|value| value == "video-options");
     let port = address
         .strip_prefix("http://127.0.0.1:")
@@ -69,10 +71,22 @@ async fn main() -> io::Result<()> {
             VerifiedBinary::open(&engines.join(name), spec[name]["sha256"].as_str().unwrap())
         })
         .collect::<io::Result<Vec<_>>>()?;
-    let probe = if video_options {
+    let playlist_address = address.replace("/original.mp4", "/list.html");
+    let probe = if video_options || playlist_mode {
         Some(
             qdlp_engine::probe::ProbeService::open(binaries[0].path().into(), data.join("probe"))?
-                .inspect(address, qdlp_engine::probe::ProbeMode::Single)
+                .inspect(
+                    if playlist_mode {
+                        &playlist_address
+                    } else {
+                        address
+                    },
+                    if playlist_mode {
+                        qdlp_engine::probe::ProbeMode::Playlist
+                    } else {
+                        qdlp_engine::probe::ProbeMode::Single
+                    },
+                )
                 .await?,
         )
     } else {
@@ -153,7 +167,7 @@ async fn main() -> io::Result<()> {
             })
             .collect()
     };
-    let mut choices = if video_options || group {
+    let mut choices = if video_options || group || playlist_mode {
         vec![
             (Quality::default(), None),
             (Quality::default(), None),
@@ -193,7 +207,22 @@ async fn main() -> io::Result<()> {
         } else {
             address
         };
-        if group {
+        if playlist_mode {
+            let list = probe
+                .as_ref()
+                .and_then(|probe| probe.playlist.as_ref())
+                .ok_or_else(|| io::Error::other("fixture playlist missing"))?;
+            let entry = list
+                .entries
+                .get(index)
+                .ok_or_else(|| io::Error::other("fixture playlist missing entry"))?;
+            grouped.push(qdlp_engine::queue::GroupEntry {
+                url: entry.url.clone(),
+                title: entry.title.clone(),
+                quality,
+                processing: Default::default(),
+            });
+        } else if group {
             grouped.push(qdlp_engine::queue::GroupEntry {
                 url: format!("{source}?item={index}"),
                 title: format!("Synthetic entry {}", index + 1),
@@ -204,7 +233,7 @@ async fn main() -> io::Result<()> {
             ids.push(queue.enqueue_configured(source, quality, trim, processing)?);
         }
     }
-    if group {
+    if group || playlist_mode {
         let accepted = queue.enqueue_group(grouped, "Synthetic group".into())?;
         if accepted.warning.is_some() {
             return Err(io::Error::other("group fixture did not start"));

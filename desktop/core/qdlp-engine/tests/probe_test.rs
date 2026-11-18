@@ -129,3 +129,22 @@ async fn invalid_links_broken_json_failure_and_timeout_never_become_empty_succes
         }
     }
 }
+#[tokio::test]
+async fn playlist_selection_does_not_treat_a_carousel_or_one_entry_as_independent_links() {
+    for source in [
+        "https://fixture.invalid/carousel",
+        "https://fixture.invalid/one-entry",
+    ] {
+        let root = common::directory("probe-non-playlist");
+        let error = probe(
+            Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+            source,
+            &root,
+            ProbeMode::Playlist,
+            Duration::from_secs(5),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.to_string(), "probe_invalid_data");
+    }
+}

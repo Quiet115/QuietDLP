@@ -97,6 +97,14 @@ fn main() {
                 "{}",
                 serde_json::json!({"_type":"playlist","title":"Synthetic playlist","entries":(0..1001).map(|n|serde_json::json!({"url":format!("https://example.test/{n}"),"title":format!("Item {n}")})).collect::<Vec<_>>()})
             ),
+            Some("https://fixture.invalid/carousel") => println!(
+                "{}",
+                serde_json::json!({"_type":"playlist","title":"Synthetic carousel","entries":[{"url":"https://fixture.invalid/carousel?item=1"},{"url":"https://fixture.invalid/carousel?item=2"}]})
+            ),
+            Some("https://fixture.invalid/one-entry") => println!(
+                "{}",
+                serde_json::json!({"_type":"playlist","title":"Synthetic single","entries":[{"url":"https://fixture.invalid/one"}]})
+            ),
             _ => {
                 eprintln!("{{\"title\":\"stderr poison\"}}");
                 eprintln!("WARNING: fetch https://example.test/x?token=test-secret");

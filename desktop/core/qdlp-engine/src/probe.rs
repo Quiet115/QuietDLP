@@ -89,7 +89,7 @@ pub async fn probe(
             "1001".into(),
         ]),
     }
-    args.extend(["--".into(), address]);
+    args.extend(["--".into(), address.clone()]);
     let mut warnings = String::new();
     let mut failure = "download_failed";
     let captured = capture::metadata(engine, &args, work, budget, |line| {
@@ -115,7 +115,7 @@ pub async fn probe(
             }
             (qdlp_core::media::media_probe(&text), None)
         }
-        ProbeMode::Playlist => (None, playlist(&text, None)),
+        ProbeMode::Playlist => (None, playlist(&text, Some(&address))),
     };
     if media.is_none() && list.is_none() {
         return Err(io::Error::other("probe_invalid_data"));

@@ -78,6 +78,12 @@ export function parseGroupLinks(text){
     if(seen.has(url.href))throw Error('duplicate_group_link');seen.add(url.href);return url.href;
   });
 }
+export function playlistSelection(list,indexes){
+  if(!list||!Array.isArray(list.entries)||list.entries.length>1000||!Array.isArray(indexes)||!indexes.length||new Set(indexes).size!==indexes.length||indexes.some(index=>!Number.isSafeInteger(index)||index<0||index>=list.entries.length))throw Error('invalid_playlist_selection');
+  const selected=new Set(indexes),rows=list.entries.filter((_,index)=>selected.has(index));
+  const urls=parseGroupLinks(rows.map(row=>row.url).join('\n'));
+  return {urls,title:typeof list.title==='string'?list.title.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,200):'',overflow:list.overflow===true};
+}
 export function videoProcessingRequest(advanced,kind,inspection,address,{mode,codes,embedChapters},trimming=false){
   if(!advanced||kind!=='video'||trimming)return {};
   const result={embed_chapters:embedChapters===true};

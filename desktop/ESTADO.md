@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-17, 23:56 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 00:04 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Listas: inspección, selección parcial/todos, recuento y aviso de límite conectados en ambos modos al formulario de grupo, sin descargar antes de enviar. Carruseles y entrada única excluidos según Android tras regresión roja. -Shell: 211 Rust ordinarias, 18 nativas, 65 UI, 12 herramientas/release/PE. Lista real generada de tres medios descargada como grupo con bytes fuente/historial correctos. docs/evidence/M4-M5-LISTAS.md. Selección parcial probada en modelo/controlador; ventana y demás casos siguen pendientes.
 
 - Varios enlaces conectados como grupo persistente en ambos modos: validación y guardado íntegro antes de arrancar, calidad común/defaults por sitio, consentimiento de duplicados, borrador conservado y detalle/búsqueda del grupo. -Shell: 210 Rust ordinarias, 18 nativas, 60 UI y 12 herramientas/release/PE. Tres descargas reales con nombres repetidos, hashes idénticos a fuente e historial reabierto. Consulta de 1000 enlaces/5000 filas pasa de 12,2 s a mediana 25,5 ms en motor debug, sin medir ventana. docs/evidence/M4-M5-GRUPOS-ENLACES.md. Listas, presentación/acciones colectivas y QA nativa pendientes. Hitos abiertos.
 
