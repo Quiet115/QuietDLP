@@ -2,6 +2,47 @@ use qdlp_engine::probe::{ProbeMode, ProbeService, probe};
 use std::{path::Path, time::Duration};
 mod common;
 #[tokio::test]
+async fn proxy_is_a_validated_literal_and_invalid_policy_creates_no_work() {
+    let root = common::directory("proxy-probe");
+    let engine = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let service = ProbeService::open(engine.into(), root.clone()).unwrap();
+    assert_eq!(
+        service
+            .inspect_with_proxy(
+                "https://fixture.invalid/single",
+                ProbeMode::Single,
+                Some("https://user:password@proxy.example")
+            )
+            .await
+            .unwrap_err()
+            .to_string(),
+        "invalid_proxy"
+    );
+    assert!(!service.busy());
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    qdlp_engine::probe::probe_with_proxy(
+        engine,
+        "https://fixture.invalid/single",
+        &root.join("direct"),
+        ProbeMode::Single,
+        Duration::from_secs(5),
+        Some("http://PROXY.example:8080"),
+    )
+    .await
+    .unwrap();
+    let args: Vec<String> =
+        serde_json::from_slice(&std::fs::read(root.join("direct/arguments.json")).unwrap())
+            .unwrap();
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--proxy", "http://proxy.example:8080/"])
+    );
+    assert_eq!(
+        &args[args.len() - 2..],
+        ["--", "https://fixture.invalid/single"]
+    );
+}
+#[tokio::test]
 async fn service_serializes_probes_and_cleans_only_its_registered_work() {
     let root = common::directory("probe-service");
     let service = ProbeService::open(

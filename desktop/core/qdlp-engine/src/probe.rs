@@ -42,18 +42,32 @@ impl ProbeService {
         self.0.scratch.quarantined()
     }
     pub async fn inspect(&self, address: &str, mode: ProbeMode) -> io::Result<ProbeInfo> {
+        self.inspect_with_proxy(address, mode, None).await
+    }
+    pub async fn inspect_with_proxy(
+        &self,
+        address: &str,
+        mode: ProbeMode,
+        proxy: Option<&str>,
+    ) -> io::Result<ProbeInfo> {
+        let proxy = proxy
+            .map(|text| {
+                qdlp_core::input::proxy_url(text).ok_or_else(|| io::Error::other("invalid_proxy"))
+            })
+            .transpose()?;
         let _permit = self
             .0
             .slots
             .try_acquire()
             .ok_or_else(|| io::Error::other("probe_busy"))?;
         let work = self.0.scratch.create()?;
-        let result = probe(
+        let result = probe_with_proxy(
             &self.0.engine,
             address,
             work.path(),
             mode,
             Duration::from_secs(60),
+            proxy.as_deref(),
         )
         .await;
         work.finish()
@@ -69,12 +83,30 @@ pub async fn probe(
     mode: ProbeMode,
     budget: Duration,
 ) -> io::Result<ProbeInfo> {
+    probe_with_proxy(engine, address, work, mode, budget, None).await
+}
+pub async fn probe_with_proxy(
+    engine: &Path,
+    address: &str,
+    work: &Path,
+    mode: ProbeMode,
+    budget: Duration,
+    proxy: Option<&str>,
+) -> io::Result<ProbeInfo> {
+    let proxy = proxy
+        .map(|text| {
+            qdlp_core::input::proxy_url(text).ok_or_else(|| io::Error::other("invalid_proxy"))
+        })
+        .transpose()?;
     let address = web_url(address).ok_or_else(|| io::Error::other("invalid_url"))?;
     if !engine.is_file() {
         return Err(io::Error::other("engine_missing"));
     }
     std::fs::create_dir_all(work)?;
     let mut args = media_arguments(engine);
+    if let Some(proxy) = proxy {
+        args.extend(["--proxy".into(), proxy]);
+    }
     args.extend([
         "--dump-single-json".into(),
         "--skip-download".into(),

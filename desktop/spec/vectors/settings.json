@@ -19,7 +19,8 @@
     "cover_audio": true,
     "cover_video": false,
     "music_names": true,
-    "win_speed_kib": 0
+    "win_speed_kib": 0,
+    "win_proxy": ""
   },
   "invalid": [
     null,
@@ -54,6 +55,9 @@
     },
     {
       "win_speed_kib": 1048577
+    },
+    {
+      "win_proxy": "https://user:password@proxy.example"
     }
   ]
 }

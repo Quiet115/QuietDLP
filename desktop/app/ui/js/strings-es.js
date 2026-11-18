@@ -1,4 +1,9 @@
 export default {
+  proxyAddress: "Dirección del proxy",
+  proxyHelp: "Dirección HTTP/HTTPS con puerto opcional. Vacío usa la configuración de red del motor. Sin usuario, contraseña, ruta ni parámetros. Se aplica a inspecciones y descargas nuevas; los trabajos existentes conservan su proxy.",
+  jobProxy: "Proxy configurado",
+  featureProxy: "Un proxy HTTP/HTTPS opcional se aplica a la inspección de enlaces/listas y las descargas o grupos nuevos. No se admiten credenciales en la dirección ni proxies SOCKS.",
+  invalid_proxy: "Escribe una dirección de proxy HTTP/HTTPS sin credenciales, ruta ni parámetros, o deja el campo vacío.",
   speedLimit: "Límite de transferencia (KiB/s)",
   speedLimitHelp: "Por descarga nueva, en KiB/s. 0 significa sin límite. Al reanudar, los trabajos conservan su límite. Cada descarga simultánea tiene su propio límite; algunos transportes de emisión pueden no respetarlo.",
   jobSpeedLimit: "Límite de transferencia: {limit} KiB/s",

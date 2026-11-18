@@ -97,6 +97,7 @@ async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar
     let queue = open();
     let mut options = DownloadOptions {
         speed_kib: 64,
+        proxy: Some("http://proxy.example:8080/".into()),
         subtitles: Some(SubtitleChoice {
             codes: vec!["es".into(), "en".into()],
             mode: "file".into(),
@@ -153,6 +154,10 @@ async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar
     assert!(
         args.windows(2)
             .any(|pair| pair == ["--limit-rate", "65536"])
+    );
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--proxy", "http://proxy.example:8080/"])
     );
     assert!(
         args.windows(2)

@@ -1,6 +1,77 @@
 use qdlp_core::settings::Settings;
 use serde_json::{Value, json};
 #[test]
+fn proxy_policy_accepts_only_credential_free_http_origins_and_preserves_job_choices() {
+    use qdlp_core::{media::Quality, options::DownloadOptions};
+    let original = Settings::default();
+    assert_eq!(original.values()["win_proxy"], "");
+    assert!(original.proxy().is_none());
+    let proxy = original
+        .updated(&json!({"win_proxy":"http://PROXY.example:8080"}))
+        .unwrap();
+    let options = proxy.processing_for_download(
+        &Quality::default(),
+        Some(DownloadOptions {
+            cover: true,
+            ..Default::default()
+        }),
+    );
+    assert!(options.cover);
+    assert_eq!(options.proxy.as_deref(), Some("http://proxy.example:8080/"));
+    assert!(
+        options
+            .arguments(&Quality::default())
+            .unwrap()
+            .windows(2)
+            .any(|pair| pair == ["--proxy", "http://proxy.example:8080/"])
+    );
+    for text in [
+        "--exec anything",
+        "file:///tmp/proxy",
+        "socks5://proxy.example:1080",
+        "https://user:password@proxy.example",
+        "http://proxy.example:0",
+        "https://proxy.example/path",
+        "https://proxy.example/?key=value",
+        "https://proxy.example/#fragment",
+        "http://proxy.example/\n--exec",
+    ] {
+        assert!(
+            original.updated(&json!({"win_proxy":text})).is_err(),
+            "{text}"
+        );
+        assert!(
+            DownloadOptions {
+                proxy: Some(text.into()),
+                ..Default::default()
+            }
+            .arguments(&Quality::default())
+            .is_err()
+        );
+    }
+    let disabled = proxy.updated(&json!({"win_proxy":""})).unwrap();
+    assert!(
+        disabled
+            .processing_defaults(&Quality::default())
+            .proxy
+            .is_none()
+    );
+    assert!(
+        !disabled
+            .processing_defaults(&Quality::default())
+            .arguments(&Quality::default())
+            .unwrap()
+            .iter()
+            .any(|arg| arg == "--proxy")
+    );
+    assert!(original.updated(&json!({"win_proxy":true})).is_err());
+    assert!(
+        original
+            .updated(&json!({"win_proxy":"x".repeat(2049)}))
+            .is_err()
+    );
+}
+#[test]
 fn transfer_limit_is_validated_and_captured_for_new_downloads() {
     use qdlp_core::{media::Quality, options::DownloadOptions};
     let original = Settings::default();

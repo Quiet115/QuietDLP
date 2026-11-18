@@ -1,3 +1,19 @@
+/// Credential-free HTTP(S) proxy origin. Paths, parameters and control bytes
+/// are not proxy configuration and must not travel to an engine command.
+pub fn proxy_url(text: &str) -> Option<String> {
+    if text.len() > 2048 || text.chars().any(char::is_control) {
+        return None;
+    }
+    let value = url::Url::parse(&web_url(text)?).ok()?;
+    if value.path() != "/"
+        || value.query().is_some()
+        || value.fragment().is_some()
+        || value.port_or_known_default() == Some(0)
+    {
+        return None;
+    }
+    Some(value.into())
+}
 pub fn web_url(text: &str) -> Option<String> {
     let value = url::Url::parse(text.trim()).ok()?;
     if !matches!(value.scheme(), "http" | "https")

@@ -17,6 +17,14 @@ test('transfer limit is discoverable with its units, scope and disabled default'
     assert.ok(strings.featureSpeedLimit);assert.ok(strings.invalid_speed_limit);
   }
 });
+test('proxy settings disclose supported protocols, credentials and empty behavior',()=>{
+  assert.equal(defaults.win_proxy,'');
+  const item=REGISTRY.find(item=>item.id==='win_proxy');assert.equal(item.kind,'proxy');
+  for(const strings of Object.values(languages)){
+    assert.ok(strings[item.title]);assert.match(strings[item.help],/HTTP\/HTTPS/);
+    assert.ok(strings.invalid_proxy);assert.ok(strings.featureProxy);assert.ok(strings.jobProxy);
+  }
+});
 test('music preferences apply in both modes and unavailable cover or tags stay off',()=>{
   const audio={kind:'audio',audio_format:'mp3'},video={kind:'video',audio_format:'m4a'};
   assert.deepEqual(processingRequest(false,audio,true,true),{cover:true,music_tags:true});

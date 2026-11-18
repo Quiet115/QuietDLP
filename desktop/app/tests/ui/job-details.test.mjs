@@ -26,9 +26,10 @@ function fixture(language='en',perform=null){
 }
 test('details identify requested embedded languages and chapters in both languages',()=>{
   for(const language of ['en','es']){
-    const f=fixture(language);f.set({...f.get(),processing:{speed_kib:64,embed_chapters:true,subtitles:{codes:['es-419','en'],mode:'mkv',include_auto:false}}});
+    const f=fixture(language);f.set({...f.get(),processing:{proxy:'http://proxy.example:8080/',speed_kib:64,embed_chapters:true,subtitles:{codes:['es-419','en'],mode:'mkv',include_auto:false}}});
     f.controller.open('one');
-    assert.equal(f.dialogs[0].children[8].textContent,languages[language].jobSpeedLimit.replace('{limit}',64)+' · '+languages[language].embedChapters+' · '+languages[language].subtitleSummary.replace('{codes}','es-419, en').replace('{container}','MKV'));
+    assert.equal(f.dialogs[0].children[8].textContent,languages[language].jobProxy+' · '+languages[language].jobSpeedLimit.replace('{limit}',64)+' · '+languages[language].embedChapters+' · '+languages[language].subtitleSummary.replace('{codes}','es-419, en').replace('{container}','MKV'));
+    assert.ok(!f.dialogs[0].children[8].textContent.includes('proxy.example'));
   }
 });
 test('group membership shows its full descriptive name and original position',()=>{

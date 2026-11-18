@@ -1,4 +1,9 @@
 export default {
+  proxyAddress: "Proxy address",
+  proxyHelp: "HTTP/HTTPS address with an optional port. Leave empty to use the engine’s network defaults. No username, password, path or parameters. Applies to inspections and new downloads; existing jobs keep their proxy.",
+  jobProxy: "Proxy configured",
+  featureProxy: "An optional HTTP/HTTPS proxy applies to link/list inspections and new downloads or groups. Credentials in the address and SOCKS proxies are not supported.",
+  invalid_proxy: "Enter an HTTP/HTTPS proxy address without credentials, path or parameters, or leave it empty.",
   speedLimit: "Transfer limit (KiB/s)",
   speedLimitHelp: "Per new download, in KiB/s. 0 means unlimited. Existing jobs keep their limit when resumed. Concurrent downloads each have their own limit; some streaming transports may not enforce it.",
   jobSpeedLimit: "Transfer limit: {limit} KiB/s",

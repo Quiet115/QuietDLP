@@ -12,6 +12,7 @@ pub struct DownloadOptions {
     pub subtitles: Option<SubtitleChoice>,
     pub embed_chapters: bool,
     pub speed_kib: u32,
+    pub proxy: Option<String>,
 }
 impl DownloadOptions {
     pub fn validate_timing(&self, trim: Option<crate::media::TrimRange>) -> Result<(), String> {
@@ -21,6 +22,10 @@ impl DownloadOptions {
         Ok(())
     }
     pub fn cleaned(mut self) -> Result<Self, String> {
+        self.proxy = self
+            .proxy
+            .map(|text| crate::input::proxy_url(&text).ok_or_else(|| "invalid_proxy".to_owned()))
+            .transpose()?;
         self.filename = self
             .filename
             .map(|value| {
@@ -48,6 +53,12 @@ impl DownloadOptions {
         } else {
             Vec::new()
         };
+        if let Some(proxy) = &self.proxy {
+            args.extend([
+                "--proxy".into(),
+                crate::input::proxy_url(proxy).ok_or_else(|| "invalid_proxy".to_owned())?,
+            ]);
+        }
         if self.speed_kib != 0 {
             // One fragment at a time keeps the engine's per-downloader budget
             // from multiplying across concurrent fragment workers.

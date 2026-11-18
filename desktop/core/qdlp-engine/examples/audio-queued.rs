@@ -13,6 +13,7 @@ use std::{collections::HashMap, io, path::PathBuf, time::Duration};
 async fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if !(args.len() == 3
+        || (args.len() == 5 && args[3] == "proxy")
         || (args.len() == 4
             && (args[3] == "trim"
                 || args[3] == "music"
@@ -42,6 +43,22 @@ async fn main() -> io::Result<()> {
     let music_defaults = args.get(3).is_some_and(|value| value == "music-defaults");
     let filename = args.get(3).is_some_and(|value| value == "filename");
     let group = args.get(3).is_some_and(|value| value == "group");
+    let proxy_mode = args.get(3).is_some_and(|value| value == "proxy");
+    let fixture_proxy = if proxy_mode {
+        let proxy = args[4]
+            .to_str()
+            .ok_or_else(|| io::Error::other("invalid fixture proxy"))?;
+        let port = proxy
+            .strip_prefix("http://127.0.0.1:")
+            .and_then(|p| p.strip_suffix('/'))
+            .and_then(|p| p.parse::<u16>().ok());
+        if !port.is_some_and(|p| p > 0) {
+            return Err(io::Error::other("loopback fixture proxy required"));
+        }
+        Some(proxy)
+    } else {
+        None
+    };
     let speed = args
         .get(3)
         .is_some_and(|value| value == "speed" || value == "speed-unlimited");
@@ -77,10 +94,10 @@ async fn main() -> io::Result<()> {
         })
         .collect::<io::Result<Vec<_>>>()?;
     let playlist_address = address.replace("/original.mp4", "/list.html");
-    let probe = if video_options || playlist_mode {
+    let probe = if video_options || playlist_mode || proxy_mode {
         Some(
             qdlp_engine::probe::ProbeService::open(binaries[0].path().into(), data.join("probe"))?
-                .inspect(
+                .inspect_with_proxy(
                     if playlist_mode {
                         &playlist_address
                     } else {
@@ -91,6 +108,7 @@ async fn main() -> io::Result<()> {
                     } else {
                         qdlp_engine::probe::ProbeMode::Single
                     },
+                    fixture_proxy,
                 )
                 .await?,
         )
@@ -135,7 +153,7 @@ async fn main() -> io::Result<()> {
             ),
             (Quality::default(), None),
         ]
-    } else if speed {
+    } else if speed || proxy_mode {
         vec![(Quality::default(), None)]
     } else if music_defaults {
         vec![(
@@ -199,6 +217,11 @@ async fn main() -> io::Result<()> {
                 embed_chapters: index == 2,
                 ..Default::default()
             }
+        } else if proxy_mode {
+            qdlp_core::settings::Settings::default()
+                .updated(&serde_json::json!({"win_proxy":fixture_proxy}))
+                .map_err(io::Error::other)?
+                .processing_defaults(&quality)
         } else if speed {
             qdlp_core::settings::Settings::default()
                 .updated(&serde_json::json!({"win_speed_kib":if args[3] == "speed" {64} else {0}}))

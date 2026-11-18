@@ -130,15 +130,17 @@ pub async fn probe_link(
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     state.integrity.ensure().await?;
+    let proxy = state.settings.lock().map_err(failure)?.proxy();
     state
         .probes
-        .inspect(
+        .inspect_with_proxy(
             &url,
             if playlist {
                 qdlp_engine::probe::ProbeMode::Playlist
             } else {
                 qdlp_engine::probe::ProbeMode::Single
             },
+            proxy.as_deref(),
         )
         .await
         .map_err(failure)
