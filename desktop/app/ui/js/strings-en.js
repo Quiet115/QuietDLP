@@ -1,4 +1,6 @@
 export default {
+  waiting_group_order: "Waiting for an earlier file in this group to finish.",
+  waitingGroupOrderShort: "Waiting for group order",
   proxyAddress: "Proxy address",
   proxyHelp: "HTTP/HTTPS address with an optional port. Leave empty to use the engine’s network defaults. No username, password, path or parameters. Applies to inspections and new downloads; existing jobs keep their proxy.",
   jobProxy: "Proxy configured",

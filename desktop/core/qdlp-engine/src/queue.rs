@@ -1064,6 +1064,12 @@ impl Queue {
                 failure
             }));
         }
+        if !self
+            .wait_group_turn(id, item.group.as_ref(), control)
+            .await?
+        {
+            return Ok(true);
+        }
         let mut files: Vec<_> = fs::read_dir(&work)?
             .filter_map(Result::ok)
             .filter(|entry| entry.path().is_file())
@@ -1100,6 +1106,78 @@ impl Queue {
             true,
         )?;
         Ok(true)
+    }
+    fn earlier_group_active(&self, group: &DownloadGroup) -> io::Result<bool> {
+        // Match start/control's lock order. Read in place rather than cloning history.
+        let running = self
+            .0
+            .running
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        let items = self
+            .0
+            .items
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        Ok(items.iter().any(|row| {
+            matches!(row.state, State::Downloading | State::Processing)
+                && row
+                    .group
+                    .as_ref()
+                    .is_some_and(|other| other.id == group.id && other.index < group.index)
+                && running.contains_key(&row.id)
+        }))
+    }
+    async fn wait_group_turn(
+        &self,
+        id: &str,
+        group: Option<&DownloadGroup>,
+        control: &mut mpsc::Receiver<Control>,
+    ) -> io::Result<bool> {
+        let Some(group) = group.filter(|group| group.index > 0) else {
+            return Ok(true);
+        };
+        // Subscribe before checking so a preceding worker's last event is not lost.
+        let mut updates = self.subscribe();
+        let mut waiting = false;
+        loop {
+            match control.try_recv() {
+                Ok(request) => {
+                    self.stop_state(id, Some(request))?;
+                    return Ok(false);
+                }
+                Err(mpsc::error::TryRecvError::Disconnected) => {
+                    self.stop_state(id, None)?;
+                    return Ok(false);
+                }
+                Err(mpsc::error::TryRecvError::Empty) => {}
+            }
+            if !self.earlier_group_active(group)? {
+                if waiting {
+                    self.change(id, |row| row.message = None, false)?;
+                }
+                return Ok(true);
+            }
+            if !waiting {
+                self.change(
+                    id,
+                    |row| {
+                        row.state = State::Processing;
+                        row.message = Some("waiting_group_order".into());
+                    },
+                    true,
+                )?;
+                waiting = true;
+            }
+            tokio::select! {
+                biased;
+                request=control.recv()=>{self.stop_state(id,request)?;return Ok(false);},
+                _=updates.recv()=>{},
+                // A worker whose final save failed may exit without a terminal event.
+                // Recheck its live worker record instead of waiting forever on stale state.
+                _=tokio::time::sleep(std::time::Duration::from_secs(1))=>{}
+            }
+        }
     }
     async fn run_conversion(
         &self,
@@ -1180,6 +1258,7 @@ impl Queue {
                     item.message.as_deref(),
                     Some(
                         "waiting_retry"
+                            | "waiting_group_order"
                             | "waiting_connection"
                             | "waiting_unmetered"
                             | "network_cost_unknown"

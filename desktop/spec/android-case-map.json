@@ -1928,7 +1928,7 @@
         {
           "name": "aSingleIdCannotCollideWithAGroupKey",
           "status": "adapted",
-          "note": "Filas/keys/cobertura/recuentos y política pura de espera con predicado de trabajadores iniciados. La cola Windows todavía no usa esa política para ordenar publicaciones: pendiente M4, no se acredita por este port.",
+          "note": "Filas/keys/cobertura/recuentos y política pura comprobados. La cola ahora espera a anteriores activos del grupo, conserva pausa/cancelación y no bloquea otros trabajos ni esperas de reintento; ver M4-ORDEN-GRUPOS.md. No prueba filas colectivas de UI.",
           "checks": [
             {
               "file": "core/qdlp-core/tests/history_test.rs",
@@ -1943,7 +1943,7 @@
         {
           "name": "groupSitsWhereItsFirstFileWasAndFilesGoInOrder",
           "status": "adapted",
-          "note": "Filas/keys/cobertura/recuentos y política pura de espera con predicado de trabajadores iniciados. La cola Windows todavía no usa esa política para ordenar publicaciones: pendiente M4, no se acredita por este port.",
+          "note": "Filas/keys/cobertura/recuentos y política pura comprobados. La cola ahora espera a anteriores activos del grupo, conserva pausa/cancelación y no bloquea otros trabajos ni esperas de reintento; ver M4-ORDEN-GRUPOS.md. No prueba filas colectivas de UI.",
           "checks": [
             {
               "file": "core/qdlp-core/tests/history_test.rs",
@@ -1958,7 +1958,7 @@
         {
           "name": "aGroupWithOneFileLooksLikeASingleFile",
           "status": "adapted",
-          "note": "Filas/keys/cobertura/recuentos y política pura de espera con predicado de trabajadores iniciados. La cola Windows todavía no usa esa política para ordenar publicaciones: pendiente M4, no se acredita por este port.",
+          "note": "Filas/keys/cobertura/recuentos y política pura comprobados. La cola ahora espera a anteriores activos del grupo, conserva pausa/cancelación y no bloquea otros trabajos ni esperas de reintento; ver M4-ORDEN-GRUPOS.md. No prueba filas colectivas de UI.",
           "checks": [
             {
               "file": "core/qdlp-core/tests/history_test.rs",
@@ -1973,7 +1973,7 @@
         {
           "name": "countsAndCoverOfAGroup",
           "status": "adapted",
-          "note": "Filas/keys/cobertura/recuentos y política pura de espera con predicado de trabajadores iniciados. La cola Windows todavía no usa esa política para ordenar publicaciones: pendiente M4, no se acredita por este port.",
+          "note": "Filas/keys/cobertura/recuentos y política pura comprobados. La cola ahora espera a anteriores activos del grupo, conserva pausa/cancelación y no bloquea otros trabajos ni esperas de reintento; ver M4-ORDEN-GRUPOS.md. No prueba filas colectivas de UI.",
           "checks": [
             {
               "file": "core/qdlp-core/tests/history_test.rs",
@@ -1988,7 +1988,7 @@
         {
           "name": "aFileWaitsForTheEarlierOnesThatAreStillRunning",
           "status": "adapted",
-          "note": "Filas/keys/cobertura/recuentos y política pura de espera con predicado de trabajadores iniciados. La cola Windows todavía no usa esa política para ordenar publicaciones: pendiente M4, no se acredita por este port.",
+          "note": "Filas/keys/cobertura/recuentos y política pura comprobados. La cola ahora espera a anteriores activos del grupo, conserva pausa/cancelación y no bloquea otros trabajos ni esperas de reintento; ver M4-ORDEN-GRUPOS.md. No prueba filas colectivas de UI.",
           "checks": [
             {
               "file": "core/qdlp-core/tests/history_test.rs",
@@ -1997,13 +1997,17 @@
             {
               "file": "core/qdlp-core/tests/history_test.rs",
               "test": "kotlin_group_waiting_ignores_unstarted_retries_and_other_groups"
+            },
+            {
+              "file": "core/qdlp-engine/tests/group_order_test.rs",
+              "test": "an_earlier_running_group_member_publishes_before_the_finished_later_member"
             }
           ]
         },
         {
           "name": "finishedOrFailedEarlierFilesDoNotBlock",
           "status": "adapted",
-          "note": "Filas/keys/cobertura/recuentos y política pura de espera con predicado de trabajadores iniciados. La cola Windows todavía no usa esa política para ordenar publicaciones: pendiente M4, no se acredita por este port.",
+          "note": "Filas/keys/cobertura/recuentos y política pura comprobados. La cola ahora espera a anteriores activos del grupo, conserva pausa/cancelación y no bloquea otros trabajos ni esperas de reintento; ver M4-ORDEN-GRUPOS.md. No prueba filas colectivas de UI.",
           "checks": [
             {
               "file": "core/qdlp-core/tests/history_test.rs",
@@ -2012,13 +2016,17 @@
             {
               "file": "core/qdlp-core/tests/history_test.rs",
               "test": "kotlin_group_waiting_ignores_unstarted_retries_and_other_groups"
+            },
+            {
+              "file": "core/qdlp-engine/tests/group_order_test.rs",
+              "test": "an_earlier_failure_or_cancellation_releases_a_finished_group_member"
             }
           ]
         },
         {
           "name": "otherGroupsAndLooseFilesNeverBlock",
           "status": "adapted",
-          "note": "Filas/keys/cobertura/recuentos y política pura de espera con predicado de trabajadores iniciados. La cola Windows todavía no usa esa política para ordenar publicaciones: pendiente M4, no se acredita por este port.",
+          "note": "Filas/keys/cobertura/recuentos y política pura comprobados. La cola ahora espera a anteriores activos del grupo, conserva pausa/cancelación y no bloquea otros trabajos ni esperas de reintento; ver M4-ORDEN-GRUPOS.md. No prueba filas colectivas de UI.",
           "checks": [
             {
               "file": "core/qdlp-core/tests/history_test.rs",
@@ -2027,13 +2035,17 @@
             {
               "file": "core/qdlp-core/tests/history_test.rs",
               "test": "kotlin_group_waiting_ignores_unstarted_retries_and_other_groups"
+            },
+            {
+              "file": "core/qdlp-engine/tests/group_order_test.rs",
+              "test": "a_loose_download_can_publish_while_an_unrelated_group_waits"
             }
           ]
         },
         {
           "name": "anEarlierFileStillInTheQueueDoesNotBlock",
           "status": "adapted",
-          "note": "Filas/keys/cobertura/recuentos y política pura de espera con predicado de trabajadores iniciados. La cola Windows todavía no usa esa política para ordenar publicaciones: pendiente M4, no se acredita por este port.",
+          "note": "Filas/keys/cobertura/recuentos y política pura comprobados. La cola ahora espera a anteriores activos del grupo, conserva pausa/cancelación y no bloquea otros trabajos ni esperas de reintento; ver M4-ORDEN-GRUPOS.md. No prueba filas colectivas de UI.",
           "checks": [
             {
               "file": "core/qdlp-core/tests/history_test.rs",
@@ -2042,6 +2054,10 @@
             {
               "file": "core/qdlp-core/tests/history_test.rs",
               "test": "kotlin_group_waiting_ignores_unstarted_retries_and_other_groups"
+            },
+            {
+              "file": "core/qdlp-engine/tests/group_order_test.rs",
+              "test": "an_earlier_retry_wait_does_not_deadlock_a_finished_later_group_member"
             }
           ]
         }

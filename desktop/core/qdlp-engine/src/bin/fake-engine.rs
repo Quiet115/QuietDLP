@@ -7,6 +7,46 @@ use std::{
 };
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if let Some(url) = args.last().filter(|url| {
+        url.starts_with("https://fixture.invalid/group-first")
+            || url.as_str() == "https://fixture.invalid/group-fast"
+    }) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        if url.contains("group-first") {
+            std::fs::write("group-ready.json", b"ready").unwrap();
+            while !std::path::Path::new("release-group.json").exists() {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "group fixture was not released"
+                );
+                thread::sleep(Duration::from_millis(10));
+            }
+            if url.ends_with("-fail") {
+                eprintln!("ERROR: HTTP Error 404: Not Found");
+                std::process::exit(2);
+            }
+            if url.ends_with("-retry") {
+                eprintln!("ERROR: Connection timed out");
+                std::process::exit(2);
+            }
+            std::fs::write("shared.bin", b"first").unwrap();
+        } else {
+            while !std::fs::read_dir("..")
+                .unwrap()
+                .flatten()
+                .any(|entry| entry.path().join("group-ready.json").is_file())
+            {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "first fixture worker did not start"
+                );
+                thread::sleep(Duration::from_millis(10));
+            }
+            std::fs::write("shared.bin", b"second").unwrap();
+            std::fs::write("fast-ready.json", b"ready").unwrap();
+        }
+        return;
+    }
     if args
         .last()
         .is_some_and(|arg| arg == "https://fixture.invalid/network-retry")

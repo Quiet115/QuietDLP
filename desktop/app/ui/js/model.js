@@ -16,6 +16,7 @@ export function filterHistory(items,query){
   });
 }
 export function rowStatusKey(item){
+  if(item.state==='processing'&&item.message==='waiting_group_order')return 'waitingGroupOrderShort';
   const waiting={waiting_retry:'waitingRetryShort',waiting_connection:'waitingConnectionShort',waiting_unmetered:'waitingUnmeteredShort',network_cost_unknown:'unknownCostShort',network_status_unknown:'unknownConnectionShort'};
   if(item.state==='queued'&&Object.hasOwn(waiting,item.message))return waiting[item.message];
   return item.state;

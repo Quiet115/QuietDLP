@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 05:23 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 05:34 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -218,3 +218,5 @@ M1 sigue abierto: V1 comprobó descarga/pausa/reanudación con hash en ruta larg
 - Control 2026-11-18 01:24 Bogotá: proxy HTTP/HTTPS opcional y sin credenciales conectado a inspecciones y nuevos trabajos/grupos, valor conservado al reanudar; defaults vacíos del motor y sin ajustes Windows. Regresiones y -Shell 219 Rust ordinarias/19 nativas/71 UI/12 herramientas/release/PE correctos; lint correcto. Ensayo real exige proxy: 3 solicitudes, 0 directas/prohibidas, mismos bytes/identidad/historial. docs/evidence/M4-M6-PROXY.md. HTTPS/CONNECT/otros transportes/ventana pendientes, W29 parcial e instalador previo.
 
 - Control 2026-11-18 01:36 Bogotá: inventario trazable M3 de 45 clases/320 casos Android, hashes y referencias; 47 portados/42 adaptados/7 no aplicables/224 pendientes. Diagnóstico de espacio restante ausente reproducido/corregido y vectores/aserciones de nombres, calidad y medios ampliados. -Shell 221 Rust/19 nativas/71 UI/12 herramientas/release/PE; tras solo pruebas, check base 222 Rust/71 UI/12 herramientas. Ver docs/M3-COBERTURA.md. Verificador estricto bloquea por incompleto; M3 abierto, continuar las revisiones.
+
+- Control 2026-11-18 05:34 Bogotá: publicación adelantada de un miembro de grupo reproducida en rojo y corregida, con espera solo ante anteriores activos. Seis pruebas de procesos cubren orden/parada/reintento/independencia; -Shell 231 Rust ordinarias/19 nativas/72 UI/12 herramientas/release/PE y lint correctos. Ensayo real de tres medios repetido con bytes/identidades/historial correctos. docs/evidence/M4-ORDEN-GRUPOS.md. Sin ventana, instalador anterior, ocho huecos de la matriz y todos los hitos abiertos.

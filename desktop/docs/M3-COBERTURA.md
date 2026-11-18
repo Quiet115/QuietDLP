@@ -27,3 +27,7 @@ tools/check.ps1 -Shell final: 225 Rust ordinarias de núcleo/motor, 19 nativas, 
 Lectura de integración a continuar en M4: el modelo HistoryGroups tiene política de espera para archivos anteriores del grupo, pero run_download publica directamente y no usa esa política. La matriz distingue el modelo comprobado de esa integración todavía ausente. Hace falta una regresión de cola con dos trabajadores antes de corregirla; no se presenta como un fallo de ejecución ya reproducido.
 
 La reanudación puntual de las 05:05 llegó mientras había cambios locales del trabajo en curso; se comprobaron y se retomó la ficha. Esa programación de un solo uso se eliminó tras consumirse. No se creó otra. Sin ventana, instalador ejecutado, datos personales, dispositivos, firma real, push ni publicación; instalador de ensayo anterior.
+
+## Integración posterior de grupos · 05:34 Bogotá
+
+El hallazgo de publicación pasó de lectura a regresión roja y corrección en la cola. Seis pruebas de procesos cubren orden de miembros activos, parada, fallo, reintento y archivos independientes; ensayo real de tres medios repetido. Ver evidence/M4-ORDEN-GRUPOS.md. La clasificación de casos puros se mantiene y sus referencias de integración se amplían; los ocho huecos de ajustes/actualización siguen abiertos.

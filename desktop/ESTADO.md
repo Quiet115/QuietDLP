@@ -1,12 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 05:23 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 05:34 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
 
-- Último control: -Shell 225 Rust ordinarias de núcleo/motor, 19 nativas, 71 UI y 12 herramientas; release/PE/formato/Clippy correctos. Auditoría de 320 casos Android finalizada: 94 portados, 210 adaptados, ocho no aplicables y ocho huecos (índice de ajustes y parser de candidatos de actualización). docs/M3-COBERTURA.md conserva alcance y evidencia. No se cierra ningún hito.
+- Último control: -Shell 231 Rust ordinarias de núcleo/motor, 19 nativas, 72 UI y 12 herramientas; release/PE/formato/Clippy correctos. Auditoría de 320 casos Android finalizada: 94 portados, 210 adaptados, ocho no aplicables y ocho huecos (índice de ajustes y parser de candidatos de actualización). docs/M3-COBERTURA.md conserva alcance y evidencia. No se cierra ningún hito.
 
-- Catálogo de idiomas Windows, límite de velocidad por descarga y proxy HTTP/HTTPS sin credenciales conectados y comprobados, con ensayos locales reales. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md, M4-M6-LIMITE-TRANSFERENCIA.md y M4-M6-PROXY.md. Instalador anterior. Reanudación de 05:05 consumida y eliminada. Sigue la integración de orden de publicación de grupos; de momento es un hallazgo por lectura.
+- Catálogo de idiomas Windows, límite de velocidad por descarga y proxy HTTP/HTTPS sin credenciales conectados y comprobados, con ensayos locales reales. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md, M4-M6-LIMITE-TRANSFERENCIA.md y M4-M6-PROXY.md. Instalador anterior. Reanudación de 05:05 consumida y eliminada. Orden de publicación de grupos corregido tras regresión roja; ver docs/evidence/M4-ORDEN-GRUPOS.md.
 
 - Correcciones visuales estáticas: texto principal por paleta (Paper 3,63→5,20:1; Sky 3,43→5,51:1) y detalles de descarga conservados en ancho reducido, con filas de 88 px y columnas que admiten truncado. -Shell: 213 Rust ordinarias, 19 nativas, 69 UI, 12 herramientas/release/PE; lint cero fallos/avisos. docs/evidence/M5-CONTRASTE-Y-FILAS.md. Sin captura, ventana ni prueba real al 200 %; instalador 00:30 previo.
 
@@ -163,3 +163,5 @@ Completar módulos puros con vectores de Android, reforzar perfiles y adaptar mo
 - Control 2026-11-18 01:24 Bogotá: proxy HTTP/HTTPS opcional y sin credenciales conectado a inspecciones y nuevos trabajos/grupos, valor conservado al reanudar; defaults vacíos del motor y sin ajustes Windows. Regresiones y -Shell 219 Rust ordinarias/19 nativas/71 UI/12 herramientas/release/PE correctos; lint correcto. Ensayo real exige proxy: 3 solicitudes, 0 directas/prohibidas, mismos bytes/identidad/historial. docs/evidence/M4-M6-PROXY.md. HTTPS/CONNECT/otros transportes/ventana pendientes, W29 parcial e instalador previo.
 
 - Control 2026-11-18 01:36 Bogotá: inventario trazable M3 de 45 clases/320 casos Android, hashes y referencias; 47 portados/42 adaptados/7 no aplicables/224 pendientes. Diagnóstico de espacio restante ausente reproducido/corregido y vectores/aserciones de nombres, calidad y medios ampliados. -Shell 221 Rust/19 nativas/71 UI/12 herramientas/release/PE; tras solo pruebas, check base 222 Rust/71 UI/12 herramientas. Ver docs/M3-COBERTURA.md. Verificador estricto bloquea por incompleto; M3 abierto, continuar las revisiones.
+
+- Control 2026-11-18 05:34 Bogotá: publicación adelantada de un miembro de grupo reproducida en rojo y corregida, con espera solo ante anteriores activos. Seis pruebas de procesos cubren orden/parada/reintento/independencia; -Shell 231 Rust ordinarias/19 nativas/72 UI/12 herramientas/release/PE y lint correctos. Ensayo real de tres medios repetido con bytes/identidades/historial correctos. docs/evidence/M4-ORDEN-GRUPOS.md. Sin ventana, instalador anterior, ocho huecos de la matriz y todos los hitos abiertos.

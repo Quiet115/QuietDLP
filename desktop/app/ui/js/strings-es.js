@@ -1,4 +1,6 @@
 export default {
+  waiting_group_order: "Esperando a que termine un archivo anterior de este grupo.",
+  waitingGroupOrderShort: "Esperando el orden del grupo",
   proxyAddress: "Dirección del proxy",
   proxyHelp: "Dirección HTTP/HTTPS con puerto opcional. Vacío usa la configuración de red del motor. Sin usuario, contraseña, ruta ni parámetros. Se aplica a inspecciones y descargas nuevas; los trabajos existentes conservan su proxy.",
   jobProxy: "Proxy configurado",
