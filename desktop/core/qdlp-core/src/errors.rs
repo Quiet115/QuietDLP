@@ -5,6 +5,13 @@ fn last_error(raw: &str) -> &str {
         .rfind(|line| line.to_ascii_lowercase().contains("error"))
         .unwrap_or(raw)
 }
+/// Stable Windows message keys, plus Android's legacy English history marker.
+/// Presentation stays localized and never decides policy from translated text.
+pub fn needs_engine_update(message: Option<&str>) -> bool {
+    message.is_some_and(|text| {
+        matches!(text, "errBlocked" | "errExtractor") || text.contains("Update the engine")
+    })
+}
 pub fn bad_session(raw: &str) -> bool {
     let s = last_error(raw).to_lowercase();
     s.contains("failed to parse json") && s.contains("expecting value")

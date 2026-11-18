@@ -1,5 +1,22 @@
 use qdlp_core::errors::*;
 #[test]
+fn engine_update_hint_uses_stable_keys_and_accepts_legacy_english_history() {
+    for raw in [
+        "ERROR: unable to download video data: HTTP Error 403: Forbidden",
+        "ERROR: [site] id: Unable to extract video data; please report this issue",
+    ] {
+        assert!(needs_engine_update(Some(friendly_key(raw))));
+    }
+    assert!(needs_engine_update(Some(
+        "The site blocked the download. Update the engine, then retry."
+    )));
+    assert!(!needs_engine_update(Some("The page wasn't found.")));
+    assert!(!needs_engine_update(None));
+    assert!(!needs_engine_update(Some(friendly_key(
+        "ERROR: Sign in to confirm you're not a bot"
+    ))));
+}
+#[test]
 fn local_conversion_failures_keep_their_actionable_error_keys() {
     for key in [
         "invalid_local_input",
@@ -72,6 +89,9 @@ fn kotlin_friendly_precedence_and_session_detection() {
         assert_eq!(friendly_key(raw), key);
     }
     assert!(bad_session("ERROR: Failed to parse JSON: Expecting value"));
+    assert!(login_required(
+        "ERROR: Failed to parse JSON: Expecting value"
+    ));
     assert!(!bad_session(
         "ERROR: Failed to parse JSON: Unterminated string"
     ));
@@ -108,6 +128,7 @@ fn kotlin_log_retention_and_utf8_byte_cap() {
         log = append_log(&log, &format!("{}{n}", "x".repeat(1900)));
     }
     assert!(log.len() <= 32768);
+    assert!(log.ends_with(&format!("{}18", "x".repeat(1900))));
     let huge = "雪".repeat(40000);
     let log = append_log("", &huge);
     assert!(log.len() <= 32768);

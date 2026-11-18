@@ -1,8 +1,12 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 00:48 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
+Actualizado el 2026-11-18, 05:23 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; ningún hito se declara cerrado todavía. Android sin cambios.
 
 ## Ejecutado
+
+- Último control: -Shell 225 Rust ordinarias de núcleo/motor, 19 nativas, 71 UI y 12 herramientas; release/PE/formato/Clippy correctos. Auditoría de 320 casos Android finalizada: 94 portados, 210 adaptados, ocho no aplicables y ocho huecos (índice de ajustes y parser de candidatos de actualización). docs/M3-COBERTURA.md conserva alcance y evidencia. No se cierra ningún hito.
+
+- Catálogo de idiomas Windows, límite de velocidad por descarga y proxy HTTP/HTTPS sin credenciales conectados y comprobados, con ensayos locales reales. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md, M4-M6-LIMITE-TRANSFERENCIA.md y M4-M6-PROXY.md. Instalador anterior. Reanudación de 05:05 consumida y eliminada. Sigue la integración de orden de publicación de grupos; de momento es un hallazgo por lectura.
 
 - Correcciones visuales estáticas: texto principal por paleta (Paper 3,63→5,20:1; Sky 3,43→5,51:1) y detalles de descarga conservados en ancho reducido, con filas de 88 px y columnas que admiten truncado. -Shell: 213 Rust ordinarias, 19 nativas, 69 UI, 12 herramientas/release/PE; lint cero fallos/avisos. docs/evidence/M5-CONTRASTE-Y-FILAS.md. Sin captura, ventana ni prueba real al 200 %; instalador 00:30 previo.
 

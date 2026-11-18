@@ -37,6 +37,8 @@ fn kotlin_history_round_trip_preserves_all_fields_and_old_records() {
     assert_eq!(a.details.chapters, "embed");
     assert_eq!(a.details.photo_limit, 0);
     assert!(a.details.fresh);
+    assert_eq!(a.details.follow_id.as_deref(), Some("page-1"));
+    assert_eq!(a.details.mime.as_deref(), Some("audio/mpeg"));
     assert!(a.details.cover);
     assert!(a.details.sponsor.is_some());
     assert_eq!(a.details.login_host.as_deref(), Some("example.test"));
@@ -53,8 +55,23 @@ fn kotlin_history_round_trip_preserves_all_fields_and_old_records() {
     assert!(old[0].details.group_id.is_none());
     assert_eq!(old[0].details.group_index, 0);
     assert!(!old[0].details.wifi_only);
+    assert!(old[0].details.follow_id.is_none());
+    assert!(!old[0].details.fresh);
     assert!(old[0].details.trim.is_none());
     assert!(old[0].details.subs.is_none());
+    let mut failed = a.clone();
+    failed.id = "failed".into();
+    failed.state = HistoryState::Failed;
+    failed.progress = 0;
+    failed.message = Some("Boom".into());
+    let canceled = item("canceled", None, 0, HistoryState::Canceled);
+    let decoded =
+        decode_history(&encode_history(&[failed.clone(), canceled.clone()]).unwrap()).unwrap();
+    assert_eq!(decoded.items, vec![failed, canceled]);
+    assert_eq!(
+        decoded.items[0].details.login_host.as_deref(),
+        Some("example.test")
+    );
     assert_eq!(
         decode_history(&v["oldClip"].to_string()).unwrap().items[0].id,
         "x"
@@ -141,6 +158,21 @@ fn kotlin_groups_preserve_first_position_member_order_cover_counts_and_keys() {
         .map(|r| r.key.clone())
         .collect();
     assert_eq!(keys.len(), 2);
+    let mut completed = item("b", Some("g"), 1, HistoryState::Done);
+    completed.saved_uris = vec!["content://synthetic".into()];
+    let counted = vec![
+        item("a", Some("g"), 0, HistoryState::Failed),
+        completed,
+        item("c", Some("g"), 2, HistoryState::Downloading),
+        item("d", Some("g"), 3, HistoryState::Queued),
+    ];
+    let grouped = history_rows(&counted);
+    assert_eq!(grouped[0].items.len(), 4);
+    assert_eq!(
+        (grouped[0].done(), grouped[0].failed(), grouped[0].active()),
+        (1, 1, 2)
+    );
+    assert_eq!(grouped[0].cover().unwrap().id, "b");
 }
 #[test]
 fn kotlin_group_waiting_ignores_unstarted_retries_and_other_groups() {
@@ -156,6 +188,11 @@ fn kotlin_group_waiting_ignores_unstarted_retries_and_other_groups() {
     rows[0].state = HistoryState::Done;
     rows[1].state = HistoryState::Failed;
     assert!(!must_wait(&rows, &rows[2], |_| true));
+    assert!(!must_wait(
+        &rows,
+        &item("solo", None, 0, HistoryState::Done),
+        |_| true
+    ));
     rows[0].state = HistoryState::Queued;
     assert!(!must_wait(&rows, &rows[2], |id| id != "a"));
     assert!(must_wait(&rows, &rows[2], |_| true));
@@ -202,6 +239,18 @@ fn kotlin_history_search_and_duplicate_file_existence() {
         )
         .is_some()
     );
+    let mut all = rows.clone();
+    let mut third = item("3", None, 0, HistoryState::Done);
+    third.title = "Video by someone".into();
+    third.url = "https://www.instagram.com/reel/abc/".into();
+    all.push(third);
+    assert_eq!(
+        filter_history(&all, "instagram")
+            .iter()
+            .map(|i| i.id.as_str())
+            .collect::<Vec<_>>(),
+        ["3"]
+    );
     assert!(
         find_duplicate(&rows, "https://soundcloud.com/x/lofi", Kind::Video, |_| {
             true
@@ -219,4 +268,14 @@ fn kotlin_history_search_and_duplicate_file_existence() {
     assert!(find_duplicate(&[active.clone()], &active.url, Kind::Audio, |_| false).is_some());
     active.state = HistoryState::Failed;
     assert!(find_duplicate(&[active.clone()], &active.url, Kind::Audio, |_| true).is_none());
+    let mut photo = item("photos", None, 0, HistoryState::Done);
+    photo.url = "https://x.com/a".into();
+    photo.quality.kind = Kind::Photo;
+    photo.saved_uris = vec!["content://m/1".into(), "content://m/2".into()];
+    assert!(find_duplicate(&[photo.clone()], &photo.url, Kind::Photo, |_| true).is_some());
+    assert!(
+        find_duplicate(&[photo.clone()], &photo.url, Kind::Photo, |file| file
+            != "content://m/2")
+        .is_none()
+    );
 }

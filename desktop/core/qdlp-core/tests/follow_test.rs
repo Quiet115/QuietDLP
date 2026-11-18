@@ -27,6 +27,9 @@ fn kotlin_follow_urls_and_short_titles() {
 }
 #[test]
 fn kotlin_interval_display_due_and_scheduler_limits() {
+    for (text, expected) in [("1", 1.0), ("7", 7.0), ("90", 90.0)] {
+        assert_eq!(interval(text), Some(expected));
+    }
     for (days, label, text) in [
         (1., "1 day", "1"),
         (3., "3 days", "3"),
@@ -46,6 +49,9 @@ fn kotlin_interval_display_due_and_scheduler_limits() {
     assert!(!p.is_due(1_000_000 + 23 * 3_600_000));
     assert!(p.is_due(1_000_000 + 24 * 3_600_000));
     assert!(!p.is_due(i64::MIN));
+    let mut initial = p.clone();
+    initial.last_check = 0;
+    assert!(initial.is_due(90_000_000));
     assert_eq!(job_period_ms(&[]), 86_400_000);
     p.days = 7.;
     assert_eq!(job_period_ms(&[p.clone()]), 86_400_000);
@@ -53,9 +59,26 @@ fn kotlin_interval_display_due_and_scheduler_limits() {
     assert_eq!(job_period_ms(&[p.clone()]), 21_600_000);
     p.days = 0.02;
     assert_eq!(job_period_ms(&[p]), 1_728_000);
+    let mut slow = decode_pages(&vectors()["rich"].to_string())
+        .unwrap()
+        .pages
+        .remove(0);
+    slow.days = 7.;
+    let mut fast = slow.clone();
+    fast.days = 0.25;
+    assert_eq!(job_period_ms(&[slow, fast]), 21_600_000);
 }
 #[test]
 fn kotlin_follow_json_preserves_fields_and_defaults_but_reports_corruption() {
+    assert!(!safe_id(&"x".repeat(65)));
+    for id in [
+        "ab12",
+        "3f9c2d1e",
+        "123e4567-e89b-12d3-a456-426614174000",
+        "a_b",
+    ] {
+        assert!(safe_id(id));
+    }
     let original = decode_pages(&vectors()["rich"].to_string()).unwrap().pages;
     let p = &original[0];
     assert_eq!(p.group_id(), "follow-ab12");
@@ -88,6 +111,33 @@ fn kotlin_follow_json_preserves_fields_and_defaults_but_reports_corruption() {
         assert!(d.pages.is_empty());
         assert_eq!(d.omitted, 1);
     }
+}
+#[test]
+fn kotlin_follow_diff_single_channel_and_backup_flags() {
+    use qdlp_core::{profile::Profile, selection::playlist};
+    let listed: Vec<_> = (1..=5)
+        .rev()
+        .map(|n| format!("https://x.test/v/{n}"))
+        .collect();
+    let seen = (1..=3).map(|n| format!("https://x.test/v/{n}")).collect();
+    assert_eq!(fresh(&listed, &seen), listed[..2]);
+    assert!(fresh(&listed, &listed.iter().cloned().collect()).is_empty());
+    assert_eq!(
+        fresh(&[listed[4].clone(), listed[4].clone()], &Default::default()),
+        vec![listed[4].clone()]
+    );
+    let one=json!({"_type":"playlist","title":"My channel","entries":[{"url":"https://www.youtube.com/watch?v=abc","title":"Only one"}]}).to_string();
+    assert!(playlist(&one, Some("https://www.youtube.com/@my/videos")).is_none());
+    let follow = playlist(&one, None).unwrap();
+    assert_eq!(follow.title, "My channel");
+    assert_eq!(follow.entries.len(), 1);
+    assert!(playlist(r#"{"_type":"video","title":"x"}"#, None).is_none());
+    assert!(playlist("junk", None).is_none());
+    let settings = json!({"follow_wifi":true});
+    let copy = Profile::encode(settings.as_object().unwrap(), vec![], vec![]).unwrap();
+    let profile = Profile::check(&copy).unwrap();
+    assert_eq!(profile.settings["follow_wifi"], true);
+    assert!(profile.follows.is_empty());
 }
 #[test]
 fn untrusted_follow_data_does_not_silently_drop_pending_or_choose_local_resources() {

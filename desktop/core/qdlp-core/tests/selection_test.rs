@@ -201,6 +201,14 @@ fn kotlin_duplicate_keys_and_private_hashes() {
         duplicate_key("https://instagram.com/reel/OTHER/")
     );
     let hash = duplicate_hash("https://example.test/a?token=synthetic");
+    assert_eq!(
+        duplicate_hash("https://youtu.be/AAA"),
+        duplicate_hash("https://youtu.be/AAA?si=zz#x")
+    );
+    assert_ne!(
+        duplicate_hash("https://youtu.be/AAA"),
+        duplicate_hash("https://youtu.be/BBB")
+    );
     assert_eq!(hash.len(), 64);
     assert!(!hash.contains("synthetic"));
 }
@@ -214,13 +222,22 @@ fn kotlin_playlist_order_thumbnails_missing_links_and_warnings() {
     .unwrap();
     assert_eq!(p.title, "Road trip");
     assert_eq!(p.entries.len(), 3);
+    assert_eq!(p.entries[0].title, "One");
     assert_eq!(p.entries[0].thumbnail.as_deref(), Some("https://i/1.jpg"));
     assert_eq!(p.entries[1].thumbnail.as_deref(), Some("https://i/2.jpg"));
     assert_eq!(p.entries[2].title, "https://example.test/c");
     assert!(playlist("not json", None).is_none());
+    assert!(playlist("", Some("https://example.test/list")).is_none());
     assert!(playlist(r#"{"id":"a","formats":[]}"#, None).is_none());
     let one = json!({"_type":"playlist","entries":[{"url":"https://x.com/v/1"},{"url":"https://x.com/v/1"}]});
     assert!(playlist(&one.to_string(), Some("https://x.com/list")).is_none());
+    let two = json!({"_type":"playlist","entries":[{"url":"https://x.com/v/1"},{"url":"https://x.com/v/2"}]});
+    assert_eq!(
+        playlist(&two.to_string(), Some("https://x.com/list"))
+            .unwrap()
+            .title,
+        "Playlist"
+    );
     let carousel = json!({"_type":"playlist","entries":[{"url":"https://example.test/p/1?i=1"},{"url":"https://example.test/p/1?i=2"}]});
     assert!(playlist(&carousel.to_string(), Some("https://example.test/p/1/")).is_none());
     let p = playlist(r#"{"_type":"playlist","entries":[]}"#, None).unwrap();

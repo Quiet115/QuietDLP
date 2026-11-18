@@ -57,11 +57,42 @@ fn kotlin_storyboard_grid_endpoints_and_safe_parser() {
     assert_eq!(sb.locate(213.0, 213), sb.locate(999.0, 213));
     assert_eq!(sb.locate(40.0, 40).unwrap().0, 2);
     assert!(sb.locate(5.0, 0).is_none());
+    assert!(
+        Storyboard {
+            columns: 0,
+            rows: 0,
+            fragments: vec![],
+            ..sb.clone()
+        }
+        .locate(1.0, 10)
+        .is_none()
+    );
+    assert!(
+        Storyboard {
+            fragments: vec![Fragment {
+                url: "https://x/a.jpg".into(),
+                duration: 0.0
+            }],
+            ..sb.clone()
+        }
+        .locate(1.0, 10)
+        .is_none()
+    );
     let format = |id: &str, w: u32, url: &str| json!({"format_id":id,"width":w,"height":w*9/16,"columns":3,"rows":3,"fragments":[{"url":url,"duration":17.75}]});
     let root = json!({"formats":[format("sb1",160,"https://a/b.jpg"),format("sb0",320,"https://a/c.jpg")]});
     assert_eq!(Storyboard::parse(&root).unwrap().width, 320);
     assert!(Storyboard::parse(&json!({"formats":[format("sb0",320,"file:///synthetic"),format("sb1",0,"https://a/x")]})).is_none());
     assert!(Storyboard::parse(&json!({})).is_none());
+    let mut largest = format("sb0", 320, "https://a/c0.jpg");
+    largest["fragments"] = json!([{"url":"https://a/c0.jpg","duration":17.75},{"url":"https://a/c1.jpg","duration":17.75},{"url":"https://a/c2.jpg","duration":17.75}]);
+    let root = json!({"title":"T","formats":[format("sb1",160,"https://a/b0.jpg"),largest]});
+    let parsed = Storyboard::parse(&root).unwrap();
+    assert_eq!(parsed.columns, 3);
+    assert_eq!(parsed.fragments.len(), 3);
+    let probe = qdlp_core::media::media_probe(&root.to_string()).unwrap();
+    assert!(!probe["storyboard"].is_null());
+    assert!(qdlp_core::media::media_probe(r#"{"title":"T"}"#).unwrap()["storyboard"].is_null());
+    assert!(Storyboard::parse(&json!({"formats":[format("sb0",320,"http://insecure/a.jpg"),{"format_id":"sb1","fragments":[]}]})).is_none());
 }
 #[test]
 fn kotlin_ffmpeg_duration_progress_and_error_lines() {
@@ -137,9 +168,22 @@ fn kotlin_slideshow_duration_canvas_fade_arguments_and_names() {
     assert_eq!(args.iter().filter(|s| s.as_str() == "-i").count(), 4);
     assert!(args.contains(&"4.500".into()));
     assert!(args.contains(&"3:a:0".into()));
+    let input = args.iter().rposition(|arg| arg == "-i").unwrap();
+    assert_eq!(args[input + 1], "song.m4a");
+    assert_eq!(args[input - 2], "-stream_loop");
+    assert!(
+        args[args
+            .iter()
+            .position(|arg| arg == "-filter_complex")
+            .unwrap()
+            + 1]
+        .contains("concat=n=3")
+    );
+    assert!(args.contains(&"-shortest".into()) && args.contains(&"-progress".into()));
     assert!(args.contains(&"afade=t=out:st=11.500:d=2".into()));
     assert_eq!(args.last().unwrap(), "out.mp4");
     assert_eq!(slideshow_name("Drawing (+4 more)"), "Drawing (video).mp4");
+    assert_eq!(slideshow_name("Drawing"), "Drawing (video).mp4");
     assert_eq!(slideshow_name("a/b"), "a b (video).mp4");
     assert!(slideshow_command(&[], "a", "o", 2, 2, 3.0, false).is_err());
 }
@@ -148,19 +192,43 @@ fn kotlin_convert_targets_are_unique_complete_and_ordered() {
     let all = convert_targets();
     let ids: std::collections::HashSet<_> = all.iter().map(|t| &t.id).collect();
     assert_eq!(ids.len(), all.len());
+    assert_eq!(
+        all.iter()
+            .map(|t| (&t.label, &t.ext))
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        all.len()
+    );
     assert_eq!(all.iter().filter(|t| t.id.starts_with("a-")).count(), 10);
     for target in &all {
         let a = target.command("in", "out");
         assert!(a.contains(&"-nostdin".into()));
+        assert!(a.contains(&"-y".into()));
+        assert_eq!(a[a.iter().position(|arg| arg == "in").unwrap() - 1], "-i");
         assert!(a.contains(&"-progress".into()));
         assert_eq!(a.last().unwrap(), "out");
         if target.id.starts_with("a-") {
             assert!(!target.slow);
             assert!(a.contains(&"-vn".into()));
             assert!(a.contains(&"-map_metadata".into()));
+        } else if ["v-mkv", "v-mp4-copy"].contains(&target.id.as_str()) {
+            assert!(!target.slow);
+            assert!(a.contains(&"-c".into()) && a.contains(&"copy".into()));
+        } else {
+            assert!(target.slow);
         }
     }
     let flac = all.iter().find(|t| t.id == "a-flac").unwrap();
+    assert_eq!(conversion_name("Song", flac), "Song (FLAC).flac");
+    let mp3 = all
+        .iter()
+        .find(|t| t.id == "a-mp3-320")
+        .unwrap()
+        .command("in", "out");
+    assert_eq!(
+        mp3[mp3.iter().position(|arg| arg == "-b:a").unwrap() + 1],
+        "320k"
+    );
     assert_eq!(conversion_name("a/b:c*d", flac), "a b c d (FLAC).flac");
     assert_eq!(conversion_name(" ?? ", flac), "Converted (FLAC).flac");
     assert_eq!(all.iter().find(|t| t.id == "a-alac").unwrap().ext, "m4a");

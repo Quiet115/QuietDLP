@@ -7,7 +7,7 @@
   {"id":"language","titles":["Idioma","Language"],"keywords":["español inglés","spanish english"]},
   {"id":"notifications","titles":["Notificaciones","Notifications"],"keywords":["avisos","alerts"]}
  ],
- "queries":[["BATERIA",["battery"]],["bateria",["battery"]],["INGLES",["language"]],["móviles",["wifi"]],["battery",["battery"]],["theme",["palette"]],["alerts",["notifications"]],["datos wifi",["wifi"]],["datos bateria",[]],["zzz",[]],["",[]],["   ",[]],["ahorro",["battery"]]],
+ "queries":[["BATERIA",["battery"]],["bateria",["battery"]],["INGLES",["language"]],["móviles",["wifi"]],["battery",["battery"]],["theme",["palette"]],["alerts",["notifications"]],["datos wifi",["wifi"]],["datos bateria",[]],["zzz",[]],["",[]],["   ",[]],["ahorro",["battery"]],["energia",["battery"]]],
  "ranking":[{"id":"a","titles":["Other"],"keywords":["battery tips"]},{"id":"b","titles":["Battery"],"keywords":[""]}],
  "tabs":[{"id":"queue-wifi","titles":["Network"],"keywords":["wi-fi"]},{"id":"follow-wifi","titles":["Followed pages"],"keywords":["wi-fi"]}],
  "normalize":[["BATERÍA","bateria"],["İNGLES","ingles"],["á","a"],["का","का"],["a⃝","a⃝"]]

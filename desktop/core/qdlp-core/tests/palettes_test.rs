@@ -109,6 +109,7 @@ fn kotlin_custom_round_trip_legacy_and_explicit_limits() {
     let old = decode_custom(&vectors()["old"].to_string()).unwrap();
     assert_eq!(old.palettes[0].id, "c9");
     assert!(old.palettes[0].dark);
+    assert_eq!(old.palettes[0].name, "Old");
     assert!(decode_custom("nope").is_err());
     let d = decode_custom(
         &json!([{"id":"a","name":"A","bg":1,"surface":2,"accent":3,"accent2":4},{"id":"bad"}])
@@ -132,6 +133,15 @@ fn kotlin_system_pairs_and_windows_wallpaper_adaptation() {
     assert_eq!(normalize_id(Some("system")), "obsidian");
     assert_eq!(normalize_id(Some("wallpaper")), "obsidian");
     assert_eq!(normalize_id(Some("sky")), "sky");
+    assert_eq!(normalize_id(Some("c1")), "c1");
+    assert_eq!(
+        effective_id("sunset", false, false, "obsidian", "paper", &[]),
+        "sunset"
+    );
+    assert_eq!(
+        effective_id("sky", true, true, "missing", "paper", &[]),
+        "obsidian"
+    );
     assert_eq!(
         effective_id("sky", false, true, "obsidian", "paper", &[]),
         "sky"
