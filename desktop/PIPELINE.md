@@ -1,8 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 21:49 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 22:09 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+Control M5 22:09: corregido recorte vertical de estados, habilitado zoom de teclado y acotadas barras/navegación en poca altura; botones laterales conservan altura. 105 UI/33 nativas/sintaxis correctas; CSS final recompilado/PE/lint sin hallazgos y GUI ES 100→200→100 comprobados. Tab desplaza navegación y búsqueda, Detalles legible, filtro 1/7 y limpieza 7/7; nueve trabajos/siete vídeos/SHA y tres almacenes intactos, app cerrada. docs/evidence/M5-TEXTO-Y-ZOOM.md. No acredita escala Windows, ancho mínimo, Narrator, 5.000 filas ni M5 completo. Instalador fijo M2 c3d6a98 anterior a esta ficha intacto, pendiente de confirmación concreta de instalar. M3 único cerrado (1 de 9).
 
 Control M2/M9 21:49: instalador actual c3d6a98 limpio, 107.884.138 bytes/SHA 4bcce51d...25261ba, repetición estable idéntica y copia fija para ensayo. -Shell 324 Rust/33 nativas/105 UI/16 herramientas correcto; empaquetado inicial falló con Windows 623. Retomado en PC con herramienta oficial verificada; restauración desde compilador corrigió tres bytes de metadato tras fallo, repetición sin aviso ni diferencias. Preflight sin instalación/protocolo/accesos/autoinicio propios existentes, WebView2 disponible. docs/evidence/M2-INSTALADOR-PREPARADO.md. Confirmación concreta de instalar pedida a Sebas por política de acción Windows; uso general del PC autorizado. M2 abierto solo por instalación/desinstalación, E1 ya comprobado; M3 único cerrado (1 de 9).
 

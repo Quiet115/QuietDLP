@@ -1,0 +1,26 @@
+# M5 · Texto de estado y ampliación de interfaz
+
+Comprobado el 2026-11-18, 22:09 Bogotá. M5 sigue abierto; M3 es el único hito cerrado (1 de 9).
+
+La ventana real mostraba recorte vertical en las líneas de estado de las filas. El contenedor de título/estado/progreso ahora distribuye esos elementos en columna, con separación de 4 px e interlineado de 1,5. Conserva las filas virtualizadas de 88 px, la elipsis de títulos y el acceso al texto completo en Detalles.
+
+La ampliación de teclado estaba desactivada por defecto en Tauri para Windows. Se habilitó zoomHotkeysEnabled en la ventana principal, sin nuevos permisos IPC ni dependencias. Funciones explica Ctrl y +/− para ampliar/reducir y Ctrl+0 para restablecer, en EN/ES. Esta ficha prueba zoom del contenido WebView2; no acredita haber cambiado ni probado la escala de pantalla de Windows.
+
+Al ampliar al 200 % se reprodujeron otros dos fallos: la barra de descarga ocupaba casi todo el espacio y los botones laterales se comprimían hasta sacar texto fuera de sus bordes. En vistas de poca altura CSS, las barras de descarga e historial tienen altura acotada y desplazamiento; navegación y lista se desplazan independientemente. Los botones laterales conservan su altura natural. El foco de teclado desplaza cada zona hasta el control correspondiente.
+
+Recorrido ejecutado sobre el release SHA-256 `521bb534d21d7fffd164273bf9d11084f92af9e3c05166a5b6d08106e76e098c`, con datos sintéticos aislados y ventana de 1122 × 791 px físicos (cliente nominal 1120 × 760):
+
+- Al 100 %, dos filas pausadas muestran el estado completo y los controles de descarga mantienen sus etiquetas separadas.
+- Cinco pulsaciones de Ctrl+plus desde el tamaño inicial llevan al 200 %. Estados En pausa y Terminada · 100 % legibles; la lista conserva espacio disponible.
+- Desde Historial, Tab recorre Varios enlaces y Siguiendo. La navegación se desplaza para mostrar el botón enfocado con su texto dentro del borde. En la versión previa al último ajuste se comprobó además la apertura de Siguiendo con Enter; esa apertura no se repitió tras el ajuste de altura del botón.
+- El siguiente Tab y Enter abren Detalles del primer trabajo. El diálogo ampliado muestra título, estado, texto de ayuda y Cerrar sin recorte; Escape vuelve al historial. No se ocultaron ni borraron trabajos.
+- Buscar crash-test deja 1 de 7 tareas. Dos Tab alcanzan Limpiar búsqueda y desplazan la barra hasta el botón; Enter restaura 7 de 7. Ctrl+0 vuelve al tamaño original, comprobado visualmente.
+- Cierre normal: nueve trabajos y siete vídeos de 2.561.895 bytes/SHA idéntico al vídeo fuente. Ajustes, seguimiento y sesiones conservan exactamente sus bytes respecto a la evidencia E1. Sin procesos de la app al terminar.
+
+Validación: 105 pruebas UI, sintaxis JS y 33 pruebas nativas tras habilitar zoom; 105 UI repetidas tras el primer ajuste de barras. El último cambio exclusivo CSS (altura natural de botones) se comprobó mediante nueva compilación release, inspección PE correcta con timestamp cero, lint visual estático sin hallazgos en 16 archivos y el recorrido real anterior. No se añadieron pruebas que repitan declaraciones CSS. La suite completa anterior (324 Rust ordinarias/33 nativas/105 UI/16 herramientas) corresponde al producto previo; no se presenta como repetida en esta ficha visual. Persiste el aviso conocido de dependencia de actualizador aún sin integrar.
+
+Evidencias ignoradas: m5-row-text-check.log, m5-row-zoom-check.log, m5-row-zoom-final-check.log, m5-row-zoom-nav-check.log, m5-row-zoom-nav-pe.json, m5-row-zoom-nav-design-lint.json y m5-row-zoom-gui-proof.json. Inspección de la app de escritorio mediante Computer Use, sin inspector DOM de navegador ni modificación de ajustes de Windows.
+
+Pendientes: ancho mínimo de 800 px no confirmado (los intentos de redimensionar no dieron una medida fiable), Narrator, alto contraste y todas las paletas/modos, carga real de 5.000 filas y pruebas de rendimiento. No se probó en esta ficha una descarga activa con barra de progreso. Los controles avanzados aún requieren revisión conjunta a 200 %. No se declara completa la accesibilidad ni M5.
+
+El instalador fijo para el ensayo M2, fuente c3d6a98/SHA 4bcce51d…25261ba, permanece idéntico y no contiene esta ficha visual posterior. La instalación sigue esperando la confirmación concreta de Sebas; no hay permiso general del PC pendiente ni publicación realizada.
