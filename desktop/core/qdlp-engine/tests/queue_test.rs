@@ -581,8 +581,16 @@ async fn copying_a_history_path_rechecks_the_finished_file_without_changing_hist
     let original = root.join("original.media");
     fs::rename(&output.path, &original).unwrap();
     assert!(queue.verified_output_path(&id).is_err());
+    assert_eq!(
+        queue.reveal_output_file(&id).unwrap_err().to_string(),
+        "history_output_unavailable"
+    );
     fs::copy(&original, &output.path).unwrap();
     assert!(queue.verified_output_path(&id).is_err());
+    assert_eq!(
+        queue.reveal_output_file(&id).unwrap_err().to_string(),
+        "history_output_unavailable"
+    );
     assert_eq!(
         fs::read(&output.path).unwrap(),
         fs::read(&original).unwrap()

@@ -8,6 +8,8 @@ pub mod engine_schedule;
 #[cfg(windows)]
 pub mod engine_update;
 pub mod engines;
+#[cfg(windows)]
+mod explorer;
 pub mod follow_scheduler;
 pub mod following;
 pub mod gate;

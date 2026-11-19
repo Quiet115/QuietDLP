@@ -56,7 +56,7 @@ test('finished history details support hiding and restoring while preserving the
   assert.equal(f.get().output.path,'synthetic-output');assert.equal(dialog.removed,undefined);
 });
 
-test('copy path is offered for an app-owned completed output in both languages',async()=>{
+test('file actions are offered for an app-owned completed output in both languages',async()=>{
   for(const language of ['en','es']){
     const f=fixture(language,async()=>({notice:'outputPathCopied'}));
     f.set({...f.get(),state:'done',output:{created_by_app:true,path:'synthetic-output'}});
@@ -64,11 +64,14 @@ test('copy path is offered for an app-owned completed output in both languages',
     const dialog=f.dialogs[0];
     const copy=dialog.children[5].children.find(control=>control.attributes['data-action']==='copyOutputPath');
     assert.ok(copy?.textContent);
+    const reveal=dialog.children[5].children.find(control=>control.attributes['data-action']==='reveal_output_file');
+    assert.equal(reveal?.textContent,languages[language].reveal_output_file);
     await copy.click();
     assert.deepEqual(f.calls,[['copyOutputPath','one']]);
     assert.equal(dialog.children.at(-1).textContent,languages[language].outputPathCopied);
     f.set({...f.get(),output:null});f.controller.update();
     assert.ok(!dialog.children[5].children.includes(copy));
+    assert.ok(!dialog.children[5].children.includes(reveal));
   }
 });
 

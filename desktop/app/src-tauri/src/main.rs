@@ -73,6 +73,7 @@ fn main() {
             commands::enqueue_local,
             commands::reselect_local,
             commands::verified_output_path,
+            commands::reveal_output_file,
             commands::set_history_hidden,
             commands::pause,
             commands::cancel,

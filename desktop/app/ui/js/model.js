@@ -160,7 +160,7 @@ export function rowActions(item){
     if(!item.pending_publication&&item.state!=='canceled')actions.push('cancel');
   }
   if(!item.pending_publication){
-    if(item.state==='done'&&item.output?.created_by_app===true)actions.push('copyOutputPath');
+    if(item.state==='done'&&item.output?.created_by_app===true)actions.push('copyOutputPath','reveal_output_file');
     if(['done','failed','canceled'].includes(item.state))actions.push(item.history_hidden?'show_history_entry':'hide_history_entry');
   }
   return actions;

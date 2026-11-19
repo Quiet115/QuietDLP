@@ -448,8 +448,15 @@ impl Queue {
     /// Read-only lookup for copying a completed path. Ownership-sensitive file
     /// operations require their own retained handle and strong identity checks.
     pub fn verified_output_path(&self, id: &str) -> io::Result<PathBuf> {
-        let output = self
-            .0
+        let output = self.owned_completed_output(id)?;
+        if !output.matches()? {
+            return Err(io::Error::other("history_output_unavailable"));
+        }
+        Ok(output.path)
+    }
+
+    fn owned_completed_output(&self, id: &str) -> io::Result<OwnedOutput> {
+        self.0
             .items
             .lock()
             .map_err(|_| io::Error::other("queue unavailable"))?
@@ -460,11 +467,25 @@ impl Queue {
             .and_then(|item| item.output.as_ref())
             .filter(|output| output.created_by_app)
             .cloned()
-            .ok_or_else(|| io::Error::other("history_output_unavailable"))?;
-        if !output.matches()? {
-            return Err(io::Error::other("history_output_unavailable"));
-        }
-        Ok(output.path)
+            .ok_or_else(|| io::Error::other("history_output_unavailable"))
+    }
+
+    #[cfg(windows)]
+    pub fn reveal_output_file(&self, id: &str) -> io::Result<()> {
+        let unavailable = || io::Error::other("history_output_unavailable");
+        let output = self.owned_completed_output(id)?;
+        let parent = output.path.parent().ok_or_else(unavailable)?;
+        let _directory = crate::storage::lock_directory(parent).map_err(|_| unavailable())?;
+        let _file = output
+            .open_strong_match()
+            .map_err(|_| unavailable())?
+            .ok_or_else(unavailable)?;
+        crate::explorer::select_file(&output.path)
+    }
+
+    #[cfg(not(windows))]
+    pub fn reveal_output_file(&self, _id: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
     }
 
     pub fn follow_new_entries(

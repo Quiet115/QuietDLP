@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 15:46 Bogotá. «Mostrar en el Explorador» abrió la carpeta aislada y dejó seleccionado el vídeo correcto. Se rechazaron en pruebas el archivo ausente y el sustituto de bytes idénticos. Batería completa de 538 pruebas correcta tras corregir un fallo intermitente del arnés. Evidencia `docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md`. Quedan abrir el archivo, Papelera, las rutas largas y de red en el Explorador y el pegado real de una ruta copiada. M4 sigue abierto.
+
 - Control 12:56 Bogotá. El aviso oficial de WebView2 1.0.3800.47 está guardado por huella y se incluye en la receta de recursos del instalador. La prueba del recurso y las 538 pruebas de la batería completa pasaron. Quedan el cotejo de la DLL con el SDK y comprobar el recurso dentro del paquete final. Evidencia `docs/evidence/M8-AVISOS-WINDOWS.md`. M1 y M8 siguen abiertos.
 
 - Control 12:49 Bogotá. Detalles del historial permite copiar la ruta de una salida terminada verificada. Pasaron 537 pruebas, formato, Clippy y release/PE. La ventana española mostró la acción y el aviso al apartar el vídeo sintético. Se restauró el vídeo con SHA idéntico. La escritura positiva pasó con portapapeles simulado y falta verificar el pegado real. Apertura, Explorador y Papelera quedan pendientes. Evidencia `docs/evidence/M4-COPIAR-RUTA-HISTORIAL.md`. En M1/V2 se midió la copia instalada más seis procesos WebView2 y se registraron 139,50 MiB de conjunto de trabajo agregado en una muestra. En el ajuste del motor también se verificó el uso de Espacio. M2 espera la prueba manual. M3 único cerrado.

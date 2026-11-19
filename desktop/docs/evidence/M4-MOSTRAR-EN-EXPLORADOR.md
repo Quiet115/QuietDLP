@@ -1,0 +1,9 @@
+# M4 · Mostrar el archivo en el Explorador
+
+2026-11-19. Desde Detalles, la acción usa el identificador del trabajo para recuperar una salida terminada y registrada como propia. Antes de abrir el Explorador, mantiene abiertos el archivo y su carpeta y comprueba identidad, tamaño y SHA-256. Un archivo ausente, reemplazado o sin identidad fuerte devuelve un aviso. La copia de una ruta conserva su política de solo lectura. La selección usa `SHParseDisplayName` y `SHOpenFolderAndSelectItems` sin pasar la ruta a un intérprete. [Referencia de Microsoft](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenfolderandselectitems).
+
+La prueba de cola rechazó tanto el archivo ausente como su sustituto de bytes idénticos. La prueba de interfaz comprobó que el botón aparece en español e inglés cuando existe una salida propia terminada. `tools/check.ps1 -Shell` pasó con 370 pruebas Rust ordinarias, 38 nativas, 110 de interfaz y 20 de herramientas, formato, Clippy, compilación e inspección PE. Log `spikes/evidence/m4-reveal-output-final.log`.
+
+En Windows, desde el Historial de `test-data/local-consent-gui-20261119`, la acción abrió el Explorador en `outputs` con un elemento seleccionado, el vídeo sintético `local-consent [local-consent].mp4`. La huella del archivo coincidió con la fuente. Quedan por verificar las rutas largas y de red en el Explorador. Abrir el archivo y enviarlo a la Papelera son tareas pendientes.
+
+La primera batería encontró una prueba intermitente del ejecutable sintético. Cerrar su tubería de salida reprodujo un pánico que podía aparecer como un diagnóstico espurio. El arnés ahora trata el cierre esperado de la tubería sin emitir ese diagnóstico. El ensayo directo terminó con código cero y cero diagnósticos. Pasaron las nueve pruebas de proceso y la batería completa. El cambio del arnés está en `1ac9727`.
