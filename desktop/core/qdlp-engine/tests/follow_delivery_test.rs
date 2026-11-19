@@ -62,6 +62,108 @@ fn group_entries(first: usize, count: usize) -> Vec<GroupEntry> {
         .collect()
 }
 #[tokio::test]
+async fn only_selected_pending_entries_are_admitted_in_source_order_and_unadvertised_links_are_rejected()
+ {
+    let root = common::directory("follow-selected-delivery");
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    store.add(page(), &[]).unwrap();
+    let listed = entries(0, 501);
+    store.discover("subscription-1", &listed, 1000).unwrap();
+    let first = store.pending_page("subscription-1", 0, 100).unwrap();
+    assert_eq!(first.total, 501);
+    assert_eq!(first.entries.len(), 100);
+    assert_eq!(first.entries[0], listed[0]);
+    let last = store.pending_page("subscription-1", 500, 100).unwrap();
+    assert_eq!(last.entries, [listed[500].clone()]);
+    assert!(store.pending_page("subscription-1", 0, 101).is_err());
+    let before = store.get("subscription-1").unwrap();
+    for urls in [
+        vec![],
+        vec!["https://fixture.invalid/unadvertised".into()],
+        vec![listed[0].url.clone(), listed[0].url.clone()],
+    ] {
+        assert!(
+            store
+                .deliver_selected("subscription-1", &urls, &queue, &Settings::default())
+                .is_err()
+        );
+        assert!(queue.items().is_empty());
+        assert_eq!(store.get("subscription-1").unwrap(), before);
+    }
+    let selected = vec![listed[500].url.clone(), listed[2].url.clone()];
+    let delivered = store
+        .deliver_selected("subscription-1", &selected, &queue, &Settings::default())
+        .unwrap();
+    assert_eq!(delivered.ids.len(), 2);
+    assert_eq!(delivered.pending_remaining, 499);
+    let jobs = queue.items();
+    assert_eq!(
+        jobs.iter()
+            .find(|item| item.group.as_ref().unwrap().index == 0)
+            .unwrap()
+            .url,
+        listed[2].url
+    );
+    assert!(jobs.iter().all(|item| selected.contains(&item.url)));
+    let saved = store.get("subscription-1").unwrap();
+    assert_eq!(saved.seen_count, 2);
+    assert_eq!(saved.page.counter, 2);
+    assert_eq!(saved.page.pending.len(), 499);
+    assert!(
+        store
+            .deliver_selected("subscription-1", &selected, &queue, &Settings::default())
+            .is_err()
+    );
+    assert_eq!(queue.items().len(), 2);
+    queue.shutdown_checked().await.unwrap();
+    assert_eq!(
+        FollowStore::open(&root.join("follow"))
+            .unwrap()
+            .get("subscription-1")
+            .unwrap(),
+        saved
+    );
+}
+#[tokio::test]
+async fn a_selected_delivery_reconciles_failed_confirmation_without_accepting_the_unselected_entry()
+{
+    let root = common::directory("follow-selected-reconcile");
+    let queue = open_queue(&root);
+    let state = root.join("follow");
+    let store = FollowStore::open(&state).unwrap();
+    store.add(page(), &[]).unwrap();
+    let listed = entries(0, 3);
+    store.discover("subscription-1", &listed, 1000).unwrap();
+    fs::rename(state.join("follows.bak"), state.join("held-backup")).unwrap();
+    fs::create_dir(state.join("follows.bak")).unwrap();
+    let selected = vec![listed[0].url.clone(), listed[2].url.clone()];
+    let first = store
+        .deliver_selected("subscription-1", &selected, &queue, &Settings::default())
+        .unwrap();
+    assert!(first.acknowledgment_pending);
+    assert_eq!(first.pending_remaining, 3);
+    assert_eq!(queue.items().len(), 2);
+    queue.shutdown_checked().await.unwrap();
+    fs::remove_dir(state.join("follows.bak")).unwrap();
+    fs::rename(state.join("held-backup"), state.join("follows.bak")).unwrap();
+    let store = FollowStore::open(&state).unwrap();
+    let queue = open_queue(&root);
+    let second = store
+        .deliver_selected("subscription-1", &selected, &queue, &Settings::default())
+        .unwrap();
+    assert_eq!(first.ids, second.ids);
+    assert!(!second.acknowledgment_pending);
+    assert_eq!(second.pending_remaining, 1);
+    assert_eq!(
+        store.get("subscription-1").unwrap().page.pending,
+        [listed[1].clone()]
+    );
+    assert_eq!(store.get("subscription-1").unwrap().page.counter, 2);
+    assert_eq!(queue.items().len(), 2);
+    queue.shutdown_checked().await.unwrap();
+}
+#[tokio::test]
 async fn a_quality_edit_affects_only_entries_not_previously_admitted_to_the_queue() {
     let root = common::directory("follow-quality-delivery");
     let queue = open_queue(&root);

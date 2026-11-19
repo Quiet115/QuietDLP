@@ -1,7 +1,9 @@
+import {createFollowPending} from './follow-pending.js';
 export function createFollowing({el,button,label,select,t,getModes,getLanguage=()=> 'en',request,requestRender,schedule=setTimeout,unschedule=clearTimeout}){
   let visible=false,view=null,generation=0,timer=null,refreshing=false,busy=false,loaded=false,error=null,notice=null;
   let url='',mode='best_video',days='1',data={pages:[],service:{},network_wait:null},limit=50;
   const intervals=new Map(),qualities=new Map();
+  const pending=createFollowPending({el,button,t,request,requestRender,onBack:id=>{if(visible){requestRender();view?.targets['review:'+id]?.focus();}}});
   const matches=(a,b)=>a?.kind===b?.kind&&(a?.height??0)===(b?.height??0)&&(a?.audio_format??'m4a')===(b?.audio_format??'m4a')&&(a?.audio_bitrate??0)===(b?.audio_bitrate??0);
   const message=key=>{const text=t(key);return text&&text!==key?text:t('unknownError');};
   async function call(command,args){try{return await request(command,args)??{error:'unknownError'};}catch{return {error:'unknownError'};}}
@@ -37,9 +39,10 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
     busy=false;
     if(visible&&epoch===generation){requestRender();await refresh();if(visible&&epoch===generation)view?.targets[command==='follow_page'?'source':command+':'+args.id]?.focus({preventScroll:true});}
   }
-  function hide(){if(!visible)return;visible=false;view=null;generation++;if(timer){unschedule(timer);timer=null;}error=null;notice=null;}
+  function hide(){if(!visible)return;visible=false;view=null;generation++;pending.hide();if(timer){unschedule(timer);timer=null;}error=null;notice=null;}
   function render(target){
     const first=!visible;visible=true;const current={targets:{}};view=current;
+    if(pending.active()){pending.render(target);later();return;}
     const modes=getModes().filter(option=>option.quality&&option.quality.kind!=='photo');
     if(!modes.some(option=>option.id===mode))mode=modes[0]?.id??'best_video';
     const source=el('input',{id:'follow-url',type:'url',value:url,maxlength:8192,disabled:busy,autocomplete:'off',spellcheck:'false',oninput:event=>{url=event.target.value;add.disabled=busy||!url.trim();}});
@@ -73,6 +76,8 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
       ]);
       const check=button(t('followCheck'),()=>run(current,'check_followed_page',{id:page.id},'followChecked'),{disabled:busy,id:'follow-check-'+page.id});
       const release=button(t('followRelease'),()=>run(current,'release_follow_pending',{id:page.id},'followReleased'),{disabled:busy||!page.pending_count,id:'follow-release-'+page.id});
+      const review=button(t('followReviewPending'),()=>{if(current!==view||busy)return;return pending.open(page);},{disabled:busy||!page.pending_count,id:'follow-review-'+page.id});
+      current.targets['review:'+page.id]=review;
       current.targets['check_followed_page:'+page.id]=check;
       current.targets['release_follow_pending:'+page.id]=check;
       const savedMode=modes.find(option=>matches(option.quality,page.quality));
@@ -90,7 +95,7 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
         el('p',{text:page.last_check?t('followLastCheck').replace('{time}',new Date(page.last_check).toLocaleString(getLanguage())):t('followNotChecked')}),
         ...(page.overflow?[el('p',{role:'status',text:t('followOverflow')})]:[]),
         ...(page.last_error?[el('p',{role:'alert',text:message(page.last_error)})]:[]),
-        options,qualityForm,el('p',{text:t('followQualityHelp')}),el('div',{class:'actions'},[check,release]),
+        options,qualityForm,el('p',{text:t('followQualityHelp')}),el('div',{class:'actions'},[check,review,release]),
       ]);
       content.append(row);
     }

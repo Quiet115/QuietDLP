@@ -186,6 +186,12 @@ pub struct FollowDelivery {
     pub pending_remaining: usize,
     pub overflow: bool,
 }
+#[derive(Debug, Serialize)]
+pub struct PendingPage {
+    pub offset: usize,
+    pub total: usize,
+    pub entries: Vec<PlaylistEntry>,
+}
 pub struct FollowStore {
     store: AtomicStore,
     book: Mutex<Book>,
@@ -229,6 +235,29 @@ impl FollowStore {
             .find(|record| record.page.id == id)
             .map(Record::snapshot)
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))
+    }
+    pub fn pending_page(&self, id: &str, offset: usize, limit: usize) -> io::Result<PendingPage> {
+        if !(1..=100).contains(&limit) {
+            return Err(io::Error::other("invalid_follow_selection"));
+        }
+        let current = self
+            .book
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?;
+        let record = current
+            .records
+            .iter()
+            .find(|record| record.page.id == id)
+            .ok_or_else(|| io::Error::other("follow_not_found"))?;
+        let total = record.page.pending.len();
+        if offset > total {
+            return Err(io::Error::other("follow_selection_expired"));
+        }
+        Ok(PendingPage {
+            offset,
+            total,
+            entries: record.page.pending[offset..offset.saturating_add(limit).min(total)].to_vec(),
+        })
     }
     fn change(
         &self,
@@ -481,9 +510,53 @@ impl FollowStore {
         queue: &crate::queue::Queue,
         settings: &qdlp_core::settings::Settings,
     ) -> io::Result<FollowDelivery> {
+        self.deliver(id, None, queue, settings)
+    }
+    pub fn deliver_selected(
+        &self,
+        id: &str,
+        urls: &[String],
+        queue: &crate::queue::Queue,
+        settings: &qdlp_core::settings::Settings,
+    ) -> io::Result<FollowDelivery> {
+        self.deliver(id, Some(urls), queue, settings)
+    }
+    fn deliver(
+        &self,
+        id: &str,
+        selected: Option<&[String]>,
+        queue: &crate::queue::Queue,
+        settings: &qdlp_core::settings::Settings,
+    ) -> io::Result<FollowDelivery> {
         let snapshot = self.get(id)?;
         if snapshot.page.engine == qdlp_core::follow::FollowEngine::Gallery {
             return Err(io::Error::other("follow_photo_engine_required"));
+        }
+        let selected = selected
+            .map(|urls| {
+                let unique: BTreeSet<_> = urls.iter().collect();
+                if urls.is_empty() || urls.len() > 1000 || unique.len() != urls.len() {
+                    return Err(io::Error::other("invalid_follow_selection"));
+                }
+                Ok(unique)
+            })
+            .transpose()?;
+        let chosen: Vec<_> = snapshot
+            .page
+            .pending
+            .iter()
+            .filter(|entry| {
+                selected
+                    .as_ref()
+                    .is_none_or(|urls| urls.contains(&entry.url))
+            })
+            .take(1000)
+            .collect();
+        if selected
+            .as_ref()
+            .is_some_and(|urls| urls.len() != chosen.len())
+        {
+            return Err(io::Error::other("follow_selection_expired"));
         }
         if snapshot.page.pending.is_empty() {
             return Ok(FollowDelivery {
@@ -496,18 +569,9 @@ impl FollowStore {
         }
         // The queue's explicit batch limit is 1000. Report the remainder instead of
         // silently discarding it; later calls continue from the same durable page.
-        let urls: Vec<_> = snapshot
-            .page
-            .pending
+        let urls: Vec<_> = chosen.iter().map(|e| e.url.clone()).collect();
+        let entries = chosen
             .iter()
-            .take(1000)
-            .map(|e| e.url.clone())
-            .collect();
-        let entries = snapshot
-            .page
-            .pending
-            .iter()
-            .take(1000)
             .map(|entry| crate::queue::GroupEntry {
                 url: entry.url.clone(),
                 title: entry.title.clone(),

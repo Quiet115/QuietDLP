@@ -51,6 +51,8 @@ pub fn safe_error(error: impl std::fmt::Display) -> String {
     if [
         "invalid_url",
         "invalid_follow_request",
+        "invalid_follow_selection",
+        "follow_selection_expired",
         "follow_already_exists",
         "follow_source_limit",
         "follow_source_empty",

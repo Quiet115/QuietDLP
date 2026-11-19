@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 19:52 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 20:10 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -24,6 +24,8 @@ Control M4 16:50: almacén de cookies importadas con DPAPI/AtomicStore, validaci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control M4 20:10: pendientes paginados (100) y selección explícita (hasta 1.000), validada contra el almacén, en orden de fuente; resto intacto, reintento idempotente. -Shell 316 Rust/33 nativas/98 UI/16 herramientas correcto; ajustes finales de foco/aviso pasaron 99 UI/sintaxis/release/PE. GUI ES: seleccionar una de 501, paginar y volver por teclado sin guardar; confirmar crea solo un Done a 1080p/SHA idéntico, deja 500 pendientes, contador tres y resto de archivos intactos. Cierre sin reescribir almacenes; servidor/instancia cerrados. docs/evidence/M4-SELECCION-PENDIENTES.md. M3 único cerrado (1 de 9), M4 principal; siguiente Nuevo de descargas seguidas, retirada segura y resto del motor.
 
 Control M4 19:52: calidad de página seguida editable por preset y confirmación, conserva resto de estado y trabajos ya admitidos; fallo/no-op/reapertura/entrega y foco probados. -Shell 314 Rust/33 nativas/93 UI/16 herramientas/release/PE correctos. GUI ES: 1080p no se guarda al elegir, Tab+Enter confirma y foco vuelve al selector; 501 pendientes/contador/intervalo conservados, cola y sesiones sin cambios. docs/evidence/M4-CALIDAD-SEGUIDOS.md. M3 único cerrado (1 de 9), M4 principal. Siguiente: revisión paginada y selección de pendientes; siguen retirada/Nuevo/Gallery y resto de M4.
 

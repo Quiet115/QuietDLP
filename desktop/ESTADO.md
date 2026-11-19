@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 19:52 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 20:10 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 20:10: pendientes paginados (100) y selección explícita (hasta 1.000), validada contra el almacén, en orden de fuente; resto intacto, reintento idempotente. -Shell 316 Rust/33 nativas/98 UI/16 herramientas correcto; ajustes finales de foco/aviso pasaron 99 UI/sintaxis/release/PE. GUI ES: seleccionar una de 501, paginar y volver por teclado sin guardar; confirmar crea solo un Done a 1080p/SHA idéntico, deja 500 pendientes, contador tres y resto de archivos intactos. Cierre sin reescribir almacenes; servidor/instancia cerrados. docs/evidence/M4-SELECCION-PENDIENTES.md. M3 único cerrado (1 de 9), M4 principal; siguiente Nuevo de descargas seguidas, retirada segura y resto del motor.
 
 - Control M4 19:52: calidad de página seguida editable por preset y confirmación, conserva resto de estado y trabajos ya admitidos; fallo/no-op/reapertura/entrega y foco probados. -Shell 314 Rust/33 nativas/93 UI/16 herramientas/release/PE correctos. GUI ES: 1080p no se guarda al elegir, Tab+Enter confirma y foco vuelve al selector; 501 pendientes/contador/intervalo conservados, cola y sesiones sin cambios. docs/evidence/M4-CALIDAD-SEGUIDOS.md. M3 único cerrado (1 de 9), M4 principal. Siguiente: revisión paginada y selección de pendientes; siguen retirada/Nuevo/Gallery y resto de M4.
 

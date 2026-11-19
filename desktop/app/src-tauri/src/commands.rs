@@ -200,6 +200,40 @@ pub async fn set_follow_interval(
         .await
 }
 #[tauri::command]
+pub fn follow_pending_page(
+    window: tauri::WebviewWindow,
+    id: String,
+    offset: usize,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::following::PendingPage, String> {
+    crate::access::require_main(&window)?;
+    state
+        .ready()?
+        .follows
+        .pending_page(&id, offset, 100)
+        .map_err(crate::follow_controls::safe_error)
+}
+#[tauri::command]
+pub async fn release_follow_selection(
+    window: tauri::WebviewWindow,
+    id: String,
+    urls: Vec<String>,
+    state: tauri::State<'_, Application>,
+) -> Result<serde_json::Value, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let settings = state
+        .settings
+        .lock()
+        .map_err(|_| "follow_action_failed")?
+        .clone();
+    state.follow_worker.while_open(async{
+        state.integrity.ensure().await?;
+        let result=state.follows.deliver_selected(&id,&urls,&state.queue,&settings).map_err(crate::follow_controls::safe_error)?;
+        Ok(serde_json::json!({"accepted":result.ids.len(),"remaining":result.pending_remaining,"warning":if result.acknowledgment_pending{Some("follow_ack_pending")}else{result.queue_warning}}))
+    }).await
+}
+#[tauri::command]
 pub async fn release_follow_pending(
     window: tauri::WebviewWindow,
     id: String,
