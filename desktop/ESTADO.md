@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 22:25 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 22:28 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M1/V5 22:28: cookies.txt sintético hacia yt-dlp fijado, mediante ManagedProcess/Job Object y dos servidores loopback. Cuatro casos correctos: sin cookie rechaza/ninguna salida; importada permite; ruta distinta sin cookies; redirección a otro anfitrión sin fuga. Tres vídeos/SHA idénticos; sin perfiles/cookies reales, cero procesos propios. Intentos restringidos fallaron con socket 10013 y se conservaron; ejecución PC correcta. docs/evidence/V5-COOKIES-LOCALES.md. Solo camino 1 de V5, no integración M4 ni cierre de M1; ventana/perfiles de prueba y entrega desde DPAPI pendientes. Producto intacto, sin suite completa repetida. Desinstalación M2 autorizada bloqueada por herramienta, retirada manual pendiente; M3 único cerrado (1 de 9).
 
 - Control M2 22:25: Sebas confirmó desinstalar conservando datos. Preflight repetido correcto (archivos/destino/protocolo/cola intactos, cero procesos/autoinicio), pero Computer Use bloqueó abrir uninstall.exe con «product policy blocks this app». No es rechazo de aprobación automática ni falta de autorización; no se borró nada ni se intentó otra vía. Retirada manual solicitada a Sebas; verificación posterior pendiente. M2 abierto por este ensayo, M3 único cerrado (1 de 9).
 
