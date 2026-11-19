@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 22:09 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 22:21 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M2 22:21: Sebas confirmó instalación; paquete fijo c3d6a98 instalado correctamente en test-data/installed-m2-20261118, sin autoabrir ni acceso de escritorio. Ejecutable/motores/cargador/licencias/SHA y registro propio verificados. Copia instalada con perfil sintético descarga un vídeo local al mismo ID tras corregir contexto del servidor; Done/100 %, fuente idéntica, diez trabajos/ocho vídeos y tres almacenes intactos. App/servidor cerrados. docs/evidence/M2-INSTALACION-REAL.md. Falta solo desinstalación con datos conservados: confirmación concreta ya pedida según política Windows; M2 abierto, M3 único cerrado (1 de 9).
 
 - Control M5 22:09: corregido recorte vertical de estados, habilitado zoom de teclado y acotadas barras/navegación en poca altura; botones laterales conservan altura. 105 UI/33 nativas/sintaxis correctas; CSS final recompilado/PE/lint sin hallazgos y GUI ES 100→200→100 comprobados. Tab desplaza navegación y búsqueda, Detalles legible, filtro 1/7 y limpieza 7/7; nueve trabajos/siete vídeos/SHA y tres almacenes intactos, app cerrada. docs/evidence/M5-TEXTO-Y-ZOOM.md. No acredita escala Windows, ancho mínimo, Narrator, 5.000 filas ni M5 completo. Instalador fijo M2 c3d6a98 anterior a esta ficha intacto, pendiente de confirmación concreta de instalar. M3 único cerrado (1 de 9).
 

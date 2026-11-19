@@ -1,0 +1,21 @@
+# M2 · Instalación real en carpeta de pruebas
+
+2026-11-18, 22:21 Bogotá. Sebas confirmó explícitamente instalar la copia de prueba en test-data/installed-m2-20261118. Instalación y ejecución completadas; desinstalación todavía no ejecutada. M2 abierto, M3 único cerrado.
+
+Se usó la copia fija QuietDLP-M2-c3d6a98-setup.exe: fuente limpia c3d6a98, versión 0.1.0 x64, 107.884.138 bytes/SHA-256 4bcce51d1d9024b6fa7c118ec867dcbecbf5f2524f23d11c90c8bc33025261ba. No incluye la ficha visual posterior fcc3080.
+
+Inmediatamente antes de instalar se repitieron las comprobaciones de SHA, destino inexistente y ausencia de registros/accesos/autoinicio propios. El asistente NSIS mostró instalación completada correctamente. Antes de Finish se desmarcaron Run QuietDLP y Create desktop shortcut, comprobado en pantalla; no se abrió el perfil habitual ni se creó acceso de escritorio. WebView2 ya estaba disponible, sin instalación adicional solicitada.
+
+Comprobaciones ejecutadas:
+
+- El ejecutable instalado tiene SHA 21604c545a6dea1853b1b57a25a86000133eadf738f6477b6414a85c04341b59, correspondiente al marcador NSS documentado durante el empaquetado, frente a UNK en el artefacto compilado. Inspección PE correcta, timestamp cero.
+- Los cinco motores coinciden con spec/engines.json. WebView2Loader.dll y las tres licencias/avisos coinciden con sus entradas de empaquetado. Se generó uninstall.exe.
+- Registro por usuario: versión 0.1.0 y destino previsto. NSIS guarda InstallLocation entre comillas; la primera aserción estricta lo rechazó, se leyó el valor y se normalizó antes de comprobarlo. No fue un fallo de instalación ni se modificó el registro para corregirlo.
+- Protocolo quietdlp con propietario app.quietdlp.desktop y comando exacto del ejecutable instalado con --protocol "%1"; acceso en Inicio presente, escritorio/autoinicio ausentes. Se verificó el registro sin invocar el protocolo, porque esa invocación usaría el perfil habitual.
+- Apertura mediante wrapper propio con --data-dir gui-authorized-20261118-a. Cola previa y datos ES disponibles. Los procesos del descargador procedían de engines/yt-dlp.exe dentro de la carpeta instalada.
+- Nueva descarga del vídeo generado en 127.0.0.1:60429/installed-test.mp4, trabajo 18e95412bbfe61d0-1. La primera instancia del servidor local, en el entorno restringido, no recibió solicitudes y la app mostró espera/reintento de conexión. Se detuvo ese servidor, se conservó su registro vacío y se abrió el mismo servidor/puerto desde el entorno del PC. La misma tarea terminó automáticamente, sin nuevo ID ni reenvío manual: dos GET observados y Done/100 %.
+- Salida installed-test [installed-test].mp4: 2.561.895 bytes/SHA 299b61f0448f467a286341412c8aac9ed31ae0101b15b7fa05892b1fcacb43b2, idéntica a la fuente. Historial real mostró 8 de 8 tareas terminadas. Diez trabajos en total, incluidas dos pausas anteriores; ocho vídeos con el mismo SHA. Ajustes, seguimiento y sesiones conservan sus bytes anteriores. App cerrada y servidor detenido.
+
+Evidencias ignoradas: m2-install-confirmed-preflight.json, m2-installed-files.json, m2-installed-pe.json, m2-installed-registry.json, m2-installed-processes.json, m2-installed-server-isolated-no-requests.json, m2-installed-server.json y m2-installed-gui-proof.json. No se repitió la suite de producto: el paquete es el mismo artefacto verificado en M2-INSTALADOR-PREPARADO, con 324 Rust ordinarias/33 nativas/105 UI/16 herramientas.
+
+Se pidió confirmación para desinstalar únicamente esta copia, conservar todos los datos y dejar desmarcada la opción de borrar datos. La política de computer-use exige confirmación al retirar archivos mediante interfaz; el permiso general del PC sigue vigente. Hasta completar esa acción y comprobar archivos/registro/datos, no se cierra M2. No es una prueba de actualización desde otra versión, firma real, entorno limpio ni publicación.
