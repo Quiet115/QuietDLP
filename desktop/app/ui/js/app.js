@@ -9,11 +9,12 @@ import {createJobDetails} from './job-details.js';
 import {createShutdown} from './shutdown.js';
 import {createSessions} from './sessions.js';
 import {createFollowing} from './following.js';
+import {rowStateText,createFollowSummary} from './model.js';
 import {audioOptionsView} from './model.js';
 import {audioOptionsForMode,simpleAudioId,videoHeightForChoices} from './model.js';
 import {trimRequest} from './model.js';
 import {videoProcessingRequest,subtitleTracksView} from './model.js';
-import {rowStatusKey,initialQuality,processingPreferences,processingRequest,createFilenamePreview} from './model.js';
+import {initialQuality,processingPreferences,processingRequest,createFilenamePreview} from './model.js';
 import {qualityForLink,appliedRememberedQuality,downloadModesView,videoHeightForMode,filterHistory,historyChangeAffectsView} from './model.js';
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
@@ -24,6 +25,7 @@ let subtitleMode='off',subtitleCodes=[],embedChapters=false;
 let filenameEnabled=false,filenamePattern='{title}',filenamePresets=[],filenamePreview=null;
 let downloadsView=null,queueSequence=-1,refreshingQueue=false;
 let historyQuery='',historySearchView=null,showHiddenHistory=false;
+let followPagesWithNew=null;
 const downloadOptionsOpen={queue:true};
 let startupError=null;
 let incomingPending=[],incomingError=null,incomingSequence=-1,readingIncoming=false,incomingAgain=false,incomingAcknowledgements=0,submitting=false;
@@ -31,6 +33,13 @@ const rowModels=new WeakMap();
 const root=document.querySelector('#app'),status=document.querySelector('#status');
 const announcements=document.createElement('div');announcements.className='sr-only';announcements.setAttribute('role','status');announcements.setAttribute('aria-live','polite');announcements.setAttribute('aria-atomic','true');document.body.append(announcements);
 const t=key=>(languages[settings.language]??languages.en)[key]??languages.en[key]??key;
+function updateFollowNavigation(){
+  const nav=document.querySelector('#nav-following');if(!nav)return;
+  const caption=followPagesWithNew===null?t('followNavUnavailable'):followPagesWithNew>0?t('followNavCount').replace('{count}',followPagesWithNew):t('following');
+  const description=followPagesWithNew===null?t('followCountUnavailable'):followPagesWithNew>0?t('followNewPagesCount').replace('{count}',followPagesWithNew):t('following');
+  nav.textContent=caption;nav.setAttribute('aria-label',description);nav.title=description;
+}
+const followSummary=createFollowSummary(async()=>{try{return {value:await invoke('followed_pages')};}catch{return {error:'follow_action_failed'};}},count=>{followPagesWithNew=count;updateFollowNavigation();},()=>{followPagesWithNew=null;updateFollowNavigation();});
 const feedback=createFeedback({el,button:(...args)=>button(...args),label,t,getLanguage:()=>settings.language,
   announce:text=>status.textContent=text,
   prepare:async kind=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke('prepare_feedback',{kind})};}catch(error){const key=String(error);return {error:Object.hasOwn(languages.en,key)?key:'unknownError'};}},
@@ -234,6 +243,7 @@ function renderApp(){feedback.hide();groups.hide();downloadsView?.observer.disco
   if(incomingPending.length||incomingError){const notice=el('section',{class:'incoming'},[el('p',{text:t('incomingCount').replace('{count}',incomingPending.length)})]);if(incomingPending.length)notice.append(button(t('useNextLink'),()=>{if(!link.trim()){link=incomingPending[0];applyQualityDefaults();render();}},{id:'next-incoming',disabled:Boolean(link.trim())||submitting||incomingAcknowledgements>0}));if(incomingError)notice.append(el('p',{role:'status',text:t(incomingError)}),button(t('close'),()=>acknowledgeIncoming(null),{disabled:incomingAcknowledgements>0}));root.append(notice);}
   if(page==='history')root.append(historySearchControls(main));
   root.append(el('div',{class:'workspace'},[nav,main]));
+  updateFollowNavigation();
   if(page==='settings'){renderSettings(main);return;}
   if(page==='groups'){groups.render(main);return;}
   if(page==='convert'){conversion.render(main);return;}
@@ -264,7 +274,7 @@ function renderDownloads(main){
   view.observer=new ResizeObserver(view.draw);view.observer.observe(main);downloadsView=view;main.onscroll=view.draw;main.scrollTop=scrollTop;view.draw();
 }
 function empty(title,help){return el('section',{class:'empty'},[el('h2',{text:t(title)}),el('p',{text:t(help)})]);}
-function rowState(item){return t(rowStatusKey(item))+(item.progress?' · '+Math.round(item.progress)+'%':'')+(item.history_hidden?' · '+t('historyEntryHidden'):'');}
+function rowState(item){return rowStateText(item,t);}
 function row(item){
   const title=el('div',{class:'title',text:item.title,title:item.title});
   const text=el('div',{},[title,el('p',{'data-role':'state',text:rowState(item)})]);
@@ -274,9 +284,9 @@ function row(item){
   rowModels.set(article,item);return article;
 }
 function updateQueueView(previous=null,item=null){if(shutdown.active())return;if(page==='queue'||(page==='history'&&historyChangeAffectsView(previous,item)))renderDownloads(document.querySelector('main'));jobDetails.update();}
-function receiveSnapshot(snapshot){shutdown.accept(snapshot.following?.shutdown);const current={sequence:queueSequence,items};const next=applyQueueSnapshot(current,snapshot);if(next!==current){queueSequence=next.sequence;items=next.items;updateQueueView();}}
+function receiveSnapshot(snapshot){shutdown.accept(snapshot.following?.shutdown);const current={sequence:queueSequence,items};const next=applyQueueSnapshot(current,snapshot);if(next!==current){queueSequence=next.sequence;items=next.items;updateQueueView();}if(invoke&&!shutdown.active())void followSummary.refresh();}
 async function refreshQueue(){if(refreshingQueue)return;refreshingQueue=true;const snapshot=await action('snapshot');refreshingQueue=false;if(snapshot)receiveSnapshot(snapshot);}
-function receiveChange(change){const current={sequence:queueSequence,items};const next=applyQueueChange(current,change);if(next.needsRefresh){void refreshQueue();return;}if(next===current)return;const before=items.find(item=>item.id===change.item.id);queueSequence=next.sequence;items=next.items;const note=downloadAnnouncement(before,change.item);if(note){const values={title:note.title,percent:note.percent,state:note.state?t(note.state)+(note.state==='done'?' · 100%':''):''};announcements.textContent=t(note.percent===undefined?'stateAnnouncement':'progressAnnouncement').replace(/\{([a-z]+)\}/g,(_,key)=>values[key]??'');}updateQueueView(before,change.item);}
+function receiveChange(change){const current={sequence:queueSequence,items};const next=applyQueueChange(current,change);if(next.needsRefresh){void refreshQueue();return;}if(next===current)return;const before=items.find(item=>item.id===change.item.id);queueSequence=next.sequence;items=next.items;const note=downloadAnnouncement(before,change.item);if(note){const values={title:note.title,percent:note.percent,state:note.state?t(note.state)+(note.state==='done'?' · 100%':''):''};announcements.textContent=t(note.percent===undefined?'stateAnnouncement':'progressAnnouncement').replace(/\{([a-z]+)\}/g,(_,key)=>values[key]??'');}updateQueueView(before,change.item);if((before?.fresh||change.item.fresh)&&(before?.fresh!==change.item.fresh||before?.follow_id!==change.item.follow_id))void followSummary.refresh();}
 async function download(){
   if(!link.trim()||submitting)return;
   let trim;try{trim=trimRequest(settings.advanced,trimEnabled,trimStart,trimEnd,inspection,link);}catch(error){status.textContent=t(error.message);return;}
@@ -306,4 +316,4 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 document.addEventListener('dragover',event=>event.preventDefault());document.addEventListener('drop',event=>{event.preventDefault();editLink(event.dataTransfer.getData('text/uri-list')||event.dataTransfer.getData('text/plain'));render();});
 if(invoke)await window.__TAURI__.event.listen('exit-state-changed',event=>shutdown.accept(event.payload));
 render();
-if(invoke){await window.__TAURI__.event.listen('queue-item-changed',event=>receiveChange(event.payload));await window.__TAURI__.event.listen('queue-reset',event=>receiveSnapshot(event.payload));await window.__TAURI__.event.listen('launch-links-available',()=>void readIncoming());const initial=await action('snapshot');if(initial){startupError=startupFailure(initial);if(startupError){render();}else{settings={...defaults,...initial.settings};audioMenu=audioOptionsView(initial.audioChoices);filenamePresets=initial.filenamePresets??[];modeMenu=downloadModesView(initial.downloadModes);siteRules=initial.siteRules??[];sessionInfo=initial.sessions??{cookie_count:0,domains:[]};applyQualityDefaults();receiveSnapshot(initial);render();status.textContent=[initial.recoveredBackup?'backup_recovered':null,initial.cleanupPending?'probe_cleanup_failed':null,initial.quarantinedScratch?'scratch_quarantined':null].filter(Boolean).map(t).join(' ');await readIncoming();}}}
+if(invoke){await window.__TAURI__.event.listen('follow-store-changed',()=>{if(!shutdown.active())void followSummary.refresh();});await window.__TAURI__.event.listen('queue-item-changed',event=>receiveChange(event.payload));await window.__TAURI__.event.listen('queue-reset',event=>receiveSnapshot(event.payload));await window.__TAURI__.event.listen('launch-links-available',()=>void readIncoming());const initial=await action('snapshot');if(initial){startupError=startupFailure(initial);if(startupError){render();}else{settings={...defaults,...initial.settings};audioMenu=audioOptionsView(initial.audioChoices);filenamePresets=initial.filenamePresets??[];modeMenu=downloadModesView(initial.downloadModes);siteRules=initial.siteRules??[];sessionInfo=initial.sessions??{cookie_count:0,domains:[]};applyQualityDefaults();receiveSnapshot(initial);render();status.textContent=[initial.recoveredBackup?'backup_recovered':null,initial.cleanupPending?'probe_cleanup_failed':null,initial.quarantinedScratch?'scratch_quarantined':null].filter(Boolean).map(t).join(' ');await readIncoming();}}}

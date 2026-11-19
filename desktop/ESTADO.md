@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 21:16 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 21:35 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 21:35: Nuevo en fila/Detalles, navegación por páginas con novedades y marcado global de aceptadas, incluidas páginas retiradas; guardado atómico, fallo/no-op y consultas agrupadas por eventos. -Shell 324 Rust/33 nativas/105 UI/16 herramientas/release/PE correctos. Corregido arnés Tokio de carrera de retirada: una admisión ganadora forzada y 23 carreras; se conserva primer fallo. GUI ES: una entrada Done con Nuevo, marcado global lo retira sin cambiar 498 pendientes/contador cinco; ocho trabajos, seis vídeos/SHA y sesiones intactos. docs/evidence/M4-NUEVO-HISTORIAL.md. M3 único cerrado (1 de 9), M4 abierto. Orden acordado: siguiente M2 E1 forzado real, luego instalación/desinstalación; agrupar evidencia por criterio de M1/M2/M4/M7, sin declarar hitos completos.
 
 - Control M4 21:16: retirada con confirmación, ID reservado duradero, exclusión con entrega y cancelación de sondeo sin detener otras páginas. Cinco integraciones nuevas, incluida carrera 24 veces/fallo/reapertura/compatibilidad; -Shell 323 Rust/33 nativas/101 UI/16 herramientas y release/PE correctos. GUI ES: revisión de 499 pendientes, Cancelar enfocado y Enter cancela devolviendo foco; tres almacenes idénticos. Confirmación efectiva GUI aplazada, sí ejercitada por motor/controlador. docs/evidence/M4-RETIRADA-SEGUIDOS.md. Cola/archivos/marcas existentes preservados; siguiente presentación Nuevo en historial y acción global. M4 abierto; M3 único cerrado (1 de 9).
 

@@ -24,6 +24,12 @@ function fixture(language='en',perform=null){
     runAction:async(key,current)=>{calls.push([key,current.id]);return perform?await perform():null;},append:node=>dialogs.push(node),returnFocus:id=>focus.push(id)});
   return {controller,dialogs,calls,focus,set:value=>{item=value;},get:()=>item};
 }
+
+test('details keep a followed new marker until a confirmed queue update clears it',()=>{
+  const f=fixture('es');f.set({...f.get(),state:'done',progress:0,fresh:true,follow_id:'former-page'});f.controller.open('one');
+  assert.equal(f.dialogs[0].children[2].textContent,languages.es.done+' · '+languages.es.followNew);
+  f.set({...f.get(),fresh:false});f.controller.update();assert.equal(f.dialogs[0].children[2].textContent,languages.es.done);
+});
 test('details identify requested embedded languages and chapters in both languages',()=>{
   for(const language of ['en','es']){
     const f=fixture(language);f.set({...f.get(),processing:{proxy:'http://proxy.example:8080/',speed_kib:64,embed_chapters:true,subtitles:{codes:['es-419','en'],mode:'mkv',include_auto:false}}});

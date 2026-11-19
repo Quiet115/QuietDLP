@@ -130,3 +130,14 @@ test('stopping a follow requires confirmation, keeps the failed review and suppo
     await confirm.click();assert.equal(f.calls.filter(call=>call.command==='remove_followed_page').length,2);f.controller.hide();
   }
 });
+
+test('marking all followed downloads also works when no page remains and never clears pending entries',async()=>{
+  let marked=false;
+  const f=fixture(async command=>command==='followed_pages'?{value:{pages:[],new_downloads:marked?0:3,pages_with_new:0,service:{}}}:(marked=true,{value:3}));
+  f.render();await settle();
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followUnseenDownloads.replace('{count}',3)));
+  const mark=all(f.current,'button').find(node=>node.textContent===languages.en.followMarkAllSeen);assert.ok(mark,'global explicit mark control');assert.equal(mark.disabled,false);
+  await mark.click();assert.deepEqual(f.calls[1],{command:'mark_all_follow_seen',args:{}});
+  assert.equal(all(f.current,'button').find(node=>node.textContent===languages.en.followMarkAllSeen).disabled,true);
+  f.controller.hide();
+});

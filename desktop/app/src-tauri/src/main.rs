@@ -36,6 +36,7 @@ fn main() {
             commands::followed_pages,
             commands::remove_followed_page,
             commands::mark_follow_seen,
+            commands::mark_all_follow_seen,
             commands::follow_page,
             commands::check_followed_page,
             commands::set_follow_automatic,

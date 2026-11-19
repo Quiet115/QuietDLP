@@ -8,6 +8,27 @@ import {audioOptionsForMode,simpleAudioId,videoHeightForMode} from '../../ui/js/
 import {videoHeightForChoices} from '../../ui/js/model.js';
 import {trimRequest} from '../../ui/js/model.js';
 import {processingRequest} from '../../ui/js/model.js';
+import {rowStateText,createFollowSummary} from '../../ui/js/model.js';
+
+test('followed new markers remain visible in queue and history status without losing progress or hidden state',()=>{
+  for(const strings of Object.values(languages)){
+    const t=key=>strings[key];
+    assert.equal(rowStateText({state:'done',fresh:true,follow_id:'former',history_hidden:true},t),strings.done+' · '+strings.followNew+' · '+strings.historyEntryHidden);
+    assert.equal(rowStateText({state:'queued',fresh:true,follow_id:'page',message:'waiting_connection'},t),strings.waitingConnectionShort+' · '+strings.followNew);
+    assert.equal(rowStateText({state:'downloading',progress:42,fresh:true,follow_id:'page'},t),strings.downloading+' · 42% · '+strings.followNew);
+    assert.equal(rowStateText({state:'done'},t),strings.done);
+  }
+});
+
+test('follow navigation coalesces invalidations, keeps latest counts and exposes unavailable counts',async()=>{
+  const waiting=[],values=[],errors=[];
+  const tracker=createFollowSummary(()=>new Promise(resolve=>waiting.push(resolve)),value=>values.push(value),()=>errors.push(true));
+  const first=tracker.refresh();tracker.refresh();tracker.refresh();assert.equal(waiting.length,1);
+  waiting.shift()({value:{pages_with_new:2}});for(let n=0;n<6;n++)await Promise.resolve();assert.equal(waiting.length,1);
+  waiting.shift()({value:{pages_with_new:1}});await first;assert.deepEqual(values,[2,1]);
+  const failing=tracker.refresh();waiting.shift()({error:'follow_action_failed'});await failing;assert.equal(errors.length,1);
+  const invalid=tracker.refresh();waiting.shift()({value:{pages_with_new:-1}});await invalid;assert.equal(errors.length,2);assert.deepEqual(values,[2,1]);
+});
 test('transfer limit is discoverable with its units, scope and disabled default',()=>{
   assert.equal(defaults.win_speed_kib,0);
   const item=REGISTRY.find(item=>item.id==='win_speed_kib');

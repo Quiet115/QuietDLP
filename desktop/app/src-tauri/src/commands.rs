@@ -56,11 +56,28 @@ pub fn followed_pages(
 ) -> Result<serde_json::Value, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
-    let pages = crate::follow_controls::pages(&state.follows, &state.queue)?;
+    let overview = crate::follow_controls::pages(&state.follows, &state.queue)?;
     let settings = state.settings.lock().map_err(|_| "follow_action_failed")?;
     Ok(
-        serde_json::json!({"pages":pages,"service":state.follow_worker.snapshot(),"network_wait":state.follow_worker.network_wait(&settings)}),
+        serde_json::json!({"pages":overview.pages,"new_downloads":overview.new_downloads,"pages_with_new":overview.pages_with_new,"service":state.follow_worker.snapshot(),"network_wait":state.follow_worker.network_wait(&settings)}),
     )
+}
+#[tauri::command]
+pub async fn mark_all_follow_seen(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<usize, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    state
+        .follow_worker
+        .while_open(async {
+            state
+                .queue
+                .mark_all_follow_seen()
+                .map_err(crate::follow_controls::safe_error)
+        })
+        .await
 }
 #[tauri::command]
 pub async fn remove_followed_page(
@@ -957,7 +974,19 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let updates = state.queue().map(Queue::subscribe);
+    let follow_changes = state
+        .ready()
+        .ok()
+        .map(|services| services.follows.subscribe_changes());
     app.manage(state);
+    if let Some(mut changes) = follow_changes {
+        let handle = app.handle().clone();
+        tauri::async_runtime::spawn(async move {
+            while changes.changed().await.is_ok() {
+                let _ = handle.emit_to("main", "follow-store-changed", ());
+            }
+        });
+    }
     let Some(mut updates) = updates else {
         return Ok(());
     };

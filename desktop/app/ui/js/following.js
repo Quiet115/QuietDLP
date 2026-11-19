@@ -57,10 +57,13 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
     ]);
     const refreshButton=button(t('followRefresh'),()=>refresh(),{id:'follow-refresh',disabled:busy||refreshing});
     current.targets.refresh=refreshButton;
+    current.targets['mark_all_follow_seen:undefined']=refreshButton;
+    const markAll=button(t('followMarkAllSeen'),()=>run(current,'mark_all_follow_seen',{},'followSeenSaved'),{id:'follow-mark-all-seen',disabled:busy||!data.new_downloads});
     const content=el('section',{class:'following-view'},[
       el('h1',{text:t('following')}),el('p',{text:t('followingHelp')}),form,
       el('p',{role:'alert',text:error?message(error):''}),el('p',{role:'status',text:notice?message(notice):''}),
       refreshButton,
+      el('p',{text:t('followUnseenDownloads').replace('{count}',data.new_downloads??0)}),markAll,el('p',{text:t('followMarkAllHelp')}),
     ]);
     if(data.network_wait)content.append(el('p',{role:'status',text:message(data.network_wait)}));
     if(data.service?.error)content.append(el('p',{role:'alert',text:message(data.service.error)}));

@@ -1,8 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 21:16 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 21:35 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+Control M4 21:35: Nuevo en fila/Detalles, navegación por páginas con novedades y marcado global de aceptadas, incluidas páginas retiradas; guardado atómico, fallo/no-op y consultas agrupadas por eventos. -Shell 324 Rust/33 nativas/105 UI/16 herramientas/release/PE correctos. Corregido arnés Tokio de carrera de retirada: una admisión ganadora forzada y 23 carreras; se conserva primer fallo. GUI ES: una entrada Done con Nuevo, marcado global lo retira sin cambiar 498 pendientes/contador cinco; ocho trabajos, seis vídeos/SHA y sesiones intactos. docs/evidence/M4-NUEVO-HISTORIAL.md. M3 único cerrado (1 de 9), M4 abierto. Orden acordado: siguiente M2 E1 forzado real, luego instalación/desinstalación; agrupar evidencia por criterio de M1/M2/M4/M7, sin declarar hitos completos.
 
 Control M4 21:16: retirada confirmada guarda un ID reservado, impide reutilizar recibos antiguos y se excluye con entregas; revisión activa cancelada sin detener otras páginas. -Shell 323 Rust/33 nativas/101 UI/16 herramientas/release/PE correctos. GUI ES: aviso íntegro de 499 pendientes, Cancelar enfocado/Enter devuelve foco y conserva tres almacenes; retirada efectiva solo en pruebas de motor/controlador. docs/evidence/M4-RETIRADA-SEGUIDOS.md. Inferencia: conservar marcas de trabajos aceptados hasta acción explícita, evitando escritura parcial entre dos almacenes (diferencia documentada frente a Android). Siguiente: Nuevo en historial/acción global. M3 único cerrado, M4 principal; sin dependencias nuevas.
 

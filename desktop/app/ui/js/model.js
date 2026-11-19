@@ -1,6 +1,23 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
+export function rowStateText(item,t){return t(rowStatusKey(item))+(item.progress?' · '+Math.round(item.progress)+'%':'')+(item.fresh===true&&item.follow_id?' · '+t('followNew'):'')+(item.history_hidden?' · '+t('historyEntryHidden'):'');}
+// Invalidations share one request, with at most one pending refresh; no idle polling.
+export function createFollowSummary(request,onCount,onError){
+  let running=null,again=false;
+  function refresh(){
+    again=true;if(running)return running;
+    running=(async()=>{
+      do{
+        again=false;
+        try{const result=await request(),count=result.value?.pages_with_new;if(!result.error&&Number.isSafeInteger(count)&&count>=0)onCount(count);else onError();}
+        catch{onError();}
+      }while(again);
+    })().finally(()=>running=null);
+    return running;
+  }
+  return {refresh};
+}
 export function historyChangeAffectsView(previous,item){
   return !item||[previous,item].some(row=>row&&['done','failed','canceled'].includes(row.state));
 }

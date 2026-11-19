@@ -24,6 +24,41 @@ fn entries(first: usize, count: usize) -> Vec<GroupEntry> {
         .collect()
 }
 #[tokio::test]
+async fn marking_all_followed_downloads_seen_includes_retired_scopes_and_preserves_manual_jobs() {
+    let root = common::directory("follow-new-all");
+    let queue = queue(&root);
+    queue
+        .enqueue_follow_group("active", entries(0, 1), "Active".into())
+        .unwrap();
+    queue
+        .enqueue_follow_group("retired", entries(1, 2), "Former page".into())
+        .unwrap();
+    queue.enqueue_group(entries(3, 1), "Manual".into()).unwrap();
+    queue.shutdown_checked().await.unwrap();
+    let bytes = fs::read(root.join("state/queue.json")).unwrap();
+    let sequence = queue.snapshot().sequence;
+    fs::rename(root.join("state/queue.bak"), root.join("state/held-backup")).unwrap();
+    fs::create_dir(root.join("state/queue.bak")).unwrap();
+    assert_eq!(
+        queue.mark_all_follow_seen().unwrap_err().to_string(),
+        "history_save_failed"
+    );
+    assert_eq!(queue.snapshot().sequence, sequence);
+    assert_eq!(fs::read(root.join("state/queue.json")).unwrap(), bytes);
+    assert_eq!(queue.items().iter().filter(|item| item.fresh).count(), 3);
+    fs::remove_dir(root.join("state/queue.bak")).unwrap();
+    fs::rename(root.join("state/held-backup"), root.join("state/queue.bak")).unwrap();
+    assert_eq!(queue.mark_all_follow_seen().unwrap(), 3);
+    assert_eq!(queue.items().len(), 4);
+    assert!(queue.items().iter().all(|item| !item.fresh));
+    assert_eq!(queue.mark_all_follow_seen().unwrap(), 0);
+    drop(queue);
+    let reopened = crate::queue(&root);
+    assert_eq!(reopened.items().len(), 4);
+    assert!(reopened.items().iter().all(|item| !item.fresh));
+    reopened.shutdown_checked().await.unwrap();
+}
+#[tokio::test]
 async fn followed_admissions_stay_new_until_explicitly_seen_and_replay_never_marks_them_new_again()
 {
     let root = common::directory("follow-new");

@@ -1,4 +1,4 @@
-import {rowActions,languages} from './model.js';
+import {rowActions,rowStateText,languages} from './model.js';
 
 // One detail dialog owns its focus and reads the current row before each action.
 export function createJobDetails({el,button,t,getItem,runAction,append,returnFocus,getStatus=()=>''}){
@@ -12,7 +12,7 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     const view=active;if(!view)return;
     const item=getItem(view.id);if(!item){close();return;}
     view.title.textContent=item.title;
-    view.state.textContent=t(item.state)+(item.progress?' · '+Math.round(item.progress)+'%':'');
+    view.state.textContent=rowStateText(item,t);
     view.message.textContent=item.message?t(Object.hasOwn(languages.en,item.message)?item.message:'download_failed'):'';
     view.message.hidden=!item.message;
     view.trim.textContent=item.trim?t('trimRangeSummary').replace('{start}',item.trim.start).replace('{end}',item.trim.end):'';

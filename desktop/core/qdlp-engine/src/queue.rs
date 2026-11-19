@@ -352,6 +352,12 @@ impl Queue {
         if !qdlp_core::follow::safe_id(id) {
             return Err(io::Error::other("invalid_follow_request"));
         }
+        self.mark_follow_seen_scope(Some(id))
+    }
+    pub fn mark_all_follow_seen(&self) -> io::Result<usize> {
+        self.mark_follow_seen_scope(None)
+    }
+    fn mark_follow_seen_scope(&self, id: Option<&str>) -> io::Result<usize> {
         if self.0.stopping.load(Ordering::Acquire) {
             return Err(io::Error::other("queue_stopping"));
         }
@@ -363,7 +369,10 @@ impl Queue {
         let mut next = current.clone();
         let mut changed = Vec::new();
         for item in &mut next {
-            if item.fresh && item.follow_id.as_deref() == Some(id) {
+            if item.fresh
+                && item.follow_id.is_some()
+                && id.is_none_or(|id| item.follow_id.as_deref() == Some(id))
+            {
                 item.fresh = false;
                 changed.push(item.clone());
             }

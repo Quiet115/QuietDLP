@@ -58,20 +58,34 @@ impl PageView {
         }
     }
 }
-pub fn pages(
-    store: &FollowStore,
-    queue: &qdlp_engine::queue::Queue,
-) -> Result<Vec<PageView>, String> {
-    let snapshots = store.snapshot().map_err(safe_error)?;
-    let new = queue.follow_new_entries().map_err(safe_error)?;
-    Ok(snapshots
+#[derive(Serialize)]
+pub struct Overview {
+    pub pages: Vec<PageView>,
+    pub new_downloads: usize,
+    pub pages_with_new: usize,
+}
+fn overview(
+    snapshots: Vec<FollowSnapshot>,
+    new: &std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+) -> Overview {
+    let pages: Vec<_> = snapshots
         .into_iter()
         .map(|page| {
             let empty = Default::default();
             let accepted = new.get(&page.page.id).unwrap_or(&empty);
             PageView::with_new_downloads(page, accepted)
         })
-        .collect())
+        .collect();
+    Overview {
+        pages_with_new: pages.iter().filter(|page| page.new_count > 0).count(),
+        new_downloads: new.values().map(|urls| urls.len()).sum(),
+        pages,
+    }
+}
+pub fn pages(store: &FollowStore, queue: &qdlp_engine::queue::Queue) -> Result<Overview, String> {
+    let snapshots = store.snapshot().map_err(safe_error)?;
+    let new = queue.follow_new_entries().map_err(safe_error)?;
+    Ok(overview(snapshots, &new))
 }
 pub fn safe_error(error: impl std::fmt::Display) -> String {
     let key = error.to_string();
@@ -217,6 +231,33 @@ mod tests {
                 })
                 .collect(),
         };
+        let all_new = std::collections::BTreeMap::from([
+            (
+                page.id.clone(),
+                std::collections::BTreeSet::from([
+                    "https://example.invalid/private/0".into(),
+                    "https://example.invalid/already-queued".into(),
+                ]),
+            ),
+            (
+                "retired-page".into(),
+                std::collections::BTreeSet::from(["https://example.invalid/former".into()]),
+            ),
+        ]);
+        let counts = overview(
+            vec![FollowSnapshot {
+                page: page.clone(),
+                seen_count: 10,
+                overflow: true,
+            }],
+            &all_new,
+        );
+        assert_eq!(counts.pages_with_new, 1);
+        assert_eq!(counts.new_downloads, 3);
+        assert_eq!(counts.pages[0].new_count, 502);
+        let no_pages = overview(vec![], &all_new);
+        assert_eq!(no_pages.pages_with_new, 0);
+        assert_eq!(no_pages.new_downloads, 3);
         let value = serde_json::to_value(PageView::with_new_downloads(
             qdlp_engine::following::FollowSnapshot {
                 page,

@@ -228,14 +228,25 @@ async fn concurrent_removal_and_delivery_cannot_admit_more_work_after_removal_re
         let queue_task = queue.clone();
         let id_task = id.clone();
         let task_barrier = barrier.clone();
+        let runtime = tokio::runtime::Handle::current();
         let task = std::thread::spawn(move || {
+            let _runtime = runtime.enter();
             task_barrier.wait();
             store_task.deliver_pending(&id_task, &queue_task, &Settings::default())
         });
         barrier.wait();
+        if n == 0 {
+            // Exercise the admission-winning branch deterministically as well.
+            assert_eq!(task.join().unwrap().unwrap().ids.len(), 1);
+            store.remove(&id).unwrap();
+            assert!(store.get(&id).is_err());
+            continue;
+        }
         store.remove(&id).unwrap();
         let count = queue.items().len();
-        let _ = task.join().unwrap();
+        if let Err(error) = task.join().unwrap() {
+            assert_eq!(error.to_string(), "follow_not_found");
+        }
         assert_eq!(queue.items().len(), count);
         assert!(store.get(&id).is_err());
     }
