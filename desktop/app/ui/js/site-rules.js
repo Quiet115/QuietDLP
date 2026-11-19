@@ -39,8 +39,8 @@ export function createSiteRules({el,button,label,select,t,request,getModes,getRu
       view.controls.push(remove);
       list.append(el('li',{},[el('div',{},[el('strong',{text:rule.host}),el('p',{text:caption(rule.quality)})]),remove]));
     }
-    target.append(el('section',{id:'setting-site_rules',class:'site-rules'},[
-      el('h2',{text:t('siteRules')}),el('p',{id:'site-rules-help',text:t('siteRulesHelp')}),form,feedback,
+    target.append(el('section',{id:'setting-site_rules',class:'site-rules',tabindex:-1,'aria-labelledby':'site-rules-title'},[
+      el('h2',{id:'site-rules-title',text:t('siteRules')}),el('p',{id:'site-rules-help',text:t('siteRulesHelp')}),form,feedback,
       el('p',{text:t('siteRulesCount').replace('{count}',rules.length)}),...(rules.length?[list]:[el('p',{text:t('siteRulesEmpty')})]),
     ]));
   }

@@ -53,8 +53,8 @@ export function createSessions({el,button,t,request,getInfo,onImported,requestRe
     visible=true;const current={};view=current;
     current.choose=button(t(busy?'cookieImportBusy':'chooseCookies'),()=>choose(current),{id:'choose-cookies',disabled:busy});
     const info=getInfo();
-    const section=el('section',{id:'setting-session_import',class:'session-import','aria-busy':String(busy)},[
-      el('h2',{text:t('importCookies')}),el('p',{text:t('cookieImportHelp')}),
+    const section=el('section',{id:'setting-session_import',class:'session-import',tabindex:-1,'aria-labelledby':'cookie-import-title','aria-busy':String(busy)},[
+      el('h2',{id:'cookie-import-title',text:t('importCookies')}),el('p',{text:t('cookieImportHelp')}),
       el('h3',{text:t('cookieImportCurrent')}),...(info?.cookie_count?metadata(info):[el('p',{text:t('cookieImportEmpty')})]),current.choose,
     ]);
     if(preview){

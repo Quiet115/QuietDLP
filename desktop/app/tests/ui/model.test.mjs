@@ -148,7 +148,7 @@ test('settings profile is discoverable by its visible title in English and Spani
     }
   }
 });
-test('profile import search focuses its own action in either language and mode',()=>{
+test('profile import search targets its own action in either language and mode',()=>{
   for(const advanced of [false,true]){
     for(const query of ['import settings','importar ajustes','restaurar']){
       const selected=searchSettings(query,advanced).find(item=>item.id==='profile_import');

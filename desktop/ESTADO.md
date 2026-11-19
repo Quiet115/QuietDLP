@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 18:37 Bogotá. Elegir un resultado de Ajustes mueve el foco al control o a la sección correspondiente. Pasaron 113 pruebas de interfaz. Quedan el recorrido por teclado en ventana y el anuncio con Narrator. `docs/evidence/M5-TEXTO-Y-ZOOM.md`.
+
 - Control 18:31 Bogotá. Cinco descargas alcanzaron el servidor local antes de que respondiera a la primera. La cola terminó los cinco trabajos y los recuperó al reabrir el historial. Las cinco salidas tuvieron el mismo SHA-256 que la fuente. El ensayo completo tardó 12,31 s. Queda repetir la prueba con la ventana activa para medir CPU, memoria y respuesta. `docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md`.
 
 - Control 18:26 Bogotá. Actualicé el README y siete filas de la matriz de funciones con pruebas de Windows ya registradas. La matriz tiene 31 filas y ningún identificador repetido. Quedan seis funciones por implementar y 23 parciales. Dos quedan fuera del alcance de Windows.

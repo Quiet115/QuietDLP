@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 18:37 Bogotá. M5 mueve el foco al elegir un resultado de Ajustes. Pasaron 113 pruebas de interfaz. Faltan la prueba en ventana y Narrator.
+
 Control 18:31 Bogotá. M7 comprobó cinco descargas concurrentes con un servidor local y el motor real. Terminaron con los SHA esperados y reaparecieron al abrir el historial. La ejecución duró 12,31 s. Queda el ensayo de rendimiento con la ventana activa. Evidencia `docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md`.
 
 Control 18:26 Bogotá. Puse al día el README y siete filas de la matriz M7 con las pruebas registradas de seguidos, sesiones, historial, perfiles, actualizaciones, protocolo e instalador. Verifiqué 31 identificadores distintos y los enlaces locales del README. Quedan seis funciones por implementar y 23 parciales.

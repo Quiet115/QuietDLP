@@ -24,3 +24,7 @@ Evidencias ignoradas: m5-row-text-check.log, m5-row-zoom-check.log, m5-row-zoom-
 Pendientes: ancho mínimo de 800 px no confirmado (los intentos de redimensionar no dieron una medida fiable), Narrator, alto contraste y todas las paletas/modos, carga real de 5.000 filas y pruebas de rendimiento. No se probó en esta ficha una descarga activa con barra de progreso. Los controles avanzados aún requieren revisión conjunta a 200 %. No se declara completa la accesibilidad ni M5.
 
 El instalador fijo para el ensayo M2, fuente c3d6a98/SHA 4bcce51d…25261ba, permanece idéntico y no contiene esta ficha visual posterior. La instalación sigue esperando la confirmación concreta de Sebas; no hay permiso general del PC pendiente ni publicación realizada.
+
+## Foco del buscador de Ajustes
+
+2026-11-19. Al elegir un resultado, el buscador abre el apartado, enfoca el ajuste y lo desplaza a la vista. «Importar ajustes» apunta a su propio botón. Sesiones y Reglas por sitio enfocan sus secciones, con nombres que toma el lector de pantalla de sus encabezados. El siguiente Tab entra en los controles de la sección. Las 113 pruebas de interfaz pasaron, incluidas las que comprueban los destinos y los nombres de las secciones. Queda probar la secuencia de teclas en la ventana y escuchar el anuncio con Narrator. Log `spikes/evidence/m5-settings-focus-20261119.log`.

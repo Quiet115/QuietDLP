@@ -72,7 +72,11 @@ test('session import is discoverable in either mode and limits domain rows with 
     assert.ok(searchSettings('cookies',advanced).some(item=>item.id==='session_import'));
   }
   const domains=Array.from({length:25},(_,index)=>`domain${index}.invalid`);
-  const f=fixture(async()=>({value:{token:'many',info:{cookie_count:25,domains}}}));await f.click('chooseCookies');
+  const f=fixture(async()=>({value:{token:'many',info:{cookie_count:25,domains}}}));
+  const section=all(f.current,'section').find(node=>node.attributes.id==='setting-session_import');
+  assert.equal(section.attributes.tabindex,-1);
+  assert.equal(all(section,'h2')[0].attributes.id,section.attributes['aria-labelledby']);
+  await f.click('chooseCookies');
   assert.equal(all(f.current,'li').length,20);
   assert.ok(all(f.current,'p').some(node=>node.textContent==='5 more domains'));
   for(const language of Object.values(languages))for(const key of ['featureCookieImport','cookieImportHelp','cookieImportReplace','session_invalid_data','session_too_large'])assert.equal(typeof language[key],'string');

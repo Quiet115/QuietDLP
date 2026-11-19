@@ -29,6 +29,10 @@ function fixture(request){
 test('site-rule saves serialize double submissions and update the list only on confirmation',async()=>{
   for(const key of ['siteRules','siteRulesHelp','siteRuleHost','siteRuleQuality','saveSiteRule','removeSiteRule','invalid_site_rule','site_rules_limit'])for(const strings of Object.values(languages))assert.ok(strings[key]);
   let resolve;const f=fixture(()=>new Promise(done=>resolve=done)),target=f.render();
+  const section=find(target,'section');
+  assert.equal(section.attributes.id,'setting-site_rules');
+  assert.equal(section.attributes.tabindex,-1);
+  assert.equal(find(section,'h2').attributes.id,section.attributes['aria-labelledby']);
   const input=find(target,'input'),form=find(target,'form');input.handlers.input({target:{value:'media.example'}});
   const pending=form.handlers.submit({preventDefault(){}});assert.ok(findAll(target,'button').every(button=>button.disabled));
   await form.handlers.submit({preventDefault(){}});assert.equal(f.calls.length,1);assert.equal(f.saved.length,0);
