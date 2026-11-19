@@ -23,3 +23,13 @@ Se pidió confirmación para desinstalar únicamente esta copia, conservar todos
 ## Control de desinstalación · 22:25 Bogotá
 
 Sebas confirmó retirar la copia conservando datos. Preflight repetido correcto; Computer Use rechazó abrir el ejecutable exacto uninstall.exe con «product policy blocks this app». No se ejecutó la desinstalación, no se borró nada y no se usó otra vía para eludir el bloqueo. Es una restricción de la herramienta, no una aprobación automática rechazada ni autorización pendiente. Se solicitó a Sebas abrir manualmente ese desinstalador y dejar desmarcada la opción de borrar datos; después se comprobarán archivos/registros/almacenes. Evidencia m2-uninstall-confirmed-preflight.json. M2 permanece abierto.
+
+## Desinstalación manual y repetición pendiente
+
+Control posterior a las 22:36–22:37 Bogotá, registrado al retomar a las 23:31. Sebas informó que desinstaló manualmente y seleccionó por error la opción de borrar datos. No se observó ese clic por control visual; se distingue su relato de las comprobaciones siguientes.
+
+Ejecutado: carpeta instalada/uninstall.exe ausentes, acceso de Inicio y protocolo/entrada de desinstalación retirados, cero procesos de la copia instalada. Quedó la clave de preferencias del fabricante HKCU/Software/quietdlp/QuietDLP; no se eliminó manualmente ni se declara retirada total del registro. Las dos rutas por defecto app.quietdlp.desktop no existían al comprobarlas; no se había inventariado su contenido anterior, por lo que no se puede afirmar qué borró allí la opción seleccionada.
+
+El fixture externo de datos aislados sigue exactamente intacto: misma huella del archivo de cola con diez trabajos, ocho vídeos con hashes idénticos y ajustes/sesiones/seguimiento sin cambios. Esto no valida la opción de desinstalar conservando datos, porque esa opción no fue la elegida. Evidencias m2-after-user-uninstall-data-selected.json y m2-after-user-uninstall-registry.json.
+
+Sebas pidió repetir la instalación y avisarle para desinstalar él dejando desmarcada la opción de borrar datos. El preflight de repetición no llegó a ejecutarse: la revisión automática falló por límite de uso, sin determinar que la acción fuera insegura. No se eludió la revisión ni se reinstaló por otra vía. Se avisará cuando haya una copia preparada; por ahora M2 sigue abierto y no hay una acción manual de desinstalación lista.
