@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 12:56 Bogotá. Aviso oficial WebView2 1.0.3800.47 guardado y añadido a la receta del instalador. Regresión de destino y SHA correcta. Batería completa de 538 pruebas y release/PE correctos. Quedan el cotejo directo con el SDK y la comprobación del instalador final. M1 y M8 abiertos.
+
 Control 12:49 Bogotá. Copiar la ruta desde Detalles verifica el archivo asociado al trabajo. Batería completa de 537 pruebas y release/PE correctos. Aviso ante archivo ausente comprobado en Windows en español y vídeo sintético restaurado. Copia positiva comprobada con adaptador simulado, pegado real pendiente. M1/V2 tiene muestra de reposo de la copia instalada y sus seis procesos WebView2. M2 manual pendiente. M3 único cerrado.
 
 Control 12:32 Bogotá. B5 implementa confirmación de direcciones locales antes del motor y conserva enlaces locales de seguidos pendientes de selección. Batería completa de 534 pruebas y release/PE correctos. Diálogo, teclado, cancelación y descarga autorizada con SHA idéntico comprobados en ventana aislada EN/ES. M1 reúne V1–V6 y registra la firma válida de la DLL WebView2 y el aviso del SDK. Quedan cotejo de bytes con NuGet e inclusión del aviso. M2 manual pendiente. M3 único cerrado.

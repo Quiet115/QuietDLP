@@ -34,3 +34,12 @@ test('supplemental notices cannot escape their directory or silently change the 
   assert.throws(()=>supplementalNotices(root,[{...source,file:'../../outside.txt'}]),/Invalid supplemental/);
   fs.writeFileSync(file,'Changed text');assert.throws(()=>supplementalNotices(root,[source]),/checksum mismatch/);
 });
+
+test('the installer includes the reviewed notice for the pinned WebView2 loader',()=>{
+  const native=path.resolve(import.meta.dirname,'../../app/src-tauri');
+  const source='../../docs/licenses/webview2-sdk-1.0.3800.47.txt';
+  const config=JSON.parse(fs.readFileSync(path.join(native,'tauri.conf.json'),'utf8'));
+  assert.equal(config.bundle.resources[source],'licenses/WebView2-Loader-SDK-1.0.3800.47.txt');
+  assert.equal(hash(fs.readFileSync(path.resolve(native,source))),
+    '324083bf015092054be9d5851dafa1b79cbfab3331ff983476d502839515d8bb');
+});
