@@ -90,6 +90,13 @@ fn malformed_or_empty_imports_cannot_replace_an_existing_session() {
         "example.test/other\tTRUE\t/\tTRUE\t0\tmarker\tvalue",
         "example.test\tTRUE\t/\tTRUE\t0\tmarker\tvalue\0hidden",
         "example.test\tTRUE\t/\tTRUE\t0\tmark\u{7f}er\tvalue",
+        "com\tTRUE\t/\tTRUE\t0\tmarker\tvalue",
+        "localhost\tFALSE\t/\tTRUE\t0\tmarker\tvalue",
+        ".CO.UK\tTRUE\t/\tTRUE\t0\tmarker\tvalue",
+        "com.au\tTRUE\t/\tTRUE\t0\tmarker\tvalue",
+        "co.jp\tTRUE\t/\tTRUE\t0\tmarker\tvalue",
+        "com.br\tTRUE\t/\tTRUE\t0\tmarker\tvalue",
+        "co.uk.\tTRUE\t/\tTRUE\t0\tmarker\tvalue",
     ] {
         assert!(
             store.import_cookies(text).is_err(),
@@ -98,6 +105,35 @@ fn malformed_or_empty_imports_cannot_replace_an_existing_session() {
         assert_eq!(store.metadata().unwrap(), info);
         assert_eq!(fs::read(root.join("sessions.json")).unwrap(), before);
     }
+}
+
+#[test]
+fn a_legacy_wide_cookie_is_unusable_without_rewriting_or_blocking_saved_sessions() {
+    use qdlp_engine::{secrets, storage::AtomicStore};
+    let root = common::directory("session-legacy-wide");
+    let plain = serde_json::json!({"imported": [
+        {"domain":"co.uk", "subdomains":true, "path":"/", "secure":true, "expires":0, "name":"marker", "value":"synthetic-wide"},
+        {"domain":"example.co.uk", "subdomains":false, "path":"/", "secure":true, "expires":0, "name":"marker", "value":"synthetic-narrow"}
+    ]});
+    let dpapi = secrets::protect(&serde_json::to_vec(&plain).unwrap()).unwrap();
+    AtomicStore::new(&root, "sessions")
+        .unwrap()
+        .save(&serde_json::json!({"dpapi":dpapi}))
+        .unwrap();
+    let path = root.join("sessions.json");
+    let before = fs::read(&path).unwrap();
+    let store = SessionStore::open(&root).unwrap();
+    let selected = store.cookies_for("example.co.uk", true, "/", 1).unwrap();
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].value, "synthetic-narrow");
+    assert!(
+        store
+            .cookies_for("other.co.uk", true, "/", 1)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(fs::read(path).unwrap(), before);
+    assert!(!root.join("sessions.bak").exists());
 }
 
 #[test]

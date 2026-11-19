@@ -85,6 +85,13 @@ pub(crate) fn validate_cookie(cookie: &Cookie) -> io::Result<()> {
     }
     Ok(())
 }
+fn cookie_domain_allowed(domain: &str) -> bool {
+    // Reject single labels and known public suffixes. This small guard is not
+    // a complete public suffix list: https://publicsuffix.org/list/
+    domain.contains('.')
+        && domain.split('.').all(|label| !label.is_empty())
+        && !matches!(domain, "co.uk" | "com.au" | "co.jp" | "com.br")
+}
 pub fn parse_cookies(text: &str) -> io::Result<Vec<Cookie>> {
     if text.len() > 1_000_000 {
         return Err(io::Error::other("cookie file too large"));
@@ -119,6 +126,12 @@ pub fn parse_cookies(text: &str) -> io::Result<Vec<Cookie>> {
             value: fields[6].into(),
         };
         validate_cookie(&cookie)?;
+        if !cookie_domain_allowed(&cookie.domain) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid cookie domain",
+            ));
+        }
         out.push(cookie);
     }
     Ok(out)
@@ -140,7 +153,9 @@ pub fn cookies_for<'a>(
             let path = suffix.is_some_and(|suffix| {
                 suffix.is_empty() || cookie.path.ends_with('/') || suffix.starts_with('/')
             });
-            scope
+            // Older encrypted jars are still readable, but wide domains cannot be sent.
+            cookie_domain_allowed(&cookie.domain)
+                && scope
                 && path
                 && (!cookie.secure || https)
                 && (cookie.expires == 0 || cookie.expires > now)

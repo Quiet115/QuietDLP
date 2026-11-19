@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-19, 00:51 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 2026-11-19: la importación rechaza dominios de cookies de una sola etiqueta, etiquetas vacías y cuatro sufijos públicos comprobados. Las sesiones antiguas se abren con sus bytes intactos y los ámbitos rechazados quedan excluidos de la selección. Dos regresiones rojas, 30 pruebas dirigidas correctas (`m4-b4-*`). La lista es parcial. Se requiere una política de ámbito completa al conectar el motor. Sigue la limpieza segura de copias de descarga tras publicación e historial guardado. M3 único cerrado (1 de 9).
 
 - Control M4 2026-11-19: si falla GetFileInformationByHandle, no se fabrica una identidad con ceros. Regresión Windows con NUL roja antes y verde después. 34 pruebas dirigidas correctas, incluida identidad fuerte de archivo real (`m4-b3-final.log`).
 

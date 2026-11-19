@@ -1,8 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-19, 00:51 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+Control M4 2026-11-19: rechazo de dominios de una etiqueta y cuatro sufijos públicos conocidos en la importación. Sesiones antiguas siguen abriendo y los ámbitos rechazados no se seleccionan. Dos regresiones rojas, 30 pruebas dirigidas correctas. La lista es parcial. Sigue limpieza de copias privadas con identidad, SHA y confirmación de historial.
 
 Control M4 2026-11-19: fallo de la consulta de identidad Win32 devuelve identidad ausente. Regresión con NUL reproducida y corregida. 34 pruebas dirigidas correctas. Sigue alcance de cookies importadas.
 
