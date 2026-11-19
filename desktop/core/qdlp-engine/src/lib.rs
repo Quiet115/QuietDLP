@@ -19,5 +19,7 @@ pub mod secrets;
 pub mod sessions;
 pub mod space;
 pub mod storage;
+#[cfg(windows)]
+pub mod transport;
 #[cfg(all(windows, feature = "desktop-fixtures"))]
 pub mod windows_fixture;

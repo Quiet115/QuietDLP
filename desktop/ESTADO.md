@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-19, 00:23 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-19, 00:51 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 2026-11-19 00:51: adaptador HTTPS acotado con ring por cliente y confianza Windows, sin cookies/proveedor global/raíces nuevas. Tres dependencias directas ya fijadas, lock 516→516 sin paquetes nuevos; licencias y avisos regenerados. -Shell completo correcto: 334 Rust/36 nativas/105 UI/19 herramientas, Clippy/formato/release/PE cero; dos pruebas TLS locales explícitas correctas. Corregido arnés de servidor Windows y carrera de prueba anterior de procesos, logs originales conservados. Prueba real de unión NTFS de raíces también correcta en PC y sin cambiar centinela. docs/evidence/M4-HTTPS-TRANSPORTE.md. No conectado al gestor de motores/IPC/UI, no actualizador funcional ni cierre M1/M4. Próximo: B1-B4 de Claude, uno por commit y regresión roja. Sin intervención hasta aproximadamente 08:00; M2 manual aplazado; M3 único cerrado (1 de 9).
 
 - Preferencia vigente de Sebas sobre reinicios de cuota (2026-11-19, última aclaración): se autoriza usar un reinicio disponible exclusivamente cuando la cuota SEMANAL restante sea exactamente 0 % confirmado, aunque el trabajo siga activo; ya no exige detención previa. Nunca con 1 % ni cualquier resto semanal; agotamiento solo de cinco horas no basta. Valores ausentes/redondeados no acreditan 0 %. La herramienta disponible hoy solo consulta uso; no se ha consumido ningún reinicio. Última consulta: 18 % semanal restante, uso ordinario permitido. Priorizar trabajo sin preguntas hasta aproximadamente 08:00.
 

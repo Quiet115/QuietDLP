@@ -1,5 +1,7 @@
 # M4 · Lista de cierre del motor y la cola
 
+Control 2026-11-19 00:51: TLS aprobado por Claude y adaptador HTTPS probado (M4-HTTPS-TRANSPORTE), todavía sin conectar al gestor de versiones; la antigua falta de aprobación ya no bloquea. Raíces state/work decididas e integradas sin migración, incluida unión NTFS real rechazada (M4-RAICES-ESTADO-TRABAJO). Limpieza de conversiones y copias privadas sigue pendiente de las correcciones B1/A1. Instalador final conserva datos (M9-DESINSTALAR-CONSERVA-DATOS); nuevo paquete completo y ensayo manual M2 siguen pendientes. M3 único hito cerrado.
+
 Revisión del 2026-11-18. M3 ya está cerrado; M4 sigue abierto; tras la ficha de Nuevo se prioriza la verificación E1 y el instalador de M2, según Sebas. Esta lista distingue pruebas ejecutadas de lecturas. No reemplaza PLAN/DESIGN ni declara completo lo parcial.
 
 | Criterio del plan | Evidencia existente | Pendiente para cerrar |

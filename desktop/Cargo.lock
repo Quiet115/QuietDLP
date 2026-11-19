@@ -2860,6 +2860,9 @@ name = "qdlp-engine"
 version = "0.1.0"
 dependencies = [
  "qdlp-core",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha2",

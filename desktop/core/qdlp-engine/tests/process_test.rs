@@ -33,13 +33,14 @@ async fn metadata_accepts_large_json_and_delivers_the_final_line_before_wait_ret
 async fn oversized_output_is_an_explicit_failure_instead_of_a_silent_empty_result() {
     for (mode, size) in [("large-line", 9_000_000), ("long-diagnostic", 100_000)] {
         let (tx, mut rx) = mpsc::channel(8);
+        let (diagnostics, mut errors) = mpsc::channel(8);
         let args = [mode.into(), size.to_string()];
         let mut child = ManagedProcess::spawn_metadata(
             Path::new(env!("CARGO_BIN_EXE_fake-engine")),
             &args,
             &work(),
-            tx.clone(),
             tx,
+            diagnostics,
         )
         .unwrap();
         let error = tokio::time::timeout(Duration::from_secs(5), child.wait())
@@ -47,7 +48,14 @@ async fn oversized_output_is_an_explicit_failure_instead_of_a_silent_empty_resul
             .unwrap()
             .unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
-        assert!(rx.recv().await.is_none());
+        drop(child);
+        // stderr overflow may race with the fixture's valid stdout END marker.
+        // Neither stream may deliver the oversized line, regardless of that order.
+        while let Some(line) = rx.recv().await {
+            assert_eq!(mode, "long-diagnostic");
+            assert_eq!(line, "END");
+        }
+        assert!(errors.recv().await.is_none());
     }
 }
 #[tokio::test]

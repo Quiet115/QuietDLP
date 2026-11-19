@@ -1,8 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-19, 00:23 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-19, 00:51 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+Control M4 2026-11-19 00:51: transporte HTTPS acotado verificado con ring por cliente/confianza Windows, sin cookies ni proveedor global; lock 516→516 sin paquetes nuevos y avisos regenerados. -Shell completo 334 Rust/36 nativas/105 UI/19 herramientas/release/PE correcto, dos pruebas TLS explícitas y unión NTFS real correctas. docs/evidence/M4-HTTPS-TRANSPORTE.md. Aún sin gestor de versiones/IPC/UI ni cierre M1/M4. Siguiente: B1-B4 de Claude, regresión roja y commit separado. M2 manual aplazado hasta disponibilidad de Sebas; M3 único cerrado (1 de 9).
 
 Control M9 2026-11-19 00:23: desinstalación final conserva datos: se retiran casilla y bloque genérico APPDATA por secciones NSIS fijadas/verificadas; hook adicional desactiva flag en paquete preliminar. Tres regresiones nuevas y 19 pruebas de herramientas correctas; transformación de script real y compilación NSIS correctas, artefacto solo de compilación sin metadato Tauri/ensayo de instalación, dos avisos de idioma conservados. Error al lanzar menú NSIS corregido y proceso propio cerrado. docs/evidence/M9-DESINSTALAR-CONSERVA-DATOS.md. Paquete fijo M2 anterior intacto; no instalar el artefacto directo. Sigue pendiente ensayo manual M2; M3 único cerrado (1 de 9). Continuidad única 00:30 y 05:30 creadas en este chat, sin duplicar. Sebas pide priorizar trabajo sin preguntas hasta aproximadamente 08:00, aplazando pasos con intervención.
 
