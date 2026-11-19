@@ -48,14 +48,15 @@ async fn oversized_output_is_an_explicit_failure_instead_of_a_silent_empty_resul
             .unwrap()
             .unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+        assert_eq!(error.to_string(), "engine_output_too_large");
         drop(child);
-        // stderr overflow may race with the fixture's valid stdout END marker.
-        // Neither stream may deliver the oversized line, regardless of that order.
-        while let Some(line) = rx.recv().await {
-            assert_eq!(mode, "long-diagnostic");
-            assert_eq!(line, "END");
-        }
-        assert!(errors.recv().await.is_none());
+        // Each mode writes its END marker to the same pipe as the oversized line.
+        assert_eq!(rx.recv().await, None, "unexpected output for {mode}");
+        assert_eq!(
+            errors.recv().await,
+            None,
+            "unexpected diagnostic for {mode}"
+        );
     }
 }
 #[tokio::test]

@@ -5,6 +5,13 @@ use std::{
     thread,
     time::Duration,
 };
+
+fn write_line_and_end(mut output: impl Write, line: impl std::fmt::Display) {
+    if let Err(error) = writeln!(output, "{line}\nEND") {
+        assert_eq!(error.kind(), io::ErrorKind::BrokenPipe, "{error}");
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args == ["--ignore-config", "--no-plugin-dirs", "--version"] {
@@ -182,12 +189,16 @@ fn main() {
     } else if args.first().is_some_and(|s| s == "args") {
         println!("{}", serde_json::to_string(&args[1..]).unwrap());
     } else if args.first().is_some_and(|s| s == "long-diagnostic") {
-        eprintln!("{}", "雪".repeat(args[1].parse::<usize>().unwrap()));
-        eprintln!("END");
+        write_line_and_end(
+            io::stderr().lock(),
+            "雪".repeat(args[1].parse::<usize>().unwrap()),
+        );
     } else if args.first().is_some_and(|s| s == "large-line") {
         let length = args[1].parse::<usize>().unwrap();
-        println!("{}", serde_json::json!({"payload":"x".repeat(length)}));
-        println!("END");
+        write_line_and_end(
+            io::stdout().lock(),
+            serde_json::json!({"payload":"x".repeat(length)}),
+        );
     } else if args
         .first()
         .is_some_and(|s| s == "temp" || s == "temp-hold")
