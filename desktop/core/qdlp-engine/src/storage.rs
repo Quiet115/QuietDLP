@@ -396,6 +396,17 @@ pub fn publish_recorded(
     name: &str,
     mut before_move: impl FnMut(&Publication) -> io::Result<()>,
 ) -> io::Result<OwnedOutput> {
+    publish_recorded_with_source(source, destination, name, |publication, _| {
+        before_move(publication)
+    })
+}
+
+pub(crate) fn publish_recorded_with_source(
+    source: &Path,
+    destination: &Path,
+    name: &str,
+    mut before_move: impl FnMut(&Publication, Option<FileIdentity>) -> io::Result<()>,
+) -> io::Result<OwnedOutput> {
     fs::create_dir_all(destination)?;
     if fs::symlink_metadata(destination)?.file_type().is_symlink() {
         return Err(io::Error::other("destination is a link"));
@@ -412,7 +423,9 @@ pub fn publish_recorded(
         return Err(io::Error::other("source is not a regular file"));
     }
     let staging = temporary(&destination, "publish");
-    let (hash, size, identity) = copy_new_hashed(source, &staging)?;
+    let mut input = verification_file(source)?;
+    let source_identity = handle_identity(&input)?;
+    let (hash, size, identity) = copy_new_hashed(&mut input, &staging)?;
     for index in 1..=1000 {
         let candidate = destination.join(if index == 1 {
             name.clone()
@@ -428,10 +441,13 @@ pub fn publish_recorded(
             identity,
             created_by_app: true,
         };
-        if let Err(error) = before_move(&Publication {
-            output: output.clone(),
-            staging: staging.clone(),
-        }) {
+        if let Err(error) = before_move(
+            &Publication {
+                output: output.clone(),
+                staging: staging.clone(),
+            },
+            source_identity,
+        ) {
             let _ = fs::remove_file(&staging);
             return Err(error);
         }
@@ -494,10 +510,9 @@ pub fn recover_publication(
 }
 
 fn copy_new_hashed(
-    source: &Path,
+    input: &mut File,
     destination: &Path,
 ) -> io::Result<(String, u64, Option<FileIdentity>)> {
-    let mut input = verification_file(source)?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(windows)]

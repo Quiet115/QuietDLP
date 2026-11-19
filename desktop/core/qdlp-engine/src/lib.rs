@@ -2,6 +2,7 @@
 mod capture;
 pub mod conversion;
 pub mod diagnostics;
+mod download_work;
 pub mod engines;
 pub mod follow_scheduler;
 pub mod following;

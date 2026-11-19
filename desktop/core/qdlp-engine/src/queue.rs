@@ -1,8 +1,11 @@
 use crate::{
     conversion::{ConversionService, SelectedInput},
+    download_work::DownloadWork,
     gate::{Gate, Permit},
     process::ManagedProcess,
-    storage::{AtomicStore, OwnedOutput, Publication, publish_recorded, recover_publication},
+    storage::{
+        AtomicStore, OwnedOutput, Publication, publish_recorded_with_source, recover_publication,
+    },
 };
 use qdlp_core::{
     input::web_url,
@@ -76,6 +79,39 @@ pub struct Download {
     pub output: Option<OwnedOutput>,
     #[serde(default)]
     pub pending_publication: Option<Publication>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    download_work: Option<DownloadWork>,
+}
+
+impl Download {
+    /// This phase only accepts already committed, completed downloads.
+    fn clean_private_copy(&mut self, stage: &Path) -> bool {
+        if self.state != State::Done
+            || self.pending_publication.is_some()
+            || !matches!(self.job, Job::Download)
+        {
+            return false;
+        }
+        let (Some(work), Some(output)) = (&mut self.download_work, &self.output) else {
+            return false;
+        };
+        if work.clean(stage, &self.id, output).is_err() {
+            if self.message.is_none() {
+                self.message = Some("probe_cleanup_failed".into());
+            }
+            return true;
+        }
+        self.download_work = None;
+        if self.message.as_deref() == Some("probe_cleanup_failed") {
+            self.message = None;
+        }
+        false
+    }
+    fn work_quarantined(&self) -> bool {
+        self.download_work
+            .as_ref()
+            .is_some_and(DownloadWork::quarantined)
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DownloadGroup {
@@ -132,8 +168,8 @@ struct Inner {
     inputs: Mutex<HashMap<String, Arc<SelectedInput>>>,
     space: SpaceCheck,
     recovered: bool,
-    cleanup_pending: bool,
-    quarantined_scratch: bool,
+    cleanup_pending: AtomicBool,
+    quarantined_scratch: AtomicBool,
     sequence: AtomicU64,
     events: broadcast::Sender<QueueChange>,
     network: watch::Sender<Option<NetworkPolicy>>,
@@ -222,15 +258,9 @@ impl Queue {
             {
                 return Err(io::Error::other("invalid_follow_receipt"));
             }
-            let work = stage.join(&item.id);
+            let work = canonical_stage.join(&item.id);
             match fs::symlink_metadata(&work) {
-                Ok(metadata) => {
-                    if !metadata.is_dir()
-                        || metadata.file_type().is_symlink()
-                        || work.canonicalize()?.parent() != Some(canonical_stage.as_path())
-                    {
-                        return Err(io::Error::other("invalid queue work directory"));
-                    }
+                Ok(metadata) if crate::download_work::valid_directory(&work, &metadata)? => {
                     let cache = work.join(".engine-temp");
                     match fs::symlink_metadata(&cache) {
                         Ok(_) => match crate::scratch::ScratchPool::open(cache) {
@@ -244,6 +274,9 @@ impl Queue {
                         Err(_) => cleanup_pending = true,
                     }
                 }
+                // Do not traverse a replacement even to replay old engine temp records.
+                Ok(_) if item.state == State::Done && item.download_work.is_some() => {}
+                Ok(_) => return Err(io::Error::other("invalid queue work directory")),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {}
                 Err(_) => cleanup_pending = true,
             }
@@ -284,11 +317,23 @@ impl Queue {
         if changed {
             store.save(&items)?;
         }
+        // Recovery never cleans a copy until the completed history is durable.
+        let mut quarantine_changed = false;
+        for item in &mut items {
+            let before = item.work_quarantined();
+            cleanup_pending |= item.clean_private_copy(&canonical_stage);
+            quarantine_changed |= !before && item.work_quarantined();
+            quarantined_scratch |= item.work_quarantined();
+        }
+        if quarantine_changed {
+            // A failure here leaves the old proof, which must be revalidated on reopen.
+            let _ = store.save(&items);
+        }
         let (events, _) = broadcast::channel(64);
         Ok(Self(Arc::new(Inner {
             items: Mutex::new(items),
             store,
-            stage,
+            stage: canonical_stage,
             destination,
             engine,
             running: Mutex::new(HashMap::new()),
@@ -297,8 +342,8 @@ impl Queue {
             inputs: Mutex::new(HashMap::new()),
             space: Arc::new(crate::space::status),
             recovered,
-            cleanup_pending,
-            quarantined_scratch,
+            cleanup_pending: AtomicBool::new(cleanup_pending),
+            quarantined_scratch: AtomicBool::new(quarantined_scratch),
             sequence: AtomicU64::new(0),
             events,
             network: watch::channel(None).0,
@@ -366,7 +411,7 @@ impl Queue {
         self.0.recovered
     }
     pub fn cleanup_pending(&self) -> bool {
-        self.0.cleanup_pending
+        self.0.cleanup_pending.load(Ordering::Relaxed)
             || self
                 .0
                 .conversions
@@ -374,7 +419,7 @@ impl Queue {
                 .is_some_and(ConversionService::cleanup_pending)
     }
     pub fn quarantined_scratch(&self) -> bool {
-        self.0.quarantined_scratch
+        self.0.quarantined_scratch.load(Ordering::Relaxed)
             || self
                 .0
                 .conversions
@@ -686,6 +731,7 @@ impl Queue {
                     message: None,
                     output: None,
                     pending_publication: None,
+                    download_work: None,
                 },
             );
             self.0.store.save(&next)?;
@@ -788,6 +834,7 @@ impl Queue {
                 message: None,
                 output: None,
                 pending_publication: None,
+                download_work: None,
             });
         }
         let mut ids = Vec::with_capacity(added.len());
@@ -888,6 +935,7 @@ impl Queue {
             message: None,
             output: None,
             pending_publication: None,
+            download_work: None,
         };
         {
             let mut items = self
@@ -1009,11 +1057,14 @@ impl Queue {
                             },
                             true,
                         )?;
+                        drop(running);
+                        let queue = self.clone();
+                        tokio::task::spawn_blocking(move || queue.clean_committed_download(&id));
                         self.0
                             .inputs
                             .lock()
                             .map_err(|_| io::Error::other("queue unavailable"))?
-                            .remove(&id);
+                            .remove(&item.id);
                         return Ok(());
                     }
                     self.change(&id, |item| item.pending_publication = None, true)?;
@@ -1263,7 +1314,15 @@ impl Queue {
         item.processing
             .validate_source(&url)
             .map_err(io::Error::other)?;
-        fs::create_dir_all(&work)?;
+        let previous = self
+            .0
+            .items
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?
+            .iter()
+            .find(|item| item.id == id)
+            .and_then(|item| item.download_work.clone());
+        let owned_work = DownloadWork::prepare(&self.0.stage, id, previous)?;
         let mut args = crate::probe::media_arguments(&self.0.engine);
         if let Some(range) = item.trim {
             args.extend(range.arguments().map_err(io::Error::other)?);
@@ -1286,16 +1345,17 @@ impl Queue {
                 .map_err(io::Error::other)?,
         );
         args.extend(["--".into(), url]);
-        let (lines, mut rx) = mpsc::channel(128);
-        let mut child = ManagedProcess::spawn(&self.0.engine, &args, &work, lines)?;
         self.change(
             id,
             |item| {
                 item.state = State::Downloading;
                 item.message = None;
+                item.download_work = Some(owned_work.clone());
             },
             true,
         )?;
+        let (lines, mut rx) = mpsc::channel(128);
+        let mut child = ManagedProcess::spawn(&self.0.engine, &args, &work, lines)?;
         let mut last = std::time::Instant::now();
         let mut failure = String::new();
         let mut reading = true;
@@ -1356,13 +1416,23 @@ impl Queue {
         }
         let source = files.remove(0);
         let name = source.file_name().to_string_lossy().into_owned();
-        let output = publish_recorded(&source.path(), &self.0.destination, &name, |publication| {
-            self.change(
-                id,
-                |item| item.pending_publication = Some(publication.clone()),
-                true,
-            )
-        })?;
+        let output = publish_recorded_with_source(
+            &source.path(),
+            &self.0.destination,
+            &name,
+            |publication, identity| {
+                let mut proof = owned_work.clone();
+                proof.record(name.clone(), identity, &publication.output);
+                self.change(
+                    id,
+                    |item| {
+                        item.download_work = Some(proof);
+                        item.pending_publication = Some(publication.clone());
+                    },
+                    true,
+                )
+            },
+        )?;
         self.change(
             id,
             |item| {
@@ -1375,7 +1445,47 @@ impl Queue {
             },
             true,
         )?;
+        let queue = self.clone();
+        let id = id.to_owned();
+        let _ = tokio::task::spawn_blocking(move || queue.clean_committed_download(&id)).await;
         Ok(true)
+    }
+    fn clean_committed_download(&self, id: &str) {
+        let Some(mut row) = self
+            .0
+            .items
+            .lock()
+            .ok()
+            .and_then(|items| items.iter().find(|item| item.id == id).cloned())
+        else {
+            return;
+        };
+        if !row.clean_private_copy(&self.0.stage) {
+            if row.download_work.is_none()
+                && let Ok(mut items) = self.0.items.lock()
+                && let Some(item) = items
+                    .iter_mut()
+                    .find(|item| item.id == id && item.state == State::Done)
+            {
+                // Retire the proof in the next normal save. A crash before that
+                // still sees the old proof and finds the private file absent.
+                item.download_work = None;
+            }
+            return;
+        }
+        self.0.cleanup_pending.store(true, Ordering::Relaxed);
+        let quarantined = row.work_quarantined();
+        if quarantined {
+            self.0.quarantined_scratch.store(true, Ordering::Relaxed);
+        }
+        let _ = self.change(
+            id,
+            |item| {
+                item.download_work = row.download_work;
+                item.message = row.message;
+            },
+            quarantined,
+        );
     }
     fn earlier_group_active(&self, group: &DownloadGroup) -> io::Result<bool> {
         // Match start/control's lock order. Read in place rather than cloning history.
@@ -1702,6 +1812,7 @@ impl Queue {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::storage::publish_recorded;
     fn fixture() -> (Queue, PathBuf) {
         let parent = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
         fs::create_dir_all(&parent).unwrap();
@@ -1746,7 +1857,167 @@ mod tests {
             message: None,
             output: None,
             pending_publication: None,
+            download_work: None,
         }
+    }
+
+    #[cfg(windows)]
+    fn committed_copy_fixture(
+        journal_pending: bool,
+        legacy_work: bool,
+    ) -> (PathBuf, PathBuf, OwnedOutput) {
+        let (queue, root) = fixture();
+        let mut row = sample();
+        if legacy_work {
+            fs::create_dir(queue.0.stage.join(&row.id)).unwrap();
+        }
+        let mut work = DownloadWork::prepare(&queue.0.stage, &row.id, None).unwrap();
+        let private = queue.0.stage.join(&row.id).join("clip.bin");
+        fs::write(&private, b"synthetic media").unwrap();
+        let output = publish_recorded_with_source(
+            &private,
+            &queue.0.destination,
+            "clip.bin",
+            |publication, identity| {
+                work.record("clip.bin".into(), identity, &publication.output);
+                row.pending_publication = Some(publication.clone());
+                Ok(())
+            },
+        )
+        .unwrap();
+        row.download_work = Some(work);
+        if !journal_pending {
+            row.state = State::Done;
+            row.pending_publication = None;
+            row.output = Some(output.clone());
+        }
+        queue.0.store.save(&[row]).unwrap();
+        (root, private, output)
+    }
+
+    #[cfg(windows)]
+    fn reopen_download_fixture(root: &Path) -> io::Result<Queue> {
+        Queue::open(
+            root.join("data"),
+            root.join("output"),
+            root.join("never-executed.exe"),
+            1,
+        )
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn existing_unregistered_work_never_gains_authority_to_remove_the_private_file() {
+        let (root, private, output) = committed_copy_fixture(false, true);
+        let queue = reopen_download_fixture(&root).unwrap();
+        assert_eq!(queue.items()[0].state, State::Done);
+        assert!(queue.cleanup_pending());
+        assert!(!queue.quarantined_scratch());
+        assert_eq!(fs::read(&private).unwrap(), b"synthetic media");
+        assert!(output.strong_matches().unwrap());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn recovery_never_cleans_a_private_copy_before_saving_completed_history() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (root, private, output) = committed_copy_fixture(true, false);
+        let partial = private.with_file_name("paused.part");
+        let foreign = private.with_file_name("foreign.bin");
+        fs::write(&partial, b"retain partial").unwrap();
+        fs::write(&foreign, b"unregistered neighbor").unwrap();
+        let history = root.join("data/queue.json");
+        let before = fs::read(&history).unwrap();
+        let locked = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&history)
+            .unwrap();
+        assert!(reopen_download_fixture(&root).is_err());
+        assert_eq!(fs::read(&history).unwrap(), before);
+        assert_eq!(fs::read(&private).unwrap(), b"synthetic media");
+        drop(locked);
+        let queue = reopen_download_fixture(&root).unwrap();
+        assert_eq!(queue.items()[0].state, State::Done);
+        assert!(queue.items()[0].pending_publication.is_none());
+        assert!(!queue.cleanup_pending());
+        assert!(!private.exists());
+        assert_eq!(fs::read(partial).unwrap(), b"retain partial");
+        assert_eq!(fs::read(foreign).unwrap(), b"unregistered neighbor");
+        assert!(output.strong_matches().unwrap());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn changed_private_or_published_content_keeps_the_copy_and_the_completed_state() {
+        for change_private in [true, false] {
+            let (root, private, output) = committed_copy_fixture(false, false);
+            let changed = if change_private {
+                &private
+            } else {
+                &output.path
+            };
+            fs::write(changed, b"different bytes").unwrap();
+            let queue = reopen_download_fixture(&root).unwrap();
+            assert!(queue.cleanup_pending());
+            assert!(!queue.quarantined_scratch());
+            let row = &queue.items()[0];
+            assert_eq!(row.state, State::Done);
+            assert_eq!(row.message.as_deref(), Some("probe_cleanup_failed"));
+            assert_eq!(fs::read(changed).unwrap(), b"different bytes");
+            assert!(private.exists());
+            drop(queue);
+            fs::write(changed, b"synthetic media").unwrap();
+            let queue = reopen_download_fixture(&root).unwrap();
+            assert!(!queue.cleanup_pending());
+            assert!(!private.exists());
+            assert!(output.strong_matches().unwrap());
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replacement_at_the_private_path_quarantines_only_the_record() {
+        let (root, private, output) = committed_copy_fixture(false, false);
+        let original = private.with_file_name("original.bin");
+        fs::rename(&private, &original).unwrap();
+        fs::write(&private, b"synthetic media").unwrap();
+        let queue = reopen_download_fixture(&root).unwrap();
+        assert!(queue.cleanup_pending());
+        assert!(queue.quarantined_scratch());
+        assert!(queue.items()[0].work_quarantined());
+        assert_eq!(fs::read(&private).unwrap(), b"synthetic media");
+        assert_eq!(fs::read(&original).unwrap(), b"synthetic media");
+        assert!(output.strong_matches().unwrap());
+        drop(queue);
+        fs::rename(&private, private.with_file_name("replacement.bin")).unwrap();
+        fs::rename(&original, &private).unwrap();
+        let queue = reopen_download_fixture(&root).unwrap();
+        assert!(queue.quarantined_scratch());
+        assert_eq!(fs::read(&private).unwrap(), b"synthetic media");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_private_copy_stays_pending_until_reopened_after_release() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (root, private, output) = committed_copy_fixture(false, false);
+        let locked = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&private)
+            .unwrap();
+        let queue = reopen_download_fixture(&root).unwrap();
+        assert_eq!(queue.items()[0].state, State::Done);
+        assert!(queue.cleanup_pending());
+        assert!(!queue.quarantined_scratch());
+        assert!(private.exists());
+        drop(queue);
+        drop(locked);
+        let queue = reopen_download_fixture(&root).unwrap();
+        assert!(!queue.cleanup_pending());
+        assert!(!private.exists());
+        assert!(output.strong_matches().unwrap());
     }
     #[test]
     fn history_visibility_preserves_an_unresolved_publication_journal() {

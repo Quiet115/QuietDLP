@@ -547,6 +547,51 @@ async fn trimming_is_persisted_and_invalid_ranges_do_not_create_jobs() {
 fn root() -> PathBuf {
     common::directory("queue")
 }
+#[cfg(windows)]
+#[tokio::test]
+async fn completed_download_removes_only_its_private_copy_after_committing_history() {
+    let root = root();
+    let open = || {
+        Queue::open(
+            root.join("state"),
+            root.join("outputs"),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    let mut events = queue.subscribe();
+    let id = queue
+        .enqueue("https://fixture.invalid/trim", Quality::default())
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !queue
+            .items()
+            .iter()
+            .any(|row| matches!(row.state, State::Done | State::Failed))
+        {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown_checked().await.unwrap();
+    drop(queue);
+    let reopened = open();
+    let row = reopened.items().remove(0);
+    assert_eq!(row.id, id);
+    assert_eq!(row.state, State::Done);
+    assert!(row.pending_publication.is_none());
+    let output = row.output.unwrap();
+    assert!(output.strong_matches().unwrap());
+    assert_eq!(fs::read_dir(root.join("outputs")).unwrap().count(), 1);
+    let private = root.join("state/work").join(id).join("Synthetic.media");
+    assert!(
+        !private.exists(),
+        "the verified download still has a private duplicate"
+    );
+}
 fn paused_row() -> serde_json::Value {
     serde_json::json!([{"id":"safe-test","url":"https://example.test/a","title":"T","quality":Quality::default(),"state":"paused","progress":0.,"message":null,"output":null}])
 }

@@ -1,5 +1,9 @@
 # M2 · Criterios de cierre
 
+Control del 2026-11-19 09:22 Bogotá. La lectura previa en el PC pasó. Hash del paquete fijo confirmado, destino de pruebas libre y ausencia de accesos/protocolo/entrada instalada propios. Los diez trabajos, ocho vídeos y tres almacenes coinciden con las huellas previas. Se solicitó confirmación inmediata para reinstalar esa copia. Después de instalar, Sebas repetirá la retirada conservando datos. M2 sigue abierto.
+
+Control 09:31 Bogotá. Reinstalación confirmada por lectura del instalador presente, ejecutable con SHA idéntico, desinstalador, protocolo y entrada propios. La herramienta visual detuvo las acciones por actividad del usuario en la ventana. Sebas mostró la copia abierta y la ruta del proceso coincide con la carpeta de pruebas. No se abrió su perfil habitual por parte de Codex. Los diez trabajos, ocho vídeos y tres almacenes del fixture conservan sus huellas. Sebas ya recibió la indicación de cerrar la app y usar el desinstalador con «borrar datos» desmarcado. Falta verificar el resultado y pasar la evidencia a Claude antes de cerrar M2.
+
 Actualización del 2026-11-18, 23:31 Bogotá. Hito abierto; no confundir funciones implementadas con aceptación ejecutada.
 
 | Criterio de PLAN-HITOS | Evidencia ejecutada | Situación |

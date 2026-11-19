@@ -153,7 +153,10 @@ async fn an_active_download_stops_on_metered_cost_and_resumes_its_retained_parti
         .unwrap();
     let work = root.join("state/work").join(&id);
     tokio::time::timeout(Duration::from_secs(10), async {
-        while !work.join("Synthetic.part").is_file() {
+        // File creation can be observed before the fake engine writes any bytes.
+        while !std::fs::read(work.join("Synthetic.part"))
+            .is_ok_and(|bytes| bytes == b"synthetic retained partial")
+        {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
