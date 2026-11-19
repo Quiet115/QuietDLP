@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 12:49 Bogotá. Detalles del historial permite copiar la ruta de una salida terminada verificada. Pasaron 537 pruebas, formato, Clippy y release/PE. La ventana española mostró la acción y el aviso al apartar el vídeo sintético. Se restauró el vídeo con SHA idéntico. La escritura positiva pasó con portapapeles simulado y falta verificar el pegado real. Apertura, Explorador y Papelera quedan pendientes. Evidencia `docs/evidence/M4-COPIAR-RUTA-HISTORIAL.md`. En M1/V2 se midió la copia instalada más seis procesos WebView2 y se registraron 139,50 MiB de conjunto de trabajo agregado en una muestra. En el ajuste del motor también se verificó el uso de Espacio. M2 espera la prueba manual. M3 único cerrado.
+
 - Control de espacio 12:34 Bogotá. Se retiraron 70 cachés regenerables de Cargo anteriores a las 10:00. Tamaño de archivos retirados 200167747 bytes. Espacio libre observado de 33,34 a 33,53 GiB. Evidencia `spikes/evidence/cleanup-regenerable-result-20261119-1234.json`.
 
 - Control 12:32 Bogotá. B5 pide confirmación para enlaces locales antes de inspeccionar, descargar, añadir grupos o seguir páginas. Los enlaces locales descubiertos quedan pendientes de selección y confirmación. Pasaron 534 pruebas, formato, Clippy y compilación Windows. En una ventana aislada se comprobó el diálogo EN/ES, cancelación por teclado y clic sin tráfico adicional, y descarga autorizada con SHA idéntico. Evidencia `docs/evidence/M4-AVISO-ENLACES-LOCALES.md`. M1 reúne V1–V6 en `docs/M1-CIERRE-PENDIENTES.md`. La DLL WebView2 pasó la verificación de firma de Microsoft y falta cotejarla con el SDK. M2 espera la prueba manual. M3 único cerrado.

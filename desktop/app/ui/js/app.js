@@ -6,7 +6,7 @@ import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicat
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
 import {createConversion} from './conversion.js';
 import {startupFailure} from './model.js';
-import {createJobDetails} from './job-details.js';
+import {copyVerifiedOutputPath,createJobDetails} from './job-details.js';
 import {createShutdown} from './shutdown.js';
 import {createSessions} from './sessions.js';
 import {createFollowing} from './following.js';
@@ -88,10 +88,22 @@ const followingView=createFollowing({el,button:(...args)=>button(...args),label,
   requestRender:()=>{if(page==='following'&&!shutdown.active()){const top=document.querySelector('main')?.scrollTop??0;render();const main=document.querySelector('main');if(main)main.scrollTop=top;}},
 });
 const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getItem:id=>items.find(item=>item.id===id),
-  runAction:(key,item)=>{if(key==='reselectLocalFile'){jobDetails.close();return conversion.choose(item);}if(key==='hide_history_entry'||key==='show_history_entry')return action('set_history_hidden',{id:item.id,hidden:key==='hide_history_entry'}).then(snapshot=>{if(snapshot){receiveSnapshot(snapshot);status.textContent=t(key==='hide_history_entry'?'historyEntryHidden':'historyEntryRestored');}return snapshot;});return action(key,{id:item.id});},
+  runAction:(key,item)=>{if(key==='copyOutputPath')return copyPublishedPath(item.id);if(key==='reselectLocalFile'){jobDetails.close();return conversion.choose(item);}if(key==='hide_history_entry'||key==='show_history_entry')return action('set_history_hidden',{id:item.id,hidden:key==='hide_history_entry'}).then(snapshot=>{if(snapshot){receiveSnapshot(snapshot);status.textContent=t(key==='hide_history_entry'?'historyEntryHidden':'historyEntryRestored');}return snapshot;});return action(key,{id:item.id});},
   append:dialog=>document.body.append(dialog),getStatus:()=>status.textContent,
   returnFocus:id=>(document.getElementById('row-'+id+'-details')??document.querySelector('main'))?.focus({preventScroll:true}),
 });
+async function copyPublishedPath(id){
+  try{
+    if(!invoke||typeof ClipboardItem!=='function'||typeof navigator.clipboard?.write!=='function')throw 'clipboardUnavailable';
+    return await copyVerifiedOutputPath(()=>invoke('verified_output_path',{id}),path=>{
+      const text=path.then(value=>new Blob([value],{type:'text/plain'}));
+      return navigator.clipboard.write([new ClipboardItem({'text/plain':text})]);
+    });
+  }catch(error){
+    status.textContent=t(String(error)==='history_output_unavailable'?'history_output_unavailable':'clipboardUnavailable');
+    return undefined;
+  }
+}
 const shutdown=createShutdown({el,button:(...args)=>button(...args),t,
   request:async()=>{if(!invoke)throw Error('unimplemented');await invoke('retry_shutdown');},
   requestRender:()=>{jobDetails.close();duplicatePrompt.cancel();localAddressPrompt.cancel();render();},
@@ -327,7 +339,7 @@ function renderSettings(main){const results=el('div');const search=el('input',{c
 function renderSettingsResults(target){filenamePreview?.cancel();filenamePreview=null;if(settingsPage!=='sessions'||query)sessionEditor.hide();target.replaceChildren();const registry=settingsRegistry(settings.advanced);if(!query&&settingsPage==='sessions')sessionEditor.render(target);if(query){const found=searchSettings(query,settings.advanced);if(!found.length)target.append(el('p',{text:t('noResults')}));for(const item of found)target.append(button(t(item.title)+' · '+t(item.page),()=>{settingsPage=item.page;query='';render();const control=document.querySelector('#setting-'+item.id);control?.scrollIntoView({block:'center'});control?.classList.add('highlight');setTimeout(()=>control?.classList.remove('highlight'),1800);}));return;}
   for(const item of registry.filter(item=>item.page===settingsPage)){if(item.kind==='sessionImport')continue;if(item.kind==='filename'){renderFilenameSetting(target,item);continue;}if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='sponsorMode')control=select(['off','remove','mark'].map(mode=>[mode,t('sponsor_'+mode)]),settings[item.id],value=>persist(item.id,value));else if(item.kind==='sponsorCategories'){control=el('select',{multiple:'',size:8,onchange:event=>{const codes=[...event.target.selectedOptions].map(option=>option.value);if(!codes.length){status.textContent=t('sponsorCategoriesRequired');for(const option of event.target.options)option.selected=settings[item.id].split(',').includes(option.value);return;}void persist(item.id,codes.join(','));}});for(const code of sponsorCategories){const option=el('option',{value:code,text:t('sponsorCategory_'+code)});option.selected=settings[item.id].split(',').includes(code);control.append(option);}}else if(item.kind==='proxy')control=el('input',{type:'url',value:settings[item.id],maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:e=>persist(item.id,e.target.value)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
   if(settingsPage==='updates')target.append(el('p',{id:'engine-update-status',role:'status',text:engineUpdateMessage(engineUpdate,t)}));
-  else if(settingsPage==='features')for(const key of ['featureDownload','featureZoom','featureFollowing','featureCookieImport','featureSafeExit','featureHistoryVisibility','featureSponsor','featureGlobalFilename','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy','featureEngineUpdates','featureLocalAddressConsent'])target.append(el('p',{text:t(key)}));
+  else if(settingsPage==='features')for(const key of ['featureDownload','featureZoom','featureFollowing','featureCookieImport','featureSafeExit','featureHistoryVisibility','featureHistoryPath','featureSponsor','featureGlobalFilename','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy','featureEngineUpdates','featureLocalAddressConsent'])target.append(el('p',{text:t(key)}));
   else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')feedback.render(target);
   else if(!registry.some(item=>item.page===settingsPage))target.append(el('p',{text:t('unimplemented')}));

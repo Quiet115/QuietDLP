@@ -861,6 +861,20 @@ pub async fn reselect_local(
     state.local.clear(&token)
 }
 #[tauri::command]
+pub async fn verified_output_path(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<PathBuf, String> {
+    crate::access::require_main(&window)?;
+    let queue = state.ready()?.queue.clone();
+    tokio::task::spawn_blocking(move || queue.verified_output_path(&id))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .ok_or_else(|| "history_output_unavailable".into())
+}
+#[tauri::command]
 pub async fn set_history_hidden(
     window: tauri::WebviewWindow,
     id: String,

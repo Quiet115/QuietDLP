@@ -1,5 +1,14 @@
 import {rowActions,rowStateText,languages} from './model.js';
 
+export async function copyVerifiedOutputPath(verifyPath,writePath){
+  const verified=Promise.resolve().then(verifyPath).then(path=>{
+    if(typeof path!=='string'||!path)throw 'history_output_unavailable';
+    return path;
+  });
+  await Promise.all([verified,Promise.resolve().then(()=>writePath(verified))]);
+  return {notice:'outputPathCopied'};
+}
+
 // One detail dialog owns its focus and reads the current row before each action.
 export function createJobDetails({el,button,t,getItem,runAction,append,returnFocus,getStatus=()=>''}){
   let active=null;
@@ -33,10 +42,11 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
       view.actions.replaceChildren(...keys.map(key=>button(t(key),async()=>{
         const current=getItem(view.id);
         if(active!==view||view.busy||!current||!rowActions(current).includes(key)){update();return;}
-        view.busy=true;view.feedback.textContent='';update();
+        view.busy=true;view.feedback.textContent='';view.notice.textContent='';update();
         try{
           const result=await runAction(key,current);
           if(result===undefined&&active===view)view.feedback.textContent=getStatus()||t('unknownError');
+          if(result?.notice==='outputPathCopied'&&active===view)view.notice.textContent=t(result.notice);
         }catch{
           if(active===view)view.feedback.textContent=t('unknownError');
         }finally{view.busy=false;update();}
@@ -57,11 +67,12 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     const filename=el('p');
     const group=el('p');
     const historyNote=el('p',{text:t('historyVisibilityHelp')});
+    const notice=el('p',{role:'status'});
     const closeButton=button(t('close'),close);
     const dialog=el('dialog',{class:'job-details','aria-labelledby':'job-detail-title','aria-describedby':'job-detail-state job-detail-message'},[
-      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,
+      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,notice,
     ]);
-    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,closeButton,busy:false,signature:null};
+    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,notice,closeButton,busy:false,signature:null};
     dialog.addEventListener('close',()=>finish(view));
     active=view;update();append(dialog);dialog.showModal();closeButton.focus({preventScroll:true});
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createJobDetails} from '../../ui/js/job-details.js';
+import {copyVerifiedOutputPath,createJobDetails} from '../../ui/js/job-details.js';
 import {languages} from '../../ui/js/model.js';
 
 // Structural controller tests. This is not a browser, layout or native focus test.
@@ -54,6 +54,32 @@ test('finished history details support hiding and restoring while preserving the
   assert.deepEqual(dialog.children[5].children.map(node=>node.attributes['data-action']),['show_history_entry']);
   await dialog.children[5].children[0].click();assert.equal(f.get().history_hidden,false);
   assert.equal(f.get().output.path,'synthetic-output');assert.equal(dialog.removed,undefined);
+});
+
+test('copy path is offered for an app-owned completed output in both languages',async()=>{
+  for(const language of ['en','es']){
+    const f=fixture(language,async()=>({notice:'outputPathCopied'}));
+    f.set({...f.get(),state:'done',output:{created_by_app:true,path:'synthetic-output'}});
+    f.controller.open('one');
+    const dialog=f.dialogs[0];
+    const copy=dialog.children[5].children.find(control=>control.attributes['data-action']==='copyOutputPath');
+    assert.ok(copy?.textContent);
+    await copy.click();
+    assert.deepEqual(f.calls,[['copyOutputPath','one']]);
+    assert.equal(dialog.children.at(-1).textContent,languages[language].outputPathCopied);
+    f.set({...f.get(),output:null});f.controller.update();
+    assert.ok(!dialog.children[5].children.includes(copy));
+  }
+});
+
+test('a failed verification cannot supply any text to the clipboard',async()=>{
+  const written=[];
+  const write=async pending=>written.push(await pending);
+  const path='C:\\fixture\\vídeo.mp4';
+  assert.deepEqual(await copyVerifiedOutputPath(async()=>path,write),{notice:'outputPathCopied'});
+  await assert.rejects(copyVerifiedOutputPath(async()=>{throw 'history_output_unavailable';},write),
+    error=>error==='history_output_unavailable');
+  assert.deepEqual(written,[path]);
 });
 
 test('segment details show the captured action and categories and clear when no longer present',()=>{

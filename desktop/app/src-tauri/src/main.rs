@@ -72,6 +72,7 @@ fn main() {
             commands::clear_local_input,
             commands::enqueue_local,
             commands::reselect_local,
+            commands::verified_output_path,
             commands::set_history_hidden,
             commands::pause,
             commands::cancel,

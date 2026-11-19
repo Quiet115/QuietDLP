@@ -444,6 +444,29 @@ impl Queue {
     pub fn items(&self) -> Vec<Download> {
         self.snapshot().items
     }
+
+    /// Read-only lookup for copying a completed path. Ownership-sensitive file
+    /// operations require their own retained handle and strong identity checks.
+    pub fn verified_output_path(&self, id: &str) -> io::Result<PathBuf> {
+        let output = self
+            .0
+            .items
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?
+            .iter()
+            .find(|item| {
+                item.id == id && item.state == State::Done && item.pending_publication.is_none()
+            })
+            .and_then(|item| item.output.as_ref())
+            .filter(|output| output.created_by_app)
+            .cloned()
+            .ok_or_else(|| io::Error::other("history_output_unavailable"))?;
+        if !output.matches()? {
+            return Err(io::Error::other("history_output_unavailable"));
+        }
+        Ok(output.path)
+    }
+
     pub fn follow_new_entries(
         &self,
     ) -> io::Result<std::collections::BTreeMap<String, std::collections::BTreeSet<String>>> {

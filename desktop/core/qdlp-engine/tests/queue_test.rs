@@ -549,6 +549,50 @@ fn root() -> PathBuf {
 }
 #[cfg(windows)]
 #[tokio::test]
+async fn copying_a_history_path_rechecks_the_finished_file_without_changing_history() {
+    let root = root();
+    let queue = Queue::open(
+        root.join("state"),
+        root.join("outputs"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        1,
+    )
+    .unwrap();
+    let mut events = queue.subscribe();
+    let id = queue
+        .enqueue("https://fixture.invalid/trim", Quality::default())
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !matches!(queue.items()[0].state, State::Done | State::Failed) {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown_checked().await.unwrap();
+    let row = queue.items().remove(0);
+    assert_eq!(row.state, State::Done);
+    let output = row.output.unwrap();
+    assert!(output.strong_matches().unwrap());
+    let before = fs::read(root.join("state/queue.json")).unwrap();
+    let seq = queue.snapshot().sequence;
+    assert_eq!(queue.verified_output_path(&id).unwrap(), output.path);
+    assert!(queue.verified_output_path("unknown-job").is_err());
+    let original = root.join("original.media");
+    fs::rename(&output.path, &original).unwrap();
+    assert!(queue.verified_output_path(&id).is_err());
+    fs::copy(&original, &output.path).unwrap();
+    assert!(queue.verified_output_path(&id).is_err());
+    assert_eq!(
+        fs::read(&output.path).unwrap(),
+        fs::read(&original).unwrap()
+    );
+    assert_eq!(fs::read(root.join("state/queue.json")).unwrap(), before);
+    assert_eq!(queue.snapshot().sequence, seq);
+}
+
+#[cfg(windows)]
+#[tokio::test]
 async fn completed_download_removes_only_its_private_copy_after_committing_history() {
     let root = root();
     let open = || {

@@ -152,7 +152,19 @@ export function startupFailure(snapshot){
 }
 export function incomingView(current,batch){if(!Number.isSafeInteger(batch?.sequence)||batch.sequence<current.sequence||!Array.isArray(batch.urls))return current;const pending=batch.urls.slice();return {link:current.link.trim()?current.link:(pending[0]??''),pending,error:batch.error??null,sequence:batch.sequence};}
 export const afterSubmittedLink=(current,submitted)=>current.trim()===submitted.trim()?'':current;
-export function rowActions(item){let actions=[];if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];if(['paused','failed','canceled'].includes(item.state))actions=[item.job?.kind==='conversion'&&!item.pending_publication?'reselectLocalFile':'resume',...(!item.pending_publication&&item.state!=='canceled'?['cancel']:[])];if(['done','failed','canceled'].includes(item.state)&&!item.pending_publication)actions.push(item.history_hidden?'show_history_entry':'hide_history_entry');return actions;}
+export function rowActions(item){
+  if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];
+  const actions=[];
+  if(['paused','failed','canceled'].includes(item.state)){
+    actions.push(item.job?.kind==='conversion'&&!item.pending_publication?'reselectLocalFile':'resume');
+    if(!item.pending_publication&&item.state!=='canceled')actions.push('cancel');
+  }
+  if(!item.pending_publication){
+    if(item.state==='done'&&item.output?.created_by_app===true)actions.push('copyOutputPath');
+    if(['done','failed','canceled'].includes(item.state))actions.push(item.history_hidden?'show_history_entry':'hide_history_entry');
+  }
+  return actions;
+}
 export function applyQueueSnapshot(current,snapshot){const sequence=snapshot?.sequence??snapshot?.queueSequence;return Number.isSafeInteger(sequence)&&sequence>=current.sequence&&Array.isArray(snapshot.items)?{sequence,items:snapshot.items,needsRefresh:false}:current;}
 export function applyQueueChange(current,event){if(!Number.isSafeInteger(event?.sequence)||event.sequence<=current.sequence||!event.item)return current;if(current.sequence<0||event.sequence!==current.sequence+1)return {...current,needsRefresh:true};return {sequence:event.sequence,items:mergeDownloadChange(current.items,event.item),needsRefresh:false};}
 export function mergeDownloadChange(items,change){if(!change||typeof change.id!=='string'||!change.id)return items;const index=items.findIndex(item=>item.id===change.id);if(index<0)return [change,...items];const next=items.slice();next[index]=change;return next;}
