@@ -24,6 +24,38 @@ fn directory() -> PathBuf {
     common::directory("store")
 }
 
+#[cfg(windows)]
+#[test]
+fn publishing_reserved_windows_names_creates_regular_files_and_preserves_collisions() {
+    let root = directory();
+    let source = root.join("source");
+    let destination = root.join("outputs");
+    fs::create_dir_all(&destination).unwrap();
+    fs::write(&source, b"synthetic media").unwrap();
+    fs::write(destination.join("_NUL.mp4"), b"existing media").unwrap();
+
+    for (input, name) in [
+        ("CON.mp4", "_CON.mp4"),
+        ("NUL.mp4", "_NUL (2).mp4"),
+        ("PRN.mp4", "_PRN.mp4"),
+        ("aux.mp4", "_aux.mp4"),
+        ("COM¹.mp4", "_COM¹.mp4"),
+        ("LPT9.mp4", "_LPT9.mp4"),
+    ] {
+        let output = publish(&source, &destination, input).unwrap();
+        assert_eq!(output.path.file_name().unwrap().to_str(), Some(name));
+        assert!(fs::metadata(&output.path).unwrap().is_file());
+        assert_eq!(fs::read(&output.path).unwrap(), b"synthetic media");
+        assert!(output.strong_matches().unwrap());
+    }
+    assert_eq!(
+        fs::read(destination.join("_NUL.mp4")).unwrap(),
+        b"existing media"
+    );
+    assert_eq!(fs::read(&source).unwrap(), b"synthetic media");
+    assert_eq!(fs::read_dir(&destination).unwrap().count(), 7);
+}
+
 #[test]
 fn exporting_a_settings_profile_preserves_the_selected_existing_file() {
     use qdlp_core::{profile::Profile, settings::Settings};

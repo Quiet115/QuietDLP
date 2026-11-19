@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 18:23 Bogotá. El publicador de archivos de M1/V1 comprobó seis nombres reservados en Windows. Creó archivos ordinarios, validó sus bytes e identidad y conservó el archivo que provocó la colisión. Pasaron 10 pruebas de almacenamiento. `docs/M1-CIERRE-PENDIENTES.md`.
+
 - Control 18:22 Bogotá. M6 tiene importación de ajustes con vista previa y confirmación. Pasaron 546 pruebas automatizadas. El nuevo ejecutable pasó la inspección PE en la carpeta de compilación. Windows impidió copiarlo a la ruta habitual porque la copia anterior seguía abierta. Quedan la prueba en ventana y la restauración conjunta de historial y páginas seguidas. `docs/evidence/M6-EXPORTAR-PERFIL.md`.
 
 - Control 16:58 Bogotá. Guardé un perfil de ajustes desde el selector de Windows. Confirmé el aviso, el formato portable y los 25 campos del JSON. Pasaron 541 pruebas. En M7 comprobé las referencias de los 320 casos Android. Quedan las pruebas de paridad de producto. `docs/evidence/M6-EXPORTAR-PERFIL.md`.
