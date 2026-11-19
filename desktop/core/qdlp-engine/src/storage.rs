@@ -251,8 +251,8 @@ pub(crate) fn handle_identity(file: &File) -> io::Result<Option<FileIdentity>> {
         let handle = HANDLE(file.as_raw_handle());
         let mut extended = FILE_ID_INFO::default();
         let mut filesystem = [0_u16; 64];
-        unsafe {
-            let _ = GetFileInformationByHandle(handle, &mut info);
+        if unsafe { GetFileInformationByHandle(handle, &mut info) }.is_err() {
+            return Ok(None);
         }
         let wide = unsafe {
             GetFileInformationByHandleEx(
@@ -575,6 +575,12 @@ pub(crate) fn move_new(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_windows_null_device_has_no_file_identity() {
+        let file = File::open("NUL").unwrap();
+        assert!(handle_identity(&file).unwrap().is_none());
+    }
 
     #[test]
     fn windows_move_reports_an_existing_destination_as_a_collision() {

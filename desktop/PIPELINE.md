@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19, 00:51 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control M4 2026-11-19: fallo de la consulta de identidad Win32 devuelve identidad ausente. Regresión con NUL reproducida y corregida. 34 pruebas dirigidas correctas. Sigue alcance de cookies importadas.
+
 Control M4 2026-11-19: colisión Win32 reconocida y comprobación del nombre sin seguir enlaces. Regresión roja confirmada y 36 pruebas dirigidas correctas. Variante de enlace colgante aplazada por privilegio Windows 1314 al crear el fixture (`m4-b2-*`). Sigue identidad de archivo.
 
 Control M4 2026-11-19: resultado de conversión e inspección independiente de la limpieza privada. Publicación verificada permanece completada aunque se bloquee el temporal. Aviso y reintento al abrir verificados. Dos regresiones rojas, 20 pruebas dirigidas y Clippy del motor correctos (`m4-b1-*`). Sigue la corrección de colisiones de nombres.

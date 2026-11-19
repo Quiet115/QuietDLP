@@ -4,6 +4,8 @@ Actualizado el 2026-11-19, 00:51 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 ## Ejecutado
 
+- Control M4 2026-11-19: si falla GetFileInformationByHandle, no se fabrica una identidad con ceros. Regresión Windows con NUL roja antes y verde después. 34 pruebas dirigidas correctas, incluida identidad fuerte de archivo real (`m4-b3-final.log`).
+
 - Control M4 2026-11-19: Windows clasifica ERROR_FILE_EXISTS y ERROR_ALREADY_EXISTS como colisiones. La publicación comprueba el nombre sin seguir enlaces y conserva su política de no sobrescribir. Regresión roja confirmada, 36 pruebas dirigidas correctas. Prueba específica de enlace colgante aplazada: Windows devolvió 1314 al crear el enlace sintético incluso en el PC. Logs `m4-b2-*`. Sin cambios en permisos del sistema.
 
 - Control M4 2026-11-19: corregido el fallo de limpieza después de publicar una conversión. El resultado de la conversión o inspección se conserva. El temporal bloqueado mantiene su registro de propiedad, aparece el aviso en una conversión completada y se reintenta la limpieza al abrir de nuevo. Dos regresiones rojas reproducidas, 20 pruebas dirigidas y Clippy del motor correctos. Logs `m4-b1-*`. Continúan las correcciones de colisión de nombres, identidad y dominios de cookies. M3 único cerrado (1 de 9).
