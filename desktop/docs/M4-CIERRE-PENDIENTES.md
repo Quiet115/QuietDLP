@@ -1,6 +1,6 @@
 # M4 · Lista de cierre del motor y la cola
 
-Control 2026-11-19 11:28 Bogotá. B5 implementado y probado en la batería completa. Las direcciones locales escritas y las seleccionadas desde pendientes requieren confirmación antes de pasar al motor. El recorrido del diálogo queda por comprobar. Evidencia `M4-AVISO-ENLACES-LOCALES.md`.
+Control 2026-11-19 12:32 Bogotá. B5 implementado y probado en la batería completa. Las direcciones locales escritas y las seleccionadas desde pendientes requieren confirmación antes de pasar al motor. En ventana aislada EN/ES se comprobó el aviso, teclado, cancelación y aceptación con el servidor de ensayo. Evidencia `M4-AVISO-ENLACES-LOCALES.md`.
 
 Control 2026-11-19 10:55 Bogotá. La comprobación automática de versiones del motor de descargas usa el arranque y la política de red de Windows. Ajustes visibles y persistidos tras reabrir una ventana aislada. Formato, Clippy, 529 pruebas, release e inspección PE correctos. Quedan el recorrido por teclado, una actualización desde una release real y el gestor del motor de galerías. Evidencia `M4-VERSIONES-MOTORES.md`.
 
