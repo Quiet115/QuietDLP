@@ -1,0 +1,170 @@
+//! Fetch and authenticate a candidate before handing it to the version manager.
+use crate::{engines::verify_sha256, transport::HttpsTransport};
+use qdlp_core::releases::{
+    candidate::MAX_METADATA_BYTES,
+    engine::{DOWNLOAD_ENGINE_LATEST, select_download_engine},
+};
+use std::io;
+
+const METADATA_HOSTS: &[&str] = &["api.github.com"];
+// GitHub documents this CDN as the release asset origin.
+const ASSET_HOSTS: &[&str] = &["github.com", "release-assets.githubusercontent.com"];
+
+#[derive(Debug)]
+pub struct PreparedEngine {
+    version: String,
+    bytes: Vec<u8>,
+    checksum: String,
+}
+impl PreparedEngine {
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+    pub fn checksum(&self) -> &str {
+        &self.checksum
+    }
+}
+
+pub async fn prepare_download_engine(current: &str) -> io::Result<Option<PreparedEngine>> {
+    let metadata = HttpsTransport::for_hosts(METADATA_HOSTS)?;
+    let assets = HttpsTransport::for_hosts(ASSET_HOSTS)?;
+    prepare_with(current, async |address, limit| {
+        if address == DOWNLOAD_ENGINE_LATEST {
+            metadata.fetch(&address, limit).await
+        } else {
+            assets.fetch(&address, limit).await
+        }
+    })
+    .await
+}
+
+async fn prepare_with(
+    current: &str,
+    mut fetch: impl AsyncFnMut(String, usize) -> io::Result<Vec<u8>>,
+) -> io::Result<Option<PreparedEngine>> {
+    let invalid = || io::Error::other("invalid_engine_release_metadata");
+    let metadata = fetch(DOWNLOAD_ENGINE_LATEST.into(), MAX_METADATA_BYTES).await?;
+    let metadata = std::str::from_utf8(&metadata).map_err(|_| invalid())?;
+    let Some(release) = select_download_engine(metadata, current).map_err(io::Error::other)? else {
+        return Ok(None);
+    };
+    let checksums = fetch(release.checksums().url().into(), release.checksums().size()).await?;
+    let checksum = release
+        .executable_checksum(&checksums)
+        .map_err(io::Error::other)?;
+    let bytes = fetch(release.binary().url().into(), release.binary().size()).await?;
+    if bytes.len() != release.binary().size() || verify_sha256(&bytes, &checksum).is_err() {
+        return Err(io::Error::other("engine_release_checksum_invalid"));
+    }
+    Ok(Some(PreparedEngine {
+        version: release.version().into(),
+        bytes,
+        checksum,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+
+    const CURRENT: &str = "2026.09.30";
+    const NEW: &str = "2026.10.26";
+    const BINARY: &[u8] = b"synthetic bytes never executed";
+    const BASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/";
+
+    fn fixture(checksums: &[u8]) -> String {
+        json!({
+            "tag_name":NEW,"draft":false,"prerelease":false,
+            "assets":[
+                {"name":"SHA2-256SUMS","state":"uploaded","browser_download_url":format!("{BASE}SHA2-256SUMS"),"size":checksums.len()},
+                {"name":"yt-dlp.exe","state":"uploaded","browser_download_url":format!("{BASE}yt-dlp.exe"),"size":BINARY.len()}
+            ]
+        }).to_string()
+    }
+
+    #[tokio::test]
+    async fn restricted_transport_never_accepts_local_destinations_or_unapproved_ports() {
+        let transport = HttpsTransport::for_hosts(ASSET_HOSTS).unwrap();
+        for origin in [
+            "https://127.0.0.1:443/a",
+            "https://localhost/a",
+            "https://github.com:444/a",
+            "https://github.com.example.invalid/a",
+        ] {
+            assert_eq!(
+                transport.fetch(origin, 1024).await.unwrap_err().to_string(),
+                "transport_origin_rejected"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_candidate_is_available_only_after_bound_metadata_checksums_and_equal_binary_bytes() {
+        let hash = format!("{:x}", Sha256::digest(BINARY));
+        let checksums = format!("{hash} *yt-dlp.exe\n");
+        let metadata = fixture(checksums.as_bytes());
+        let mut calls = Vec::new();
+        let result = prepare_with(CURRENT, async |address, limit| {
+            calls.push((address.clone(), limit));
+            if address == DOWNLOAD_ENGINE_LATEST {
+                Ok(metadata.as_bytes().into())
+            } else if address.ends_with("SHA2-256SUMS") {
+                Ok(checksums.as_bytes().into())
+            } else {
+                Ok(BINARY.into())
+            }
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(result.version(), NEW);
+        assert_eq!(result.bytes(), BINARY);
+        assert_eq!(result.checksum(), hash);
+        assert_eq!(
+            calls,
+            [
+                (DOWNLOAD_ENGINE_LATEST.into(), MAX_METADATA_BYTES),
+                (format!("{BASE}SHA2-256SUMS"), checksums.len()),
+                (format!("{BASE}yt-dlp.exe"), BINARY.len()),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_missing_checksum_prevents_fetching_the_executable_and_a_wrong_hash_prevents_preparation()
+     {
+        let missing = format!("{} *another.exe\n", "0".repeat(64));
+        let metadata = fixture(missing.as_bytes());
+        let error = prepare_with(CURRENT, async |address, _| {
+            if address == DOWNLOAD_ENGINE_LATEST {
+                Ok(metadata.as_bytes().into())
+            } else if address.ends_with("SHA2-256SUMS") {
+                Ok(missing.as_bytes().into())
+            } else {
+                panic!("binary fetch before obtaining the checksum")
+            }
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(error.to_string(), "engine_release_checksum_invalid");
+        let wrong = format!("{} *yt-dlp.exe\n", "0".repeat(64));
+        let metadata = fixture(wrong.as_bytes());
+        let error = prepare_with(CURRENT, async |address, _| {
+            if address == DOWNLOAD_ENGINE_LATEST {
+                Ok(metadata.as_bytes().into())
+            } else if address.ends_with("SHA2-256SUMS") {
+                Ok(wrong.as_bytes().into())
+            } else {
+                Ok(BINARY.into())
+            }
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(error.to_string(), "engine_release_checksum_invalid");
+    }
+}

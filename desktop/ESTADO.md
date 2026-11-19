@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 09:50 Bogotá. Adaptador de actualización del motor de descargas valida versión, origen exacto, tamaño y SHA publicado antes de entregar bytes en memoria. HTTPS con hosts oficiales permitidos también en redirecciones. 160 pruebas del núcleo, 34 unitarias del motor y una integración de transporte, Clippy correctos. Respuestas sintéticas sin descarga real de otra versión. Pendientes la activación contenida, uso desde la cola, agenda y galería. M2 pendiente de la retirada manual. M3 único cerrado.
+
 - Control 09:40 Bogotá. Gestor local de motores admite versiones con puntos, protege archivo y carpeta mientras verifica, prepara la copia con escritura sincronizada sin sustituir y reintenta la misma versión si falló el guardado del puntero. Archivo ajeno conservado y versión anterior intacta. Dos regresiones rojas confirmadas y 52 pruebas dirigidas más Clippy correctos. Aún sin transporte/cola/IPC ni comprobación real `--version`. Evidencia `docs/evidence/M4-VERSIONES-MOTORES.md`. M2 pendiente de retirada manual, M3 único cerrado.
 
 - Control de espacio 09:33 Bogotá. Sebas autorizó retirar basura regenerable del proyecto. Se retiraron 589 cachés de compilación anteriores al día y el instalador intermedio solo de compilación de M9, con su SHA cotejado. 3,13 GiB de archivos retirados y espacio libre medido de 39,33 a 42,30 GiB. El paquete M2, sus datos y las evidencias se conservaron. Plan y resultado `spikes/evidence/cleanup-regenerable-*-20261119.json`.

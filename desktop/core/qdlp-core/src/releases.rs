@@ -1,5 +1,6 @@
 use serde_json::Value;
 pub mod candidate;
+pub mod engine;
 /// Format bytes for a public fingerprint. This performs no signature verification.
 pub fn hex_lower(bytes: &[u8]) -> String {
     const DIGITS: &[u8] = b"0123456789abcdef";

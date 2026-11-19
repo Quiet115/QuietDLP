@@ -24,6 +24,11 @@ fn checked_url(address: &str) -> io::Result<reqwest::Url> {
 fn redirect_allowed(url: &reqwest::Url, previous: usize) -> bool {
     previous <= 5 && checked_url(url.as_str()).is_ok()
 }
+fn host_allowed(url: &reqwest::Url, hosts: &[&str]) -> bool {
+    hosts.is_empty()
+        || (url.port_or_known_default() == Some(443)
+            && url.host_str().is_some_and(|host| hosts.contains(&host)))
+}
 fn tls_config() -> io::Result<rustls::ClientConfig> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let verifier = rustls_platform_verifier::Verifier::new(provider.clone())
@@ -37,16 +42,22 @@ fn tls_config() -> io::Result<rustls::ClientConfig> {
 }
 pub struct HttpsTransport {
     client: reqwest::Client,
+    hosts: &'static [&'static str],
 }
 impl HttpsTransport {
     pub fn new() -> io::Result<Self> {
+        Self::for_hosts(&[])
+    }
+    pub(crate) fn for_hosts(hosts: &'static [&'static str]) -> io::Result<Self> {
         let client = reqwest::Client::builder()
             .tls_backend_preconfigured(tls_config()?)
             .https_only(true)
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(120))
-            .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                if redirect_allowed(attempt.url(), attempt.previous().len()) {
+            .redirect(reqwest::redirect::Policy::custom(move |attempt| {
+                if redirect_allowed(attempt.url(), attempt.previous().len())
+                    && host_allowed(attempt.url(), hosts)
+                {
                     attempt.follow()
                 } else {
                     attempt.error("transport_redirect_rejected")
@@ -55,13 +66,16 @@ impl HttpsTransport {
             .user_agent(concat!("QuietDLP/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|_| error("transport_unavailable"))?;
-        Ok(Self { client })
+        Ok(Self { client, hosts })
     }
     pub async fn fetch(&self, address: &str, limit: usize) -> io::Result<Vec<u8>> {
         if limit == 0 || limit > MAX_RESPONSE {
             return Err(error("transport_invalid_limit"));
         }
         let url = checked_url(address)?;
+        if !host_allowed(&url, self.hosts) {
+            return Err(error("transport_origin_rejected"));
+        }
         let mut response = self.client.get(url).send().await.map_err(request_error)?;
         if !response.status().is_success() {
             return Err(error("transport_http_failed"));
@@ -136,6 +150,7 @@ mod tests {
             .with_custom_certificate_verifier(Arc::new(verifier))
             .with_no_client_auth();
         HttpsTransport {
+            hosts: &[],
             client: reqwest::Client::builder()
                 .tls_backend_preconfigured(config)
                 .https_only(true)
