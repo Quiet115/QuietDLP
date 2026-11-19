@@ -87,3 +87,30 @@ fn an_older_pointer_without_a_digest_remains_readable_but_does_not_authorize_exe
     assert!(manager.lease_current().is_err());
     assert_eq!(fs::read(root.join("engine.json")).unwrap(), before);
 }
+
+#[test]
+fn installing_a_newer_application_does_not_keep_using_a_cached_older_engine() {
+    let root = common::directory("engine-selection-bundled-newer");
+    let old = b"older synthetic engine";
+    let manager = EngineManager::new(root.clone()).unwrap();
+    manager
+        .install("2026.10.26", old, &checksum(old), |_| Ok(()))
+        .unwrap();
+    drop(manager);
+    let manager = EngineManager::new(root.clone())
+        .unwrap()
+        .with_bundled_version("2026.11.01")
+        .unwrap();
+    let pointer = fs::read(root.join("engine.json")).unwrap();
+    assert!(manager.lease_current().unwrap().is_none());
+    assert_eq!(fs::read(root.join("engine.json")).unwrap(), pointer);
+    assert_eq!(fs::read(root.join("2026.10.26/engine.exe")).unwrap(), old);
+    let next = b"new synthetic engine";
+    manager
+        .install("2026.11.18", next, &checksum(next), |_| Ok(()))
+        .unwrap();
+    assert_eq!(
+        manager.lease_current().unwrap().unwrap().version(),
+        "2026.11.18"
+    );
+}

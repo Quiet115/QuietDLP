@@ -9,6 +9,7 @@
     "max_parallel": 3,
     "win_metered": true,
     "app_update_check": true,
+    "auto_update": true,
     "advanced": false,
     "remember_last": false,
     "last_kind": "VIDEO",
@@ -26,6 +27,7 @@
     "sponsor_cats": "sponsor,selfpromo,interaction"
   },
   "invalid": [
+    {"auto_update": "false"},
     null,
     [],
     "broken",

@@ -4,7 +4,7 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
-- Control M4. Planificador de actualizaciones del motor probado con red, reloj y activación sintéticos. Respeta el coste de red, cancela consultas al deshabilitar o cerrar, y conserva en memoria la versión preparada si el motor está ocupado para reintentar sin descargar de nuevo. 39 pruebas unitarias y Clippy correctos (`m4-engine-schedule-verified.log`). Todavía sin activar desde el arranque de Windows. M2 sigue en espera del ensayo manual. M3 único cerrado.
+- Control 10:55 Bogotá. La comprobación automática del motor de descargas comienza al abrir la app y respeta su política de red. En una ventana aislada se comprobó que desactivar el motor conserva los avisos de la app y persiste tras reabrir. `tools/check.ps1 -Shell` correcto, con 367 pruebas Rust ordinarias, 37 nativas, 106 de interfaz y 19 de herramientas. Quedan la prueba de una release remota, el recorrido por teclado y el motor de galerías. Evidencia `docs/evidence/M4-VERSIONES-MOTORES.md`. M2 sigue en espera del ensayo manual. M3 único cerrado.
 
 - Control 10:34 Bogotá. Servicios nativos conectan el motor de descargas seleccionado a cola, inspección y sondeo, con FFmpeg y QuickJS del paquete. `check.ps1 -Shell` correcto: 363 Rust ordinarias, 36 nativas, 105 UI y 19 herramientas, formato, Clippy, release y PE correctos (`m4-engine-jobs-check.log`). Pendientes programación de actualizaciones, interfaz y galería. Copia M2 y protocolo siguen presentes. Las huellas de diez trabajos, ocho vídeos y tres almacenes coinciden con las anteriores. M3 único cerrado.
 
@@ -231,9 +231,9 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | Hito | Estado y criterio todavía pendiente |
 | --- | --- |
 | M1 | Parcial: IPC/identidad/parser y apertura real con descarga local, teclado y persistencia comprobados; GUI autorizada (M1-M2-VENTANA-REAL). V1/E1 forzado/reanudación y registro OS/instalación ya ejecutados (M2-E1-CIERRE-FORZADO, M2-INSTALACION-REAL). Restan V2 invocación del protocolo/bandeja/avisos/desinstalación/rendimiento completo, sesiones V5 y avisos/licencias V6. V3 recomendado con límites; firma de prueba V4 comprobada. |
-| M2 | Parcial: recorrido real de ventana con vídeo generado, progreso/historial, pausa y persistencia tras reinicio comprobados en carpeta aislada. E1 forzado/reanudación e instalación/descarga desde paquete comprobados. Instalación/retirada manual verificadas, pero se seleccionó borrar datos. Fixture externo intacto; repetir instalación y retirada con esa opción desmarcada (M2-INSTALACION-REAL). |
+| M2 | Parcial: recorrido real, E1 forzado/reanudación e instalación/descarga desde paquete comprobados. La copia de repetición ya está instalada. Queda la retirada manual con «borrar datos» desmarcado, cotejar el fixture y revisión de Claude. |
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
-| M4 | Parcial: grupos, duplicados, espacio, Papelera, cadena multimedia, galería, seguimiento y pruebas de fallo integradas. |
+| M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
 | M5 | Parcial: barra de etiquetas corregida y revisada en ventana real; teclado del flujo inicial y detalles/pausa comprobados. Recorte de estado corregido; zoom WebView 100→200→100, navegación/Detalles/búsqueda revisados (M5-TEXTO-Y-ZOOM). Restan recorrido completo/todos los modos, tamaño mínimo, escala Windows/Narrator y 5 000 filas en la app real. |
 | M6 | Parcial: ampliar ajustes, perfiles, actualización, comentarios, funciones/acerca de; lista del estándar completa. |
 | M7 | Abierto: QA real, caos, paridad 100 %, Narrator/200 % y medidas de rendimiento. |
@@ -252,7 +252,7 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Siguiente trabajo ejecutable
 
-M3 cerrado. Prioridad M2: instalación y E1 superados; desinstalación autorizada pero bloqueada por Computer Use, solicitada retirada manual y pendiente verificar. Mientras espera, avanzar sesiones V5 con datos sintéticos locales, aprovechando evidencia para M4. Seguir docs/M4-CIERRE-PENDIENTES.md; seguimiento ya incluye planificador/controles/calidad/selección/Nuevo/retirada. Claude aprobó TLS y decidió raíces el 18 a las 23:40; separación state/work en curso, después TLS con sus condiciones. Limpieza duradera pendiente de integración. Revisar mensajes de Claude antes de cada bloque grande. Las reanudaciones antiguas se consumieron; hay una nueva única para 2026-11-19 00:30 Bogotá, id continuar-quietdlp-a-las-00-30.
+M3 es el único hito cerrado. M2 está preparado para la retirada manual y el cotejo de datos. Mientras espera, continuar la ficha del motor de descargas y los criterios de `docs/M4-CIERRE-PENDIENTES.md`. La separación de raíces, el adaptador HTTPS y la limpieza de copias privadas ya tienen evidencia. Las reanudaciones únicas de 00:30 y 05:30 se consumieron. Revisar los mensajes de Claude antes de cada bloque grande.
 
 - Control 2026-11-18 01:07 Bogotá: catálogo local Windows conectado a nombres ingleses de subtítulos, con respaldo puro y códigos originales intactos. Ejemplo OS y regresiones correctos; sin paquetes/lock/avisos nuevos. -Shell 216 Rust ordinarias/19 nativas/69 UI/12 herramientas/release/PE. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md. Sin ventana, instalador previo y nueve hitos abiertos.
 

@@ -10,6 +10,12 @@ fn manifest() -> serde_json::Value {
     serde_json::from_str(include_str!("../../../spec/engines.json"))
         .expect("bundled engine manifest")
 }
+pub fn bundled_downloader_version() -> String {
+    manifest()["yt-dlp.exe"]["version"]
+        .as_str()
+        .expect("bundled download engine version")
+        .to_owned()
+}
 impl Bundle {
     pub fn new(directory: PathBuf) -> Self {
         Self {

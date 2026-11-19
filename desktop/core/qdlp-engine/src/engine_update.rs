@@ -7,7 +7,7 @@ use qdlp_core::releases::{
     candidate::MAX_METADATA_BYTES,
     engine::{DOWNLOAD_ENGINE_LATEST, select_download_engine},
 };
-use std::{io, sync::Arc, time::Duration};
+use std::{future::Future, io, sync::Arc, time::Duration};
 
 const METADATA_HOSTS: &[&str] = &["api.github.com"];
 // GitHub documents this CDN as the release asset origin.
@@ -78,20 +78,24 @@ pub async fn probe_download_engine_version(
 pub async fn prepare_download_engine(current: &str) -> io::Result<Option<PreparedEngine>> {
     let metadata = HttpsTransport::for_hosts(METADATA_HOSTS)?;
     let assets = HttpsTransport::for_hosts(ASSET_HOSTS)?;
-    prepare_with(current, async |address, limit| {
-        if address == DOWNLOAD_ENGINE_LATEST {
-            metadata.fetch(&address, limit).await
+    prepare_with(current, move |address, limit| {
+        let client = if address == DOWNLOAD_ENGINE_LATEST {
+            metadata.clone()
         } else {
-            assets.fetch(&address, limit).await
-        }
+            assets.clone()
+        };
+        async move { client.fetch(&address, limit).await }
     })
     .await
 }
 
-async fn prepare_with(
+async fn prepare_with<F>(
     current: &str,
-    mut fetch: impl AsyncFnMut(String, usize) -> io::Result<Vec<u8>>,
-) -> io::Result<Option<PreparedEngine>> {
+    mut fetch: impl FnMut(String, usize) -> F,
+) -> io::Result<Option<PreparedEngine>>
+where
+    F: Future<Output = io::Result<Vec<u8>>>,
+{
     let invalid = || io::Error::other("invalid_engine_release_metadata");
     let metadata = fetch(DOWNLOAD_ENGINE_LATEST.into(), MAX_METADATA_BYTES).await?;
     let metadata = std::str::from_utf8(&metadata).map_err(|_| invalid())?;
@@ -119,6 +123,7 @@ mod tests {
     use super::*;
     use serde_json::json;
     use sha2::{Digest, Sha256};
+    use std::future::ready;
 
     const CURRENT: &str = "2026.09.30";
     const NEW: &str = "2026.10.26";
@@ -157,15 +162,15 @@ mod tests {
         let checksums = format!("{hash} *yt-dlp.exe\n");
         let metadata = fixture(checksums.as_bytes());
         let mut calls = Vec::new();
-        let result = prepare_with(CURRENT, async |address, limit| {
+        let result = prepare_with(CURRENT, |address, limit| {
             calls.push((address.clone(), limit));
-            if address == DOWNLOAD_ENGINE_LATEST {
+            ready(if address == DOWNLOAD_ENGINE_LATEST {
                 Ok(metadata.as_bytes().into())
             } else if address.ends_with("SHA2-256SUMS") {
                 Ok(checksums.as_bytes().into())
             } else {
                 Ok(BINARY.into())
-            }
+            })
         })
         .await
         .unwrap()
@@ -188,28 +193,28 @@ mod tests {
      {
         let missing = format!("{} *another.exe\n", "0".repeat(64));
         let metadata = fixture(missing.as_bytes());
-        let error = prepare_with(CURRENT, async |address, _| {
-            if address == DOWNLOAD_ENGINE_LATEST {
+        let error = prepare_with(CURRENT, |address, _| {
+            ready(if address == DOWNLOAD_ENGINE_LATEST {
                 Ok(metadata.as_bytes().into())
             } else if address.ends_with("SHA2-256SUMS") {
                 Ok(missing.as_bytes().into())
             } else {
                 panic!("binary fetch before obtaining the checksum")
-            }
+            })
         })
         .await
         .unwrap_err();
         assert_eq!(error.to_string(), "engine_release_checksum_invalid");
         let wrong = format!("{} *yt-dlp.exe\n", "0".repeat(64));
         let metadata = fixture(wrong.as_bytes());
-        let error = prepare_with(CURRENT, async |address, _| {
-            if address == DOWNLOAD_ENGINE_LATEST {
+        let error = prepare_with(CURRENT, |address, _| {
+            ready(if address == DOWNLOAD_ENGINE_LATEST {
                 Ok(metadata.as_bytes().into())
             } else if address.ends_with("SHA2-256SUMS") {
                 Ok(wrong.as_bytes().into())
             } else {
                 Ok(BINARY.into())
-            }
+            })
         })
         .await
         .unwrap_err();
@@ -221,14 +226,14 @@ mod tests {
         let hash = format!("{:x}", Sha256::digest(BINARY));
         let checksums = format!("{hash} *yt-dlp.exe\n");
         let metadata = fixture(checksums.as_bytes());
-        let candidate = prepare_with(CURRENT, async |address, _| {
-            if address == DOWNLOAD_ENGINE_LATEST {
+        let candidate = prepare_with(CURRENT, |address, _| {
+            ready(if address == DOWNLOAD_ENGINE_LATEST {
                 Ok(metadata.as_bytes().into())
             } else if address.ends_with("SHA2-256SUMS") {
                 Ok(checksums.as_bytes().into())
             } else {
                 Ok(BINARY.into())
-            }
+            })
         })
         .await
         .unwrap()

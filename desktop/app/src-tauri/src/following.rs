@@ -2,6 +2,8 @@
 
 use qdlp_core::{connectivity::NetworkState, settings::Settings};
 use qdlp_engine::{
+    engine_schedule::{UpdatePolicy, UpdateStatus, run_download_engine_updates},
+    engines::EngineManager,
     follow_scheduler::{FollowScheduler, TickReport},
     following::FollowStore,
     probe::ProbeService,
@@ -38,6 +40,7 @@ pub fn request_exit(app: tauri::AppHandle, worker: Arc<Worker>) {
 struct Lifecycle {
     scheduler: Option<FollowScheduler>,
     task: Option<tauri::async_runtime::JoinHandle<()>>,
+    engine_task: Option<tauri::async_runtime::JoinHandle<()>>,
     stopped: bool,
 }
 struct Active(Arc<AtomicBool>);
@@ -56,6 +59,8 @@ pub struct Worker {
     store: Arc<FollowStore>,
     settings: watch::Sender<Settings>,
     network: watch::Sender<NetworkState>,
+    engine_policy: watch::Sender<UpdatePolicy>,
+    engine_status: watch::Sender<UpdateStatus>,
     stop: watch::Sender<bool>,
     reports: watch::Receiver<Arc<TickReport>>,
     error: watch::Sender<Option<&'static str>>,
@@ -76,10 +81,17 @@ impl Worker {
     ) -> Self {
         let scheduler = FollowScheduler::new(store.clone(), probes, queue.clone());
         let reports = scheduler.subscribe_reports();
+        let policy = UpdatePolicy {
+            enabled: settings.values()["auto_update"] == true,
+            network: NetworkState::Unknown,
+            avoid_metered: settings.values()["win_metered"] == true,
+        };
         Self {
             store,
             settings: watch::channel(settings).0,
             network: watch::channel(NetworkState::Unknown).0,
+            engine_policy: watch::channel(policy).0,
+            engine_status: watch::channel(UpdateStatus::Disabled).0,
             stop: watch::channel(false).0,
             reports,
             error: watch::channel(None).0,
@@ -92,14 +104,30 @@ impl Worker {
             lifecycle: Mutex::new(Lifecycle {
                 scheduler: Some(scheduler),
                 task: None,
+                engine_task: None,
                 stopped: false,
             }),
         }
     }
     pub fn update_settings(&self, settings: Settings) {
+        self.engine_policy.send_if_modified(|policy| {
+            let next = UpdatePolicy {
+                enabled: settings.values()["auto_update"] == true,
+                avoid_metered: settings.values()["win_metered"] == true,
+                ..*policy
+            };
+            let changed = *policy != next;
+            *policy = next;
+            changed
+        });
         self.settings.send_replace(settings);
     }
     pub fn update_network(&self, network: NetworkState) {
+        self.engine_policy.send_if_modified(|policy| {
+            let changed = policy.network != network;
+            policy.network = network;
+            changed
+        });
         self.network.send_if_modified(|old| {
             if *old == network {
                 false
@@ -108,6 +136,27 @@ impl Worker {
                 true
             }
         });
+    }
+    pub fn start_engine_updates(
+        &self,
+        manager: Arc<EngineManager>,
+    ) -> Result<watch::Receiver<UpdateStatus>, String> {
+        let mut lifecycle = self.lifecycle.lock().map_err(|_| "engine_update_failed")?;
+        if lifecycle.stopped || lifecycle.engine_task.is_some() {
+            return Err("engine_update_failed".into());
+        }
+        let status = self.engine_status.subscribe();
+        lifecycle.engine_task = Some(tauri::async_runtime::spawn(run_download_engine_updates(
+            manager,
+            crate::integrity::bundled_downloader_version(),
+            self.engine_policy.subscribe(),
+            self.stop.subscribe(),
+            self.engine_status.clone(),
+        )));
+        Ok(status)
+    }
+    pub fn engine_update_status(&self) -> UpdateStatus {
+        self.engine_status.borrow().clone()
     }
     pub fn start(&self, bundle: Arc<crate::integrity::Bundle>) -> Result<(), String> {
         let mut lifecycle = self.lifecycle.lock().map_err(|_| "follow_service_failed")?;
@@ -139,7 +188,7 @@ impl Worker {
         }
         self.closing.store(true, Ordering::Release);
         let _closing = Closing(&self.closing);
-        let task = {
+        let (task, engine_task) = {
             let mut lifecycle = self
                 .lifecycle
                 .lock()
@@ -147,13 +196,17 @@ impl Worker {
             lifecycle.stopped = true;
             self.stop.send_replace(true);
             lifecycle.scheduler.take();
-            lifecycle.task.take()
+            (lifecycle.task.take(), lifecycle.engine_task.take())
         };
         let joined = if let Some(task) = task {
             task.await.map_err(|_| "follow_service_failed".to_owned())
         } else {
             Ok(())
         };
+        // An activation already writing or probing must reach its atomic boundary.
+        if let Some(task) = engine_task {
+            let _ = task.await;
+        }
         let saved = self.queue.shutdown_checked().await.map_err(|error| {
             let key = if error.to_string() == "history_save_failed" {
                 "history_save_failed"
@@ -325,6 +378,43 @@ mod tests {
         queue.configure_network(true, NetworkState::Offline);
         (root, store, probes, queue)
     }
+    #[tokio::test]
+    async fn engine_updates_observe_native_settings_and_network_events_without_scheduling_remote_io()
+     {
+        let (root, store, probes, queue) = fixture();
+        let worker = Worker::new(store, probes, queue, Settings::default());
+        let manager = Arc::new(EngineManager::new(root.join("managed")).unwrap());
+        let mut status = worker.start_engine_updates(manager.clone()).unwrap();
+        async fn wait(status: &mut watch::Receiver<UpdateStatus>, expected: UpdateStatus) {
+            tokio::time::timeout(
+                Duration::from_secs(5),
+                status.wait_for(|state| *state == expected),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        }
+        wait(
+            &mut status,
+            UpdateStatus::WaitingForNetwork("network_status_unknown"),
+        )
+        .await;
+        worker.update_network(NetworkState::Metered);
+        wait(
+            &mut status,
+            UpdateStatus::WaitingForNetwork("waiting_unmetered"),
+        )
+        .await;
+        let disabled = Settings::default()
+            .updated(&serde_json::json!({"auto_update":false}))
+            .unwrap();
+        worker.update_settings(disabled);
+        wait(&mut status, UpdateStatus::Disabled).await;
+        worker.shutdown().await.unwrap();
+        assert!(manager.pointer().unwrap().is_none());
+        assert!(worker.start_engine_updates(manager).is_err());
+    }
+
     #[tokio::test]
     async fn stopping_cancels_inflight_follow_actions_and_rejects_later_actions() {
         let (_, store, probes, queue) = fixture();

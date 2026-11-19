@@ -42,7 +42,7 @@ pub enum UpdateStatus {
 
 pub async fn run_download_engine_updates(
     manager: Arc<EngineManager>,
-    bundled_version: &'static str,
+    bundled_version: String,
     policy: watch::Receiver<UpdatePolicy>,
     stop: watch::Receiver<bool>,
     status: watch::Sender<UpdateStatus>,
@@ -56,14 +56,15 @@ pub async fn run_download_engine_updates(
         DEFERRED,
         move || {
             let manager = selection.clone();
+            let bundled_version = bundled_version.clone();
             async move {
                 let current = tokio::task::spawn_blocking(move || manager.pointer())
                     .await
                     .map_err(io::Error::other)??;
                 let selected = current.as_ref().map(|pointer| pointer.current.as_str());
                 let current = selected
-                    .filter(|version| qdlp_core::releases::newer(version, bundled_version))
-                    .unwrap_or(bundled_version);
+                    .filter(|version| qdlp_core::releases::newer(version, &bundled_version))
+                    .unwrap_or(&bundled_version);
                 prepare_download_engine(current)
                     .await
                     .map(|prepared| prepared.map(Arc::new))

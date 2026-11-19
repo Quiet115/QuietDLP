@@ -40,6 +40,7 @@ fn tls_config() -> io::Result<rustls::ClientConfig> {
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth())
 }
+#[derive(Clone)]
 pub struct HttpsTransport {
     client: reqwest::Client,
     hosts: &'static [&'static str],

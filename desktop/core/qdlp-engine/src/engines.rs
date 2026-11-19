@@ -68,6 +68,7 @@ struct CachedSelection {
 
 pub struct EngineManager {
     root: PathBuf,
+    bundled_version: Option<String>,
     active: Arc<Mutex<usize>>,
     cached: Mutex<Option<CachedSelection>>,
 }
@@ -173,9 +174,22 @@ impl EngineManager {
         fs::create_dir_all(&root)?;
         Ok(Self {
             root: root.canonicalize()?,
+            bundled_version: None,
             active: Arc::new(Mutex::new(0)),
             cached: Mutex::new(None),
         })
+    }
+    pub fn with_bundled_version(mut self, version: &str) -> io::Result<Self> {
+        if !valid_version(version)
+            || version.split('.').count() != 3
+            || !version
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || byte == b'.')
+        {
+            return Err(io::Error::other("invalid bundled engine version"));
+        }
+        self.bundled_version = Some(version.into());
+        Ok(self)
     }
     pub fn lease(&self) -> io::Result<EngineLease> {
         let mut n = self
@@ -222,6 +236,13 @@ impl EngineManager {
             return Ok(None);
         };
         let version = selection.pointer.current;
+        if self
+            .bundled_version
+            .as_deref()
+            .is_some_and(|bundled| !qdlp_core::releases::newer(&version, bundled))
+        {
+            return Ok(None);
+        }
         let checksum = selection
             .checksum
             .ok_or_else(|| io::Error::other("engine_checksum_unavailable"))?;

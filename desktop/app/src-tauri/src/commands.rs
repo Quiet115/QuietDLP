@@ -20,6 +20,7 @@ struct Services {
     recovered_settings: bool,
     local: crate::local::Selections,
     integrity: std::sync::Arc<crate::integrity::Bundle>,
+    managed_engine: std::sync::Arc<qdlp_engine::engines::EngineManager>,
     network: Mutex<Option<qdlp_engine::network::NetworkMonitor>>,
 }
 impl Application {
@@ -456,8 +457,9 @@ pub fn snapshot(
     let site_rules = settings.site_rules();
     let following = state.follow_worker.snapshot();
     let sessions = state.sessions.metadata().map_err(failure)?;
+    let engine_update = state.follow_worker.engine_update_status();
     Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"following":following,"sessions":sessions,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()||state.sessions.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"following":following,"sessions":sessions,"engineUpdate":engine_update,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()||state.sessions.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -920,9 +922,10 @@ fn open_services(
     let sessions = std::sync::Arc::new(qdlp_engine::sessions::SessionStore::open(
         &roots.state_root,
     )?);
-    let managed_engine = std::sync::Arc::new(qdlp_engine::engines::EngineManager::new(
-        roots.work_dir("engine/yt-dlp")?,
-    )?);
+    let managed_engine = std::sync::Arc::new(
+        qdlp_engine::engines::EngineManager::new(roots.work_dir("engine/yt-dlp")?)?
+            .with_bundled_version(&crate::integrity::bundled_downloader_version())?,
+    );
     let engine = engines.join("yt-dlp.exe");
     let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), roots.work_dir("probes")?)?
         .with_managed_engine(managed_engine.clone())?;
@@ -935,7 +938,7 @@ fn open_services(
         engines.join("ffprobe.exe"),
         settings.max_parallel(),
     )?
-    .with_managed_engine(managed_engine)?;
+    .with_managed_engine(managed_engine.clone())?;
     let follow_worker = std::sync::Arc::new(crate::following::Worker::new(
         follows.clone(),
         probes.clone(),
@@ -954,6 +957,7 @@ fn open_services(
         recovered_settings,
         local: crate::local::Selections::default(),
         integrity: std::sync::Arc::new(crate::integrity::Bundle::new(engines)),
+        managed_engine,
         network: Mutex::new(None),
     })
 }
@@ -983,6 +987,19 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         );
         let queue = services.queue.clone();
         services.follow_worker.start(services.integrity.clone())?;
+        // Isolated fixtures must never contact update endpoints on startup.
+        if app.state::<crate::startup::Startup>().data.is_none() {
+            let mut status = services
+                .follow_worker
+                .start_engine_updates(services.managed_engine.clone())?;
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                while status.changed().await.is_ok() {
+                    let current = status.borrow_and_update().clone();
+                    let _ = handle.emit_to("main", "engine-update-status", current);
+                }
+            });
+        }
         let follow_worker = services.follow_worker.clone();
         if let Ok(monitor) = qdlp_engine::network::NetworkMonitor::start(move |network| {
             queue.update_network(network);
