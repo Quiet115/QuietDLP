@@ -1,10 +1,13 @@
 //! Fetch and authenticate a candidate before handing it to the version manager.
-use crate::{engines::verify_sha256, transport::HttpsTransport};
+use crate::{
+    engines::{EngineManager, VerifiedBinary, verify_sha256},
+    transport::HttpsTransport,
+};
 use qdlp_core::releases::{
     candidate::MAX_METADATA_BYTES,
     engine::{DOWNLOAD_ENGINE_LATEST, select_download_engine},
 };
-use std::io;
+use std::{io, sync::Arc, time::Duration};
 
 const METADATA_HOSTS: &[&str] = &["api.github.com"];
 // GitHub documents this CDN as the release asset origin.
@@ -13,6 +16,7 @@ const ASSET_HOSTS: &[&str] = &["github.com", "release-assets.githubusercontent.c
 #[derive(Debug)]
 pub struct PreparedEngine {
     version: String,
+    baseline: String,
     bytes: Vec<u8>,
     checksum: String,
 }
@@ -26,6 +30,42 @@ impl PreparedEngine {
     pub fn checksum(&self) -> &str {
         &self.checksum
     }
+    pub async fn install(self, manager: Arc<EngineManager>) -> io::Result<()> {
+        let runtime = tokio::runtime::Handle::current();
+        tokio::task::spawn_blocking(move || {
+            manager.install_upgrade(
+                &self.version,
+                &self.bytes,
+                &self.checksum,
+                &self.baseline,
+                |verified| runtime.block_on(probe_download_engine_version(verified, &self.version)),
+            )
+        })
+        .await
+        .map_err(|_| io::Error::other("engine_update_failed"))?
+    }
+}
+
+/// Probe a read-locked, already verified engine with fixed arguments and a time limit.
+pub async fn probe_download_engine_version(
+    engine: &VerifiedBinary,
+    expected: &str,
+) -> io::Result<()> {
+    let failure = || io::Error::other("engine_version_probe_failed");
+    let work = engine.path().parent().ok_or_else(failure)?;
+    let args = [
+        "--ignore-config".into(),
+        "--no-plugin-dirs".into(),
+        "--version".into(),
+    ];
+    let (status, version) =
+        crate::capture::metadata(engine.path(), &args, work, Duration::from_secs(15), |_| {})
+            .await
+            .map_err(|_| failure())?;
+    if !status.success() || version.trim() != expected {
+        return Err(failure());
+    }
+    Ok(())
 }
 
 pub async fn prepare_download_engine(current: &str) -> io::Result<Option<PreparedEngine>> {
@@ -61,6 +101,7 @@ async fn prepare_with(
     }
     Ok(Some(PreparedEngine {
         version: release.version().into(),
+        baseline: current.into(),
         bytes,
         checksum,
     }))
@@ -166,5 +207,42 @@ mod tests {
         .await
         .unwrap_err();
         assert_eq!(error.to_string(), "engine_release_checksum_invalid");
+    }
+
+    #[tokio::test]
+    async fn a_failed_managed_probe_keeps_the_previous_engine_selected() {
+        let hash = format!("{:x}", Sha256::digest(BINARY));
+        let checksums = format!("{hash} *yt-dlp.exe\n");
+        let metadata = fixture(checksums.as_bytes());
+        let candidate = prepare_with(CURRENT, async |address, _| {
+            if address == DOWNLOAD_ENGINE_LATEST {
+                Ok(metadata.as_bytes().into())
+            } else if address.ends_with("SHA2-256SUMS") {
+                Ok(checksums.as_bytes().into())
+            } else {
+                Ok(BINARY.into())
+            }
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        let fixture_parent =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
+        std::fs::create_dir_all(&fixture_parent).unwrap();
+        let root = crate::storage::temporary(&fixture_parent, "prepared-engine");
+        std::fs::create_dir(&root).unwrap();
+        let manager = Arc::new(EngineManager::new(root.clone()).unwrap());
+        let existing = b"previous synthetic engine";
+        let existing_hash = format!("{:x}", Sha256::digest(existing));
+        manager
+            .install(CURRENT, existing, &existing_hash, |_| Ok(()))
+            .unwrap();
+        let error = candidate.install(manager.clone()).await.unwrap_err();
+        assert_eq!(error.to_string(), "engine_version_probe_failed");
+        assert_eq!(manager.pointer().unwrap().unwrap().current, CURRENT);
+        assert_eq!(
+            std::fs::read(root.join(CURRENT).join("engine.exe")).unwrap(),
+            existing
+        );
     }
 }

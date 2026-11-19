@@ -143,6 +143,31 @@ impl EngineManager {
         expected_sha256: &str,
         probe: impl FnOnce(&Path) -> io::Result<()>,
     ) -> io::Result<()> {
+        self.install_with_policy(version, bytes, expected_sha256, None, |verified| {
+            probe(verified.path())
+        })
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn install_upgrade(
+        &self,
+        version: &str,
+        bytes: &[u8],
+        expected_sha256: &str,
+        baseline: &str,
+        probe: impl FnOnce(&VerifiedBinary) -> io::Result<()>,
+    ) -> io::Result<()> {
+        self.install_with_policy(version, bytes, expected_sha256, Some(baseline), probe)
+    }
+
+    fn install_with_policy(
+        &self,
+        version: &str,
+        bytes: &[u8],
+        expected_sha256: &str,
+        baseline: Option<&str>,
+        probe: impl FnOnce(&VerifiedBinary) -> io::Result<()>,
+    ) -> io::Result<()> {
         if !valid_version(version) {
             return Err(io::Error::other("invalid engine version"));
         }
@@ -156,6 +181,14 @@ impl EngineManager {
         verify_sha256(bytes, expected_sha256)?;
         let _root_guard = crate::storage::lock_directory(&self.root)?;
         let previous = self.pointer()?.map(|pointer| pointer.current);
+        if let Some(baseline) = baseline
+            && (!qdlp_core::releases::newer(version, baseline)
+                || previous
+                    .as_deref()
+                    .is_some_and(|selected| !qdlp_core::releases::newer(version, selected)))
+        {
+            return Err(io::Error::other("engine_update_not_newer"));
+        }
         let directory = self.root.join(version);
         match fs::create_dir(&directory) {
             Ok(()) => {}
@@ -174,7 +207,7 @@ impl EngineManager {
         // A candidate left before the pointer commit may be reused only after
         // independent verification of its actual bytes. Never replace it.
         let verified = VerifiedBinary::open(&candidate, expected_sha256)?;
-        probe(verified.path())?;
+        probe(&verified)?;
         if previous.as_deref() == Some(version) {
             return Ok(());
         }
@@ -328,5 +361,22 @@ mod tests {
                 previous: Some("v1".into())
             }
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_prepared_update_cannot_downgrade_a_version_already_selected() {
+        let m = manager();
+        let bytes = b"synthetic bytes never executed";
+        let hash = format!("{:x}", Sha256::digest(bytes));
+        m.install("2026.11.01", bytes, &hash, |_| Ok(())).unwrap();
+        let error = m
+            .install_upgrade("2026.10.26", bytes, &hash, "2026.09.30", |_| {
+                panic!("stale engine must not be probed")
+            })
+            .unwrap_err();
+        assert_eq!(error.to_string(), "engine_update_not_newer");
+        assert!(!m.root.join("2026.10.26").exists());
+        assert_eq!(m.pointer().unwrap().unwrap().current, "2026.11.01");
     }
 }

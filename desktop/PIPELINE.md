@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 10:01 Bogotá. Activación tras `--version` administrado y comprobación frente a una selección más nueva. Suite completa 359 Rust ordinarias, 36 nativas, 105 UI, 19 herramientas, formato, Clippy, release e inspección PE correctos. Pendiente selección verificada al reabrir y uso desde la cola.
+
 Control 09:50 Bogotá. Preparación de una actualización del motor de descargas a partir de metadatos y SHA publicados, con hosts HTTPS limitados. 160 pruebas del núcleo, 35 del motor/transporte y Clippy correctos con respuestas sintéticas. Falta activar tras `--version`, enlazar con la cola y agendar comprobación.
 
 Control 09:40 Bogotá. Gestor local de motores corregido para versiones con puntos, archivos parciales y reintento sin sobrescritura tras fallo de guardado. 52 pruebas dirigidas y Clippy correctos. Falta conectar origen oficial, transporte, comprobación real y cola. Limpieza del proyecto a las 09:33: 3,13 GiB regenerables retirados, paquete M2 y evidencias conservados.

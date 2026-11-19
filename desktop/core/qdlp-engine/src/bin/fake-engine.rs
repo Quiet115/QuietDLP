@@ -7,6 +7,10 @@ use std::{
 };
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args == ["--ignore-config", "--no-plugin-dirs", "--version"] {
+        println!("2026.10.26");
+        return;
+    }
     if args
         .last()
         .is_some_and(|arg| arg == "https://fixture.invalid/private-diagnostics")
