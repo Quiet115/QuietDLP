@@ -8,6 +8,49 @@ use std::{
 };
 
 static TEMP_ID: AtomicU64 = AtomicU64::new(1);
+
+/// Publish a portable settings-only profile at the exact native save selection.
+pub fn write_new_profile(path: &Path, settings: &qdlp_core::settings::Settings) -> io::Result<()> {
+    use qdlp_core::profile::{Profile, ProfileError};
+    if !path.is_absolute()
+        || !path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "profile_export_name",
+        ));
+    }
+    let profile = Profile::encode(settings.values(), Vec::new(), Vec::new()).map_err(|error| {
+        io::Error::other(match error {
+            ProfileError::TooLarge => "profile_export_too_large",
+            _ => "profile_export_failed",
+        })
+    })?;
+    let parent = path
+        .parent()
+        .ok_or(io::ErrorKind::InvalidInput)?
+        .canonicalize()?;
+    let _directory = lock_directory(&parent)?;
+    let destination = parent.join(path.file_name().ok_or(io::ErrorKind::InvalidInput)?);
+    let staging = temporary(&parent, "quietdlp-profile");
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&staging)?;
+    let write_result = file
+        .write_all(profile.as_bytes())
+        .and_then(|()| file.sync_all());
+    drop(file);
+    let result = write_result.and_then(|()| move_new(&staging, &destination));
+    if result.is_err() {
+        let _ = fs::remove_file(staging);
+    }
+    result
+}
+
 pub(crate) fn temporary(root: &Path, name: &str) -> PathBuf {
     root.join(format!(
         ".{name}-{}-{}.new",

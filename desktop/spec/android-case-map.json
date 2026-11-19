@@ -5599,15 +5599,29 @@
         },
         {
           "name": "profileSearchUsesTheTitleShownByTheProfileCard",
-          "status": "gap",
-          "note": "M6: falta tarjeta real de perfil y su título/indexación bilingüe. El nombre global ya está conectado; la búsqueda de ajustes existentes no sustituye los controles de perfil.",
-          "checks": []
+          "status": "adapted",
+          "note": "M6: la tarjeta de exportación de ajustes y el buscador usan la misma clave de título del registro. El resultado abre la pestaña Perfil de ajustes y enfoca Exportar ajustes. Esta comprobación cubre el descubrimiento de la función.",
+          "checks": [
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "settings profile is discoverable by its visible title in English and Spanish"
+            }
+          ]
         },
         {
           "name": "realRegistryFindsEnglishAndSpanishWithoutDependingOnTheShownLanguage",
-          "status": "gap",
-          "note": "M6: falta tarjeta real de perfil y su título/indexación bilingüe. El nombre global ya está conectado; la búsqueda de ajustes existentes no sustituye los controles de perfil.",
-          "checks": []
+          "status": "adapted",
+          "note": "M6: perfil y profile encuentran el control visible en ambos modos. También se buscan exportar y export. El control de batería es propio de Android; se conservan las pruebas de otros nombres bilingües aplicables a Windows.",
+          "checks": [
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "settings profile is discoverable by its visible title in English and Spanish"
+            },
+            {
+              "file": "app/tests/ui/model.test.mjs",
+              "test": "real registry searches English, Spanish and accents"
+            }
+          ]
         },
         {
           "name": "fileNamesAreIndexedOnlyWhenTheirAdvancedControlIsVisible",

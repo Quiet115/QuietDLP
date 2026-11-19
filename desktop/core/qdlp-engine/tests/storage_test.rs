@@ -1,4 +1,4 @@
-use qdlp_engine::storage::{AtomicStore, publish};
+use qdlp_engine::storage::{AtomicStore, publish, write_new_profile};
 use serde_json::json;
 use std::{fs, path::PathBuf};
 mod common;
@@ -22,6 +22,39 @@ fn a_valid_json_with_wrong_settings_structure_recovers_the_typed_backup() {
 
 fn directory() -> PathBuf {
     common::directory("store")
+}
+
+#[test]
+fn exporting_a_settings_profile_preserves_the_selected_existing_file() {
+    use qdlp_core::{profile::Profile, settings::Settings};
+    let root = directory();
+    let settings: Settings = serde_json::from_value(json!({
+        "language":"es", "max_parallel":4, "auto_update":false,
+        "folder_uri":"file:///not-portable", "site_key":"synthetic-marker"
+    }))
+    .unwrap();
+    let chosen = root.join("Perfil QuietDLP.json");
+    let unrelated = root.join("Other.txt");
+    fs::write(&unrelated, "keep").unwrap();
+    write_new_profile(&chosen, &settings).unwrap();
+    let stored = fs::read_to_string(&chosen).unwrap();
+    let profile = Profile::check(&stored).unwrap();
+    assert_eq!(profile.settings["language"], "es");
+    assert_eq!(profile.settings["max_parallel"], 4);
+    assert_eq!(profile.settings["auto_update"], false);
+    assert!(!stored.contains("synthetic-marker"));
+    assert!(!stored.contains("not-portable"));
+    assert!(profile.history.is_empty() && profile.follows.is_empty());
+    assert_eq!(
+        write_new_profile(&chosen, &Settings::default())
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::AlreadyExists
+    );
+    assert!(write_new_profile(&unrelated, &settings).is_err());
+    assert_eq!(fs::read_to_string(&chosen).unwrap(), stored);
+    assert_eq!(fs::read_to_string(&unrelated).unwrap(), "keep");
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
 }
 
 #[test]

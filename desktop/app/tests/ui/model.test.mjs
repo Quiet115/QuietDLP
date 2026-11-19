@@ -138,6 +138,16 @@ test('every visible resource key exists in both languages',()=>{assert.deepEqual
 test('translated messages retain the same substitution fields',()=>{const fields=text=>[...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(match=>match[1]).sort();for(const key of Object.keys(languages.en))assert.deepEqual(fields(languages.en[key]),fields(languages.es[key]),key);});
 test('one registry has unique ids, valid tabs and translated labels',()=>{assert.equal(new Set(REGISTRY.map(x=>x.id)).size,REGISTRY.length);for(const x of REGISTRY){assert.ok(languages.en[x.title]);assert.ok(languages.es[x.page]);}});
 test('real registry searches English, Spanish and accents',()=>{assert.ok(searchSettings('IDIOMA').some(x=>x.id==='language'));assert.ok(searchSettings('simultáneas').some(x=>x.id==='max_parallel'));assert.ok(searchSettings('theme').some(x=>x.id==='palette'));assert.equal(searchSettings('unfindable-fixture').length,0);});
+test('settings profile is discoverable by its visible title in English and Spanish',()=>{
+  for(const advanced of [false,true]){
+    for(const query of ['perfil','profile','EXPORTAR','export']){
+      const selected=searchSettings(query,advanced).find(item=>item.id==='profile_export');
+      assert.equal(selected?.page,'backup');
+      assert.equal(selected?.kind,'profileExport');
+      for(const language of ['en','es'])assert.equal(languages[language][selected.title],languages[language].backup);
+    }
+  }
+});
 test('theme follows validated system pair',()=>{assert.equal(effectivePalette({...defaults,follow_system_mode:true},true),'obsidian');assert.equal(effectivePalette({...defaults,follow_system_mode:true},false),'paper');assert.equal(effectivePalette({...defaults,follow_system_mode:true,palette_dark:'paper'},true),'obsidian');});
 test('frontend fallback defaults match the persisted settings contract',()=>{const fixture=JSON.parse(readFileSync(new URL('../../../spec/vectors/settings.json',import.meta.url),'utf8'));assert.deepEqual(defaults,fixture.defaults);});
 test('root notice never restarts from a render or passes twenty seconds',()=>{assert.equal(remainingNotice(100,7100),13000);assert.equal(remainingNotice(100,30000),0);});

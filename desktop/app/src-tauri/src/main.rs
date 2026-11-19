@@ -78,6 +78,7 @@ fn main() {
             commands::pause,
             commands::cancel,
             commands::resume,
+            commands::export_settings_profile,
             commands::save_settings
         ])
         .on_window_event(|window, event| {

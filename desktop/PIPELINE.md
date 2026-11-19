@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 16:58 Bogotá. M6 guardó un perfil portable desde la ventana Windows aislada. Sus 25 ajustes están en el esquema y coinciden los valores revisados. Batería de 541 pruebas correcta. M7 verificó las referencias de 320 casos Android. Falta importar con vista previa, confirmación y restauración conjunta. Evidencia `docs/evidence/M6-EXPORTAR-PERFIL.md`. M3 único cerrado.
+
 Control 16:00 Bogotá. M9 reconstruido mediante el CLI fijado, 539 pruebas y nueve avisos en la receta final. Tamaño 108956011 bytes, SHA `ede583e5…69edc9`. Firma de prueba y cuatro rechazos comprobados. Ensayo de publicación bloqueado y paquete sin ejecutar. Quedan verificación en un entorno limpio y ciclos reales de instalación, actualización y retirada. Evidencia `docs/evidence/M9-RECONSTRUCCION-20261119.md`. M3 único cerrado.
 
 Control 15:46 Bogotá. El Explorador abrió la carpeta aislada con el vídeo sintético seleccionado. La verificación de identidad rechaza archivos ausentes o sustituidos. 538 pruebas y release/PE correctos tras corregir el arnés de tuberías. Quedan apertura, Papelera y pruebas de rutas largas y de red. M4 abierto.

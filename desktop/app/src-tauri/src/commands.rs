@@ -942,6 +942,53 @@ pub async fn resume(
     state.queue.resume(&id).map_err(failure)
 }
 #[tauri::command]
+pub async fn export_settings_profile(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<bool, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let _picking = state.local.begin_pick()?;
+    let settings = state
+        .settings
+        .lock()
+        .map_err(|_| "profile_export_failed")?
+        .clone();
+    let title = if settings.values()["language"] == "es" {
+        "Guardar perfil de ajustes"
+    } else {
+        "Save settings profile"
+    };
+    let (send, receive) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(title)
+        .set_file_name("QuietDLP-settings.json")
+        .add_filter("JSON", &["json"])
+        .save_file(move |chosen| {
+            let _ = send.send(chosen);
+        });
+    let Some(chosen) = receive.await.map_err(|_| "profile_export_failed")? else {
+        return Ok(false);
+    };
+    let path = chosen.into_path().map_err(|_| "profile_export_name")?;
+    tokio::task::spawn_blocking(move || qdlp_engine::storage::write_new_profile(&path, &settings))
+        .await
+        .map_err(|_| "profile_export_failed")?
+        .map_err(|error| {
+            let key = match error.kind() {
+                std::io::ErrorKind::AlreadyExists => "profile_export_exists",
+                std::io::ErrorKind::InvalidInput => "profile_export_name",
+                _ if error.to_string() == "profile_export_too_large" => "profile_export_too_large",
+                _ => "profile_export_failed",
+            };
+            key.to_owned()
+        })?;
+    Ok(true)
+}
+#[tauri::command]
 pub fn save_settings(
     window: tauri::WebviewWindow,
     values: serde_json::Value,

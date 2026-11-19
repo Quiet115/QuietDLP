@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 16:58 Bogotá. M6 exporta ajustes desde el selector de Windows. Se confirmó el aviso, el formato portable y los 25 campos del JSON guardado en el fixture. Pasaron 541 pruebas de la batería completa. M7 tiene los 320 casos Android clasificados y con referencias verificadas. Quedan importación, confirmación, restauración conjunta y las pruebas de paridad de producto. `docs/evidence/M6-EXPORTAR-PERFIL.md`.
+
 - Control 16:00 Bogotá. Instalador M9 reconstruido para la revisión `eb72d37`, con 108956011 bytes y SHA-256 `ede583e5a108b3f9f8387728be8276a7925c0588065a105034eedb0f0b69edc9`. Pasaron 539 pruebas, la verificación de nueve entradas de avisos en la receta final y el ensayo de firma y cuatro rechazos con clave de prueba. La receta compilada conserva datos al desinstalar. Quedan el ciclo real de instalación, actualización y desinstalación y la reproducción en entorno limpio. `docs/evidence/M9-RECONSTRUCCION-20261119.md`. M2 conserva su paquete fijo y espera la retirada manual. M3 único cerrado.
 
 - Control 15:46 Bogotá. «Mostrar en el Explorador» abrió la carpeta aislada y dejó seleccionado el vídeo correcto. Se rechazaron en pruebas el archivo ausente y el sustituto de bytes idénticos. Batería completa de 538 pruebas correcta tras corregir un fallo intermitente del arnés. Evidencia `docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md`. Quedan abrir el archivo, Papelera, las rutas largas y de red en el Explorador y el pegado real de una ruta copiada. M4 sigue abierto.
@@ -247,7 +249,7 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
 | M5 | Parcial: barra de etiquetas corregida y revisada en ventana real; teclado del flujo inicial y detalles/pausa comprobados. Recorte de estado corregido; zoom WebView 100→200→100, navegación/Detalles/búsqueda revisados (M5-TEXTO-Y-ZOOM). Restan recorrido completo/todos los modos, tamaño mínimo, escala Windows/Narrator y 5 000 filas en la app real. |
-| M6 | Parcial: ampliar ajustes, perfiles, actualización, comentarios, funciones/acerca de; lista del estándar completa. |
+| M6 | Parcial: exportación de ajustes comprobada en Windows. Pendientes importación y restauración, actualización, comentarios, funciones/acerca de y comprobación de la lista del estándar. |
 | M7 | Abierto: QA real, caos, paridad 100 %, Narrator/200 % y medidas de rendimiento. |
 | M8 | Abierto: revisión de seguridad y requisitos, avisos/licencias finales y documentación de producto. |
 | M9 | Abierto: script reproducible, instalar/actualizar/desinstalar aislado y ensayo de firma/publicación sin publicar. |
