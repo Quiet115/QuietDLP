@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 21:39 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 21:49 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M2/M9 21:49: instalador actual c3d6a98 limpio, 107.884.138 bytes/SHA 4bcce51d...25261ba, repetición estable idéntica y copia fija para ensayo. -Shell 324 Rust/33 nativas/105 UI/16 herramientas correcto; empaquetado inicial falló con Windows 623. Retomado en PC con herramienta oficial verificada; restauración desde compilador corrigió tres bytes de metadato tras fallo, repetición sin aviso ni diferencias. Preflight sin instalación/protocolo/accesos/autoinicio propios existentes, WebView2 disponible. docs/evidence/M2-INSTALADOR-PREPARADO.md. Confirmación concreta de instalar pedida a Sebas por política de acción Windows; uso general del PC autorizado. M2 abierto solo por instalación/desinstalación, E1 ya comprobado; M3 único cerrado (1 de 9).
 
 - Control M2 21:39: E1 real completado en release e9c49cf/9bda608a: cierre forzado del padre aislado durante descarga, cero de diez procesos capturados supervivientes, parcial 1.766.644 bytes, reapertura del mismo ID en pausa y aviso visible, reanudación HTTP 206 desde ese byte, Done/SHA idéntico. Nueve trabajos/siete salidas; seis vídeos previos y bytes de ajustes/seguimiento/sesiones intactos; app/servidor detenidos. Sin cambio de producto; -Shell anterior del mismo release 324 Rust/33 nativas/105 UI/16 herramientas correcto. docs/evidence/M2-E1-CIERRE-FORZADO.md y docs/M2-CIERRE-PENDIENTES.md. M2 abierto: resta instalar/desinstalar paquete de prueba actual. Prioridad M2; evidencia también cubre criterios concretos M1/V1/M4/M7. M3 único cerrado (1 de 9).
 
