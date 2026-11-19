@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control de cuota posterior: la herramienta devolvió 100 % semanal consumido y todavía indicaba uso ordinario permitido. Hay un reinicio disponible y la interfaz de herramientas solo permite consultarlo. No se consumió. A1 avanzó con la apertura verificada del archivo publicado: mantiene bloqueados cambios y renombrado en Windows mientras dura la comprobación. 18 pruebas dirigidas correctas (`m4-a1-output-lock.log`). Sigue pendiente registrar la propiedad de la copia privada y conectar la limpieza. La prueba inicial sigue roja de forma explícita.
+
 - Control 05:41 Bogotá. Validación completa de B1–B4 correcta: 339 Rust ordinarias, 36 nativas, 105 UI y 19 herramientas, formato, Clippy, compilación e inspección PE con timestamp cero (`m4-b1-b4-check.log`). Sigue el aviso del plugin de actualización aún sin integrar. A1 reproduce en regresión explícita que la copia privada permanece, incluso con historial guardado y salida verificada tras reabrir (`m4-a1-red.log`). Prueba deliberadamente roja, marcada ignored durante la implementación. Retirar esa marca al quedar verde. La implementación de limpieza está pendiente.
 
 - Control 05:40 Bogotá. La reanudación única de las 05:30 se ejecutó en este chat y se retiró tras su único disparo. Quedaba 1 % semanal en la última consulta, con uso ordinario permitido. Reinicio intacto. Correcciones B1 a B4 guardadas por separado. A1 tiene línea base sintética comprobada y puntos de integración preparados en la lista de cierre M4. M2 requiere la participación de Sebas y queda aplazado durante la madrugada.

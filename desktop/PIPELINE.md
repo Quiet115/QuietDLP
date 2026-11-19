@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control posterior. Cuota semanal mostrada 0 % restante con uso ordinario todavía permitido. Acción de reinicio no disponible en las herramientas, crédito intacto. A1 ya puede conservar abierto y verificado el archivo publicado para impedir cambios o sustituciones durante la limpieza. 18 pruebas dirigidas correctas. Sigue pendiente registrar propiedad de la copia y ejecutar la limpieza tras guardar el historial. Retomar desde la prueba explícita roja en `queue_test.rs`.
+
 Control 05:41 Bogotá. Validación completa de B1–B4 correcta, 339 Rust ordinarias, 36 nativas, 105 UI y 19 herramientas. Formato, Clippy y release/PE correctos. A1 continúa desde la prueba explícita roja de la copia privada retenida en `queue_test.rs`. Retirar ignored al corregir y cubrir también fallo de historial, SHA distinto y sustitución de archivo.
 
 Control 05:40 Bogotá. Reanudación única de 05:30 ejecutada y retirada. Última consulta de cuota semanal: 1 % restante, reinicio intacto. Correcciones B1 a B4 guardadas por separado. A1 es la ficha activa. Línea base sintética y orden de persistencia comprobados en docs/M4-CIERRE-PENDIENTES.md. A2 ya cuenta con la medición local anterior.

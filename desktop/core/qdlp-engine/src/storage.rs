@@ -366,19 +366,23 @@ impl OwnedOutput {
         Ok(self.created_by_app && self.warning_key().is_some())
     }
     pub fn strong_matches(&self) -> io::Result<bool> {
+        self.open_strong_match().map(|file| file.is_some())
+    }
+    /// Keep the verified file open so Windows denies replacement while the caller uses it.
+    pub(crate) fn open_strong_match(&self) -> io::Result<Option<File>> {
         let Some(recorded) = self.identity else {
-            return Ok(false);
+            return Ok(None);
         };
-        let verify = || -> io::Result<bool> {
+        let verify = || -> io::Result<Option<File>> {
             let file = verification_file(&self.path)?;
             if !handle_identity(&file)?.is_some_and(|current| recorded.same_file(&current)) {
-                return Ok(false);
+                return Ok(None);
             }
-            let (hash, bytes) = hash_reader(file)?;
-            Ok(hash == self.sha256 && bytes == self.bytes)
+            let (hash, bytes) = hash_reader(&file)?;
+            Ok((hash == self.sha256 && bytes == self.bytes).then_some(file))
         };
         match verify() {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             result => result,
         }
     }
@@ -575,6 +579,24 @@ pub(crate) fn move_new(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_verified_open_output_cannot_be_changed_or_replaced_until_released() {
+        let parent = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
+        fs::create_dir_all(&parent).unwrap();
+        let root = temporary(&parent, "verified-output");
+        fs::create_dir(&root).unwrap();
+        let source = root.join("source.bin");
+        fs::write(&source, b"synthetic media").unwrap();
+        let output = publish(&source, &root.join("outputs"), "clip.bin").unwrap();
+        let verified = output.open_strong_match().unwrap().unwrap();
+        assert!(fs::write(&output.path, b"replacement").is_err());
+        assert!(fs::rename(&output.path, root.join("moved.bin")).is_err());
+        assert_eq!(fs::read(&output.path).unwrap(), b"synthetic media");
+        drop(verified);
+        fs::write(&output.path, b"replacement").unwrap();
+        assert!(output.open_strong_match().unwrap().is_none());
+    }
 
     #[test]
     fn the_windows_null_device_has_no_file_identity() {
