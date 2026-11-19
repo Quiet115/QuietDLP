@@ -1,0 +1,17 @@
+# M9 · El desinstalador conserva los datos
+
+2026-11-19, 00:23 Bogotá. Consecuencia de las raíces decididas por Claude: no borrar ubicaciones antiguas de desarrollo ni ofrecer una eliminación que no implementa las raíces nuevas. M9/M2 siguen abiertos.
+
+tools/stable-nsis.mjs ahora comprueba por SHA las dos secciones exactas de la plantilla fijada de Tauri CLI 2.12.4 antes de retirar la casilla Delete app data y el bloque que borraba APPDATA/LOCALAPPDATA por BUNDLEID. Conserva las operaciones sobre archivos instalados, accesos, protocolo y entrada de desinstalación; las preferencias de instalación del fabricante permanecen. Una plantilla distinta/duplicada o con operaciones adicionales de borrado recursivo o sobre APPDATA se rechaza. La normalización determinista de directorios continúa después de este paso.
+
+El hook propio previo a desinstalar pone a cero DeleteAppDataCheckboxState como protección adicional del paquete preliminar que genera la receta antes del paquete final. No se modificó código ni binario de NSIS/Tauri. El paquete final elimina la opción; el preliminar no debe entregarse al usuario.
+
+Pruebas ejecutadas: primero roja por función ausente; luego retiro de secciones y conservación de operaciones restantes, rechazo de cambios/duplicados/borrados adicionales e idempotencia/CRLF/orden estable. La revisión añadió dos variantes de orden de opciones de NSIS que inicialmente pasaban el filtro: primero roja y después corregidas. Todas las herramientas: 19 pruebas correctas. Primer fallo adicional del fixture por faltar el marcador Delete resources conservado; se corrigió el fixture, no la validación.
+
+Se aplicó la transformación al script generado real: SHA e4256e911ab9c62a8a7efb406141e4bafff0aafbf692f439e2e774382765173b, sin casilla ni eliminación de datos. Compilación directa con Bin/makensis.exe, cotejado contra la entrada del ZIP oficial NSIS 3.13 de SHA conocido, completada con código cero. Artefacto de compilación: target/release/nsis/x64/nsis-output.exe, 107.878.211 bytes, SHA 3c70cd5188b0477694cb845ddc2a6d78479a6061227754cfcc8660916c76100c.
+
+Límites: compilación directa del script renderizado, no repetición de toda la receta Tauri ni paquete listo para instalar. No se aplicó el marcador de bundle al ejecutable incluido (no afirmar integración del actualizador). NSIS avisó que choowHowToInstall no está definido en dos tablas de idioma; avisos conservados. No se ejecutó instalador/desinstalador, no hay nueva prueba visual ni cierre de hitos. El paquete fijo M2 c3d6a98/SHA 4bcce51d…25261ba sigue idéntico y contiene la opción anterior; no confundir artefactos. Un paquete nuevo completo y su ensayo manual siguen pendientes.
+
+Error operativo corregido durante esta verificación: se lanzó NSIS.exe, que es el menú, en lugar del compilador. No compiló ni instaló nada. Se cerró exclusivamente el proceso propio identificado por ruta y argumento installer-stable.nsi; después se verificó y utilizó el compilador correcto. La primera ejecución restringida devolvió error de carga de DLL 623; compilación autorizada en host. No hubo modificación de ajustes del sistema.
+
+Logs/JSON ignorados m9-keep-data-*, m9-nsis-menu-mistake.json y m9-nsis-compiler-verified.json. Código Rust/UI sin cambios en esta ficha; última verificación de producto es M4-RAICES-ESTADO-TRABAJO (330 ordinarias/36 nativas/105 UI/16 herramientas con pasos restantes repetidos tras corregir fixture). No se presenta como suite completa repetida aquí. Sin instalación, firma real ni publicación.

@@ -34,6 +34,9 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; The preliminary default bundle must also preserve development/user data.
+  ; The final template removes the checkbox and the generic removal block.
+  StrCpy $DeleteAppDataCheckboxState 0
   Push $0
   Push $1
   Push $2
