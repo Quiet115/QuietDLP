@@ -31,6 +31,13 @@ impl PreparedEngine {
         &self.checksum
     }
     pub async fn install(self, manager: Arc<EngineManager>) -> io::Result<()> {
+        Arc::new(self).install_shared(manager).await
+    }
+
+    pub(super) async fn install_shared(
+        self: Arc<Self>,
+        manager: Arc<EngineManager>,
+    ) -> io::Result<()> {
         let runtime = tokio::runtime::Handle::current();
         tokio::task::spawn_blocking(move || {
             manager.install_upgrade(

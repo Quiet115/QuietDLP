@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control M4. Planificador de actualizaciones del motor probado con red, reloj y activación sintéticos. Respeta el coste de red, cancela consultas al deshabilitar o cerrar, y conserva en memoria la versión preparada si el motor está ocupado para reintentar sin descargar de nuevo. 39 pruebas unitarias y Clippy correctos (`m4-engine-schedule-verified.log`). Todavía sin activar desde el arranque de Windows. M2 sigue en espera del ensayo manual. M3 único cerrado.
+
 - Control 10:34 Bogotá. Servicios nativos conectan el motor de descargas seleccionado a cola, inspección y sondeo, con FFmpeg y QuickJS del paquete. `check.ps1 -Shell` correcto: 363 Rust ordinarias, 36 nativas, 105 UI y 19 herramientas, formato, Clippy, release y PE correctos (`m4-engine-jobs-check.log`). Pendientes programación de actualizaciones, interfaz y galería. Copia M2 y protocolo siguen presentes. Las huellas de diez trabajos, ocho vídeos y tres almacenes coinciden con las anteriores. M3 único cerrado.
 
 - Control 10:03 Bogotá. Selección de motor con SHA persistido en la misma escritura y verificación al reutilizar. Identificador abierto compartido para evitar recalcular SHA por cada tarea. Un uso activo aplaza el cambio. Bytes modificados y selección antigua sin SHA se conservan sin habilitar ejecución. 42 pruebas dirigidas y Clippy del motor correctos. Sigue conexión a cola e inspección. M2 manual pendiente, M3 único cerrado.

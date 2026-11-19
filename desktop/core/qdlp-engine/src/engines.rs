@@ -297,7 +297,10 @@ impl EngineManager {
             .lock()
             .map_err(|_| io::Error::other("engine unavailable"))?;
         if *active > 0 {
-            return Err(io::Error::other("engine in use; update deferred"));
+            return Err(io::Error::new(
+                io::ErrorKind::WouldBlock,
+                "engine in use; update deferred",
+            ));
         }
         verify_sha256(bytes, expected_sha256)?;
         let _root_guard = crate::storage::lock_directory(&self.root)?;

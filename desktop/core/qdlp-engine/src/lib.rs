@@ -4,6 +4,8 @@ pub mod conversion;
 pub mod diagnostics;
 mod download_work;
 #[cfg(windows)]
+pub mod engine_schedule;
+#[cfg(windows)]
 pub mod engine_update;
 pub mod engines;
 pub mod follow_scheduler;
