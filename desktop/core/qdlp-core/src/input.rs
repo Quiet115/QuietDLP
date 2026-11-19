@@ -15,6 +15,10 @@ pub fn proxy_url(text: &str) -> Option<String> {
     Some(value.into())
 }
 pub fn web_url(text: &str) -> Option<String> {
+    parsed_web_url(text).map(Into::into)
+}
+
+fn parsed_web_url(text: &str) -> Option<url::Url> {
     let value = url::Url::parse(text.trim()).ok()?;
     if !matches!(value.scheme(), "http" | "https")
         || value.host_str().is_none()
@@ -23,7 +27,40 @@ pub fn web_url(text: &str) -> Option<String> {
     {
         return None;
     }
-    Some(value.into())
+    Some(value)
+}
+
+/// Classify the address supplied by the user without contacting DNS.
+pub fn is_local_web_url(text: &str) -> bool {
+    fn local_ipv4(address: std::net::Ipv4Addr) -> bool {
+        address.is_loopback()
+            || address.is_private()
+            || address.is_link_local()
+            || address.is_unspecified()
+    }
+
+    let Some(value) = parsed_web_url(text) else {
+        return false;
+    };
+    match value.host() {
+        Some(url::Host::Ipv4(address)) => local_ipv4(address),
+        Some(url::Host::Ipv6(address)) => {
+            address.is_loopback()
+                || address.is_unspecified()
+                || address.is_unique_local()
+                || address.is_unicast_link_local()
+                || address.to_ipv4_mapped().is_some_and(local_ipv4)
+        }
+        Some(url::Host::Domain(host)) => {
+            let host = host.trim_end_matches('.');
+            !host.contains('.')
+                || host.ends_with(".localhost")
+                || host.ends_with(".local")
+                || host == "home.arpa"
+                || host.ends_with(".home.arpa")
+        }
+        None => false,
+    }
 }
 fn link_tokens(text: &str) -> impl Iterator<Item = &str> {
     use std::sync::LazyLock;
@@ -122,6 +159,32 @@ pub fn shortened_url(text: &str, max_units: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn local_links_need_consent_and_public_links_do_not() {
+        for address in [
+            "http://localhost:8080/video",
+            "http://media.localhost./video",
+            "http://nas.local/video",
+            "http://nas/video",
+            "http://192.168.1.10/video",
+            "http://169.254.20.1/video",
+            "http://[::1]/video",
+            "http://[fd12::1]/video",
+            "http://[::ffff:127.0.0.1]/video",
+        ] {
+            assert!(is_local_web_url(address), "{address}");
+        }
+        for address in [
+            "https://localhost.example.com/video",
+            "https://example.com/localhost",
+            "https://93.184.215.14/video",
+            "https://[2606:4700::1111]/video",
+            "file:///synthetic/localhost",
+        ] {
+            assert!(!is_local_web_url(address), "{address}");
+        }
+    }
+
     #[test]
     fn only_public_web_schemes_are_inputs() {
         assert!(web_url("file:///synthetic").is_none());

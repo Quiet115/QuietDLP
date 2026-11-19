@@ -18,6 +18,7 @@ pub struct PageView {
     last_error: Option<String>,
     counter: i32,
     pending_count: usize,
+    pending_local_links: bool,
     new_downloads: usize,
     new_count: usize,
     overflow: bool,
@@ -52,6 +53,10 @@ impl PageView {
                 .map(|key| safe_error(std::io::Error::other(key))),
             counter: page.counter,
             pending_count: page.pending.len(),
+            pending_local_links: page
+                .pending
+                .iter()
+                .any(|entry| qdlp_core::input::is_local_web_url(&entry.url)),
             new_downloads: accepted.len(),
             new_count,
             overflow: snapshot.overflow,
@@ -94,6 +99,8 @@ pub fn safe_error(error: impl std::fmt::Display) -> String {
         "invalid_follow_request",
         "invalid_follow_selection",
         "follow_selection_expired",
+        "follow_local_address_select",
+        "local_address_consent_required",
         "follow_already_exists",
         "follow_id_retired",
         "follow_source_limit",

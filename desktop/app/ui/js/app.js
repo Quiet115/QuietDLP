@@ -3,6 +3,7 @@ import {createGroups} from './groups.js';
 import {createFeedback} from './feedback.js';
 import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
+import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
 import {createConversion} from './conversion.js';
 import {startupFailure} from './model.js';
 import {createJobDetails} from './job-details.js';
@@ -48,9 +49,25 @@ const feedback=createFeedback({el,button:(...args)=>button(...args),label,t,getL
   copy:async text=>{if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');await navigator.clipboard.writeText(text);},
   requestRender:()=>{if(page==='settings'&&settingsPage==='feedback')render();},
 });
+const localAddressPrompt=createConfirmationPrompt({el,button:(...args)=>button(...args),t,
+  append:dialog=>document.body.append(dialog),returnFocus:()=>{},
+},'local-address',({command,request})=>({
+  title:'localAddressTitle',
+  subject:request.url ? new URL(request.url.trim()).host : undefined,
+  help:command==='follow_page'?'localAddressFollowHelp':request.urls?'localAddressGroupHelp':'localAddressHelp',
+  confirm:'localAddressContinue',
+}));
+function invokeWithLocalAddressConsent(command,args){
+  return requestWithLocalAddressConsent(command,args,invoke,async(command,request)=>{
+    const trigger=document.activeElement;
+    const allowed=await localAddressPrompt.ask({command,request});
+    if(trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
+    return allowed;
+  });
+}
 const groups=createGroups({el,button:(...args)=>button(...args),label,select,t,getModes:()=>modeMenu,
-  inspectPlaylist:async url=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke('probe_link',{url,playlist:true})};}catch(error){const key=String(error);return {error:Object.hasOwn(languages.en,key)?key:'unknownError'};}},
-  request:async args=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke('enqueue_group',args)};}catch(error){const key=String(error);return {error:Object.hasOwn(languages.en,key)?key:'unknownError'};}},
+  inspectPlaylist:async url=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invokeWithLocalAddressConsent('probe_link',{url,playlist:true})};}catch(error){const key=String(error);return {error:Object.hasOwn(languages.en,key)?key:'unknownError'};}},
+  request:async args=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invokeWithLocalAddressConsent('enqueue_group',args)};}catch(error){const key=String(error);return {error:Object.hasOwn(languages.en,key)?key:'unknownError'};}},
   requestRender:()=>{if(page==='groups')render();},onQueued:result=>{if(page==='groups'){page='queue';render();document.querySelector('main')?.focus({preventScroll:true});}status.textContent=t(result.warning??'groupQueued').replace('{count}',result.ids.length);},
 });
 const conversion=createConversion({el,button:(...args)=>button(...args),label,select,t,action,requestRender:()=>render(),onOpen:()=>{page='convert';render();},onQueued:()=>{page='queue';render();document.querySelector('main')?.focus({preventScroll:true});}});
@@ -67,7 +84,7 @@ const sessionEditor=createSessions({el,button:(...args)=>button(...args),t,
 });
 const followingView=createFollowing({el,button:(...args)=>button(...args),label,select,t,getModes:()=>modeMenu,getLanguage:()=>settings.language,
   announce:text=>status.textContent=text,
-  request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke(command,args)};}catch(error){return {error:String(error)};}},
+  request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invokeWithLocalAddressConsent(command,args)};}catch(error){return {error:String(error)};}},
   requestRender:()=>{if(page==='following'&&!shutdown.active()){const top=document.querySelector('main')?.scrollTop??0;render();const main=document.querySelector('main');if(main)main.scrollTop=top;}},
 });
 const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getItem:id=>items.find(item=>item.id===id),
@@ -77,11 +94,11 @@ const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getIte
 });
 const shutdown=createShutdown({el,button:(...args)=>button(...args),t,
   request:async()=>{if(!invoke)throw Error('unimplemented');await invoke('retry_shutdown');},
-  requestRender:()=>{jobDetails.close();duplicatePrompt.cancel();render();},
+  requestRender:()=>{jobDetails.close();duplicatePrompt.cancel();localAddressPrompt.cancel();render();},
 });
 function el(tag,attributes={},children=[]){const node=document.createElement(tag);for(const [key,value]of Object.entries(attributes)){if(key==='text')node.textContent=value;else if(key.startsWith('on'))node.addEventListener(key.slice(2),value);else if(key==='checked'||key==='disabled')node[key]=Boolean(value);else node.setAttribute(key,value);}for(const child of children)node.append(child);return node;}
 const button=(text,onClick,attributes={})=>el('button',{type:'button',text,onclick:onClick,...attributes});
-async function action(command,args={},keepStatus=false){try{if(!invoke)throw Error('unimplemented');const result=await invoke(command,args);if(!keepStatus)status.textContent='';return result;}catch(error){const raw=String(error);status.textContent=t(raw in languages.en?raw:'unknownError');return undefined;}}
+async function action(command,args={},keepStatus=false){try{if(!invoke)throw Error('unimplemented');const result=await invokeWithLocalAddressConsent(command,args);if(!keepStatus)status.textContent='';return result;}catch(error){const raw=String(error);status.textContent=t(raw in languages.en?raw:'unknownError');return undefined;}}
 function theme(){const palette=palettes[effectivePalette(settings,matchMedia('(prefers-color-scheme:dark)').matches)];for(const key of ['bg','surface','accent','text','onAccent'])document.documentElement.style.setProperty(key==='onAccent'?'--on-accent':'--'+key,palette[key]);document.documentElement.style.colorScheme=palette.dark?'dark':'light';document.documentElement.lang=settings.language;}
 function label(key,control){const id='control-'+key;control.id=id;return el('label',{},[el('span',{text:t(key),class:'muted'}),control]);}
 function select(values,current,onChange){const node=el('select',{onchange:event=>onChange(event.target.value)});for(const [value,text]of values){const option=el('option',{value,text});option.selected=value===String(current);node.append(option);}return node;}
@@ -310,7 +327,7 @@ function renderSettings(main){const results=el('div');const search=el('input',{c
 function renderSettingsResults(target){filenamePreview?.cancel();filenamePreview=null;if(settingsPage!=='sessions'||query)sessionEditor.hide();target.replaceChildren();const registry=settingsRegistry(settings.advanced);if(!query&&settingsPage==='sessions')sessionEditor.render(target);if(query){const found=searchSettings(query,settings.advanced);if(!found.length)target.append(el('p',{text:t('noResults')}));for(const item of found)target.append(button(t(item.title)+' · '+t(item.page),()=>{settingsPage=item.page;query='';render();const control=document.querySelector('#setting-'+item.id);control?.scrollIntoView({block:'center'});control?.classList.add('highlight');setTimeout(()=>control?.classList.remove('highlight'),1800);}));return;}
   for(const item of registry.filter(item=>item.page===settingsPage)){if(item.kind==='sessionImport')continue;if(item.kind==='filename'){renderFilenameSetting(target,item);continue;}if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='sponsorMode')control=select(['off','remove','mark'].map(mode=>[mode,t('sponsor_'+mode)]),settings[item.id],value=>persist(item.id,value));else if(item.kind==='sponsorCategories'){control=el('select',{multiple:'',size:8,onchange:event=>{const codes=[...event.target.selectedOptions].map(option=>option.value);if(!codes.length){status.textContent=t('sponsorCategoriesRequired');for(const option of event.target.options)option.selected=settings[item.id].split(',').includes(option.value);return;}void persist(item.id,codes.join(','));}});for(const code of sponsorCategories){const option=el('option',{value:code,text:t('sponsorCategory_'+code)});option.selected=settings[item.id].split(',').includes(code);control.append(option);}}else if(item.kind==='proxy')control=el('input',{type:'url',value:settings[item.id],maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:e=>persist(item.id,e.target.value)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
   if(settingsPage==='updates')target.append(el('p',{id:'engine-update-status',role:'status',text:engineUpdateMessage(engineUpdate,t)}));
-  else if(settingsPage==='features')for(const key of ['featureDownload','featureZoom','featureFollowing','featureCookieImport','featureSafeExit','featureHistoryVisibility','featureSponsor','featureGlobalFilename','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy','featureEngineUpdates'])target.append(el('p',{text:t(key)}));
+  else if(settingsPage==='features')for(const key of ['featureDownload','featureZoom','featureFollowing','featureCookieImport','featureSafeExit','featureHistoryVisibility','featureSponsor','featureGlobalFilename','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy','featureEngineUpdates','featureLocalAddressConsent'])target.append(el('p',{text:t(key)}));
   else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')feedback.render(target);
   else if(!registry.some(item=>item.page===settingsPage))target.append(el('p',{text:t('unimplemented')}));

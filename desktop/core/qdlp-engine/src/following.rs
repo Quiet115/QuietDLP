@@ -2,7 +2,7 @@
 use crate::storage::AtomicStore;
 use qdlp_core::{
     follow::{FollowedPage, clamp_days, decode_pages, encode_pages},
-    input::web_url,
+    input::{is_local_web_url, web_url},
     selection::PlaylistEntry,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -38,6 +38,7 @@ pub(crate) fn probe_failure_key(error: &io::Error) -> &'static str {
         "follow_source_limit",
         "follow_photo_engine_required",
         "follow_counter_full",
+        "follow_local_address_select",
         "space_unknown",
     ]
     .into_iter()
@@ -574,7 +575,7 @@ impl FollowStore {
         queue: &crate::queue::Queue,
         settings: &qdlp_core::settings::Settings,
     ) -> io::Result<FollowDelivery> {
-        self.deliver(id, None, queue, settings)
+        self.deliver(id, None, queue, settings, false)
     }
     pub fn deliver_selected(
         &self,
@@ -583,7 +584,17 @@ impl FollowStore {
         queue: &crate::queue::Queue,
         settings: &qdlp_core::settings::Settings,
     ) -> io::Result<FollowDelivery> {
-        self.deliver(id, Some(urls), queue, settings)
+        self.deliver_selected_with_local_consent(id, urls, queue, settings, false)
+    }
+    pub fn deliver_selected_with_local_consent(
+        &self,
+        id: &str,
+        urls: &[String],
+        queue: &crate::queue::Queue,
+        settings: &qdlp_core::settings::Settings,
+        allow_local_address: bool,
+    ) -> io::Result<FollowDelivery> {
+        self.deliver(id, Some(urls), queue, settings, allow_local_address)
     }
     fn deliver(
         &self,
@@ -591,6 +602,7 @@ impl FollowStore {
         selected: Option<&[String]>,
         queue: &crate::queue::Queue,
         settings: &qdlp_core::settings::Settings,
+        allow_local_address: bool,
     ) -> io::Result<FollowDelivery> {
         let _handoff = self
             .handoff
@@ -625,6 +637,14 @@ impl FollowStore {
             .is_some_and(|urls| urls.len() != chosen.len())
         {
             return Err(io::Error::other("follow_selection_expired"));
+        }
+        if !allow_local_address && chosen.iter().any(|entry| is_local_web_url(&entry.url)) {
+            let key = if selected.is_some() {
+                "local_address_consent_required"
+            } else {
+                "follow_local_address_select"
+            };
+            return Err(io::Error::other(key));
         }
         if snapshot.page.pending.is_empty() {
             return Ok(FollowDelivery {

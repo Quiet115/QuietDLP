@@ -23,7 +23,7 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 .setting-copy{flex:1;min-width:0;max-width:65ch}.setting-copy p{font-size:.9rem;line-height:1.5;margin:6px 0 0;overflow-wrap:anywhere}.setting>input[type=checkbox]{flex:none}
 .filename-controls{padding:12px 26px;border-bottom:1px solid var(--line);line-height:1.5}.filename-controls label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.filename-controls p{margin:6px 0;max-width:65ch;overflow-wrap:anywhere}.filename-controls input[type=text]{width:min(100%,32rem);min-width:0}.filename-controls select{max-width:100%}
 
-.duplicate-prompt{max-height:calc(100dvh - 32px);overflow:auto;line-height:1.5}.duplicate-prompt h2,.duplicate-prompt p{overflow-wrap:anywhere;white-space:pre-wrap}.duplicate-prompt .actions{flex-wrap:wrap}
+.confirmation-prompt{max-height:calc(100dvh - 32px);overflow:auto;line-height:1.5}.confirmation-prompt h2,.confirmation-prompt p{overflow-wrap:anywhere;white-space:pre-wrap}.confirmation-prompt .actions{flex-wrap:wrap}
 
 .history-search{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:none;max-height:24vh;overflow:auto;padding:12px 26px;border-bottom:1px solid var(--line)}.history-search label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:min(18rem,100%)}.history-search input{width:100%;min-width:0}.history-search p{margin:0;font-size:.9rem}.history-search button{flex:none}
 

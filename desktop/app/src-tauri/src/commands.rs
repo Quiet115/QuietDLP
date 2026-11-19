@@ -56,6 +56,19 @@ impl Application {
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
+fn require_local_address_consent<'a>(
+    addresses: impl IntoIterator<Item = &'a str>,
+    permitted: Option<bool>,
+) -> Result<(), String> {
+    if permitted != Some(true)
+        && addresses
+            .into_iter()
+            .any(qdlp_core::input::is_local_web_url)
+    {
+        return Err("local_address_consent_required".into());
+    }
+    Ok(())
+}
 #[tauri::command]
 pub fn followed_pages(
     window: tauri::WebviewWindow,
@@ -132,11 +145,13 @@ pub async fn follow_page(
     url: String,
     mode: String,
     days: f64,
+    allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<crate::follow_controls::PageView, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     let page = crate::follow_controls::draft(&url, &mode, days)?;
+    require_local_address_consent([url.as_str()], allow_local_address)?;
     let settings = state
         .settings
         .lock()
@@ -282,6 +297,7 @@ pub async fn release_follow_selection(
     window: tauri::WebviewWindow,
     id: String,
     urls: Vec<String>,
+    allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<serde_json::Value, String> {
     crate::access::require_main(&window)?;
@@ -293,7 +309,7 @@ pub async fn release_follow_selection(
         .clone();
     state.follow_worker.while_open(async{
         state.integrity.ensure().await?;
-        let result=state.follows.deliver_selected(&id,&urls,&state.queue,&settings).map_err(crate::follow_controls::safe_error)?;
+        let result=state.follows.deliver_selected_with_local_consent(&id,&urls,&state.queue,&settings,allow_local_address==Some(true)).map_err(crate::follow_controls::safe_error)?;
         Ok(serde_json::json!({"accepted":result.ids.len(),"remaining":result.pending_remaining,"warning":if result.acknowledgment_pending{Some("follow_ack_pending")}else{result.queue_warning}}))
     }).await
 }
@@ -467,10 +483,12 @@ pub async fn probe_link(
     window: tauri::WebviewWindow,
     url: String,
     playlist: bool,
+    allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<qdlp_engine::probe::ProbeInfo, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
+    require_local_address_consent([url.as_str()], allow_local_address)?;
     state.integrity.ensure().await?;
     let proxy = state.settings.lock().map_err(failure)?.proxy();
     state
@@ -488,6 +506,10 @@ pub async fn probe_link(
         .map_err(failure)
 }
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Keep the existing named IPC arguments compatible"
+)]
 pub async fn enqueue(
     window: tauri::WebviewWindow,
     url: String,
@@ -495,6 +517,7 @@ pub async fn enqueue(
     trim: Option<TrimInput>,
     processing: Option<qdlp_core::options::DownloadOptions>,
     allow_duplicate: Option<bool>,
+    allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<Enqueued, String> {
     crate::access::require_main(&window)?;
@@ -528,6 +551,7 @@ pub async fn enqueue(
             return Ok(Enqueued::Duplicate { existing });
         }
     }
+    require_local_address_consent([url.as_str()], allow_local_address)?;
     state.integrity.ensure().await?;
     let id = state
         .queue
@@ -655,6 +679,7 @@ pub async fn enqueue_group(
     title: String,
     mode: Option<String>,
     allow_duplicates: Option<bool>,
+    allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<qdlp_engine::queue::GroupAccepted, String> {
     crate::access::require_main(&window)?;
@@ -679,6 +704,10 @@ pub async fn enqueue_group(
             return Err("group_duplicates".into());
         }
     }
+    require_local_address_consent(
+        entries.iter().map(|entry| entry.url.as_str()),
+        allow_local_address,
+    )?;
     state.integrity.ensure().await?;
     let queue = state.queue.clone();
     tokio::task::spawn_blocking(move || queue.enqueue_group(entries, title))
@@ -1151,6 +1180,19 @@ mod tests {
         );
         assert!(prepare_group_entries(urls, Some("ask".into()), &settings).is_err());
         assert!(prepare_group_entries(vec!["file:///synthetic".into()], None, &settings).is_err());
+    }
+    #[test]
+    fn a_mixed_group_requires_explicit_consent_before_admission() {
+        let public = "https://example.test/media";
+        let local = "http://localhost:8080/media";
+        assert!(require_local_address_consent([public], None).is_ok());
+        for answer in [None, Some(false)] {
+            assert_eq!(
+                require_local_address_consent([public, local], answer).unwrap_err(),
+                "local_address_consent_required"
+            );
+        }
+        assert!(require_local_address_consent([public, local], Some(true)).is_ok());
     }
     #[test]
     fn site_rule_changes_commit_atomically_and_keep_other_preferences_on_failure() {

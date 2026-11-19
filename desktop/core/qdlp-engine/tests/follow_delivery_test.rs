@@ -62,6 +62,42 @@ fn group_entries(first: usize, count: usize) -> Vec<GroupEntry> {
         .collect()
 }
 #[tokio::test]
+async fn local_follow_entries_stay_pending_until_the_exact_selection_is_confirmed() {
+    let root = common::directory("follow-local-address-consent");
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let settings = Settings::default();
+    store.add(page(), &[]).unwrap();
+    let mut listed = entries(0, 2);
+    listed[1].url = "http://localhost/media".into();
+    store.discover("subscription-1", &listed, 1000).unwrap();
+    let selected = [listed[1].url.clone()];
+    let before = store.get("subscription-1").unwrap();
+    assert_eq!(
+        store
+            .deliver_pending("subscription-1", &queue, &settings)
+            .unwrap_err()
+            .to_string(),
+        "follow_local_address_select"
+    );
+    assert_eq!(
+        store
+            .deliver_selected("subscription-1", &selected, &queue, &settings)
+            .unwrap_err()
+            .to_string(),
+        "local_address_consent_required"
+    );
+    assert!(queue.items().is_empty());
+    assert_eq!(store.get("subscription-1").unwrap(), before);
+    let result = store
+        .deliver_selected_with_local_consent("subscription-1", &selected, &queue, &settings, true)
+        .unwrap();
+    assert_eq!(result.ids.len(), 1);
+    assert_eq!(result.pending_remaining, 1);
+    assert_eq!(queue.items()[0].url, selected[0]);
+    queue.shutdown().await;
+}
+#[tokio::test]
 async fn only_selected_pending_entries_are_admitted_in_source_order_and_unadvertised_links_are_rejected()
  {
     let root = common::directory("follow-selected-delivery");

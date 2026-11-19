@@ -11,6 +11,7 @@ fn packaged_frontend_contains_only_product_assets() {
             "/css/app.css",
             "/index.html",
             "/js/app.js",
+            "/js/confirmation.js",
             "/js/conversion.js",
             "/js/duplicate.js",
             "/js/feedback.js",

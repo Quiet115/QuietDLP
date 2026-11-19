@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 11:28 Bogotá. B5 implementa confirmación de direcciones locales antes del motor y conserva enlaces locales de seguidos pendientes de selección. Batería completa de 534 pruebas y release/PE correctos. Recorrido del diálogo aplazado por actividad en el equipo. M1 reúne V1–V6 y adiciona firma válida de la DLL WebView2 y aviso del SDK. Quedan cotejo de bytes con NuGet e inclusión del aviso. M2 manual pendiente. M3 único cerrado.
+
 Control 10:55 Bogotá. Comprobación automática del motor conectada al arranque, a la política de red y al ajuste de Actualizaciones. Verificación completa con 529 pruebas y compilación Windows correcta. En ventana aislada el valor se conservó al reabrir y el aviso de la app siguió activo. Pendientes el recorrido por teclado, una release remota y el motor de galerías. M2 espera la prueba manual. M3 único cerrado.
 
 Control 10:08 Bogotá. Selección de motor integrada en cola, inspección y sondeo. Prueba positiva y 15 regresiones de cola correctas. Verificación completa en `spikes/evidence/m4-engine-jobs-check.log`. Siguiente pendiente: planificador y avisos de actualización, sin contacto remoto hasta conectar la política de red. M2 espera la desinstalación manual de su copia autorizada. M3 único cerrado.
