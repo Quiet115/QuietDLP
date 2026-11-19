@@ -7,6 +7,15 @@ use std::{
 };
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args
+        .last()
+        .is_some_and(|arg| arg == "https://fixture.invalid/private-diagnostics")
+    {
+        eprintln!("{{'Cookie': 'synthetic-private-header'}}");
+        eprintln!("Authorization: Bearer");
+        eprintln!(" synthetic-folded-header");
+        eprintln!("WARNING: safe diagnostic after header");
+    }
     if let Some(url) = args.last().filter(|url| {
         url.starts_with("https://fixture.invalid/group-first")
             || url.as_str() == "https://fixture.invalid/group-fast"

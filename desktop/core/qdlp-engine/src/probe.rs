@@ -1,6 +1,6 @@
 use crate::capture;
 use qdlp_core::{
-    errors::{append_log, friendly_key, sanitize_log},
+    errors::{DiagnosticFilter, append_log, friendly_key},
     input::web_url,
     selection::{Playlist, playlist},
 };
@@ -125,8 +125,9 @@ pub async fn probe_with_proxy(
     args.extend(["--".into(), address.clone()]);
     let mut warnings = String::new();
     let mut failure = "download_failed";
+    let mut filter = DiagnosticFilter::default();
     let captured = capture::metadata(engine, &args, work, budget, |line| {
-        diagnostic(line, &mut warnings, &mut failure);
+        diagnostic(line, &mut warnings, &mut failure, &mut filter);
     })
     .await;
     let (status, text) = captured.map_err(|error| {
@@ -163,11 +164,16 @@ pub async fn probe_with_proxy(
         warnings,
     })
 }
-fn diagnostic(line: &str, warnings: &mut String, failure: &mut &'static str) {
+fn diagnostic(
+    line: &str,
+    warnings: &mut String,
+    failure: &mut &'static str,
+    filter: &mut DiagnosticFilter,
+) {
     if line.starts_with("ERROR:") {
         *failure = friendly_key(line);
     }
-    let clean = sanitize_log(line);
+    let clean = filter.sanitize(line);
     if !clean.is_empty() {
         *warnings = append_log(warnings, &clean);
     }

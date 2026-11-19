@@ -167,40 +167,62 @@ pub fn log_entry(stamp: &str, host: Option<&str>, kind: &str, raw: &str) -> Stri
     )
 }
 pub fn sanitize_log(raw: &str) -> String {
-    static URL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)https?://[^\s<>]+").unwrap());
-    static LOCAL: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)(?:\b[a-z]:[\\/]|\\\\)[^\r\n]*").unwrap());
-    let text = raw
-        .lines()
-        .filter(|line| {
-            let lower = line.to_lowercase();
-            ![
-                "--cookies",
-                "cookie:",
-                "authorization:",
-                "set-cookie",
-                "password",
-                "token=",
-                "api_key",
-                "apikey",
-                "secret=",
-            ]
-            .iter()
-            .any(|key| lower.contains(key))
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let text = URL.replace_all(&text, |captures: &regex::Captures<'_>| {
-        let clean = captures[0].split(['?', '#']).next().unwrap_or("");
-        if let Ok(mut url) = url::Url::parse(clean) {
-            let _ = url.set_username("");
-            let _ = url.set_password(None);
-            url.to_string()
-        } else {
-            "[web address]".into()
-        }
-    });
-    utf16_prefix(LOCAL.replace_all(&text, "[local path]").trim(), 2000)
+    DiagnosticFilter::default().sanitize(raw)
+}
+/// One filter per diagnostic stream. Calls contain complete lines, not byte chunks.
+/// Folded header suppression survives calls without retaining credential text.
+#[derive(Default)]
+pub struct DiagnosticFilter {
+    hidden_continuation: bool,
+}
+impl DiagnosticFilter {
+    pub fn sanitize(&mut self, raw: &str) -> String {
+        static URL: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"(?i)https?://[^\s<>]+").unwrap());
+        static LOCAL: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"(?i)(?:\b[a-z]:[\\/]|\\\\)[^\r\n]*").unwrap());
+        static PRIVATE_HEADER: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r#"(?i)\b(?:cookie|set-cookie|authorization|proxy-authorization)['"]?\s*:"#)
+                .unwrap()
+        });
+        let text = raw
+            .lines()
+            .filter(|line| {
+                if self.hidden_continuation && line.starts_with([' ', '\t']) {
+                    return false;
+                }
+                let lower = line.to_lowercase();
+                let private = PRIVATE_HEADER.is_match(line)
+                    || [
+                        "--cookies",
+                        "cookie:",
+                        "authorization:",
+                        "set-cookie",
+                        "password",
+                        "token=",
+                        "api_key",
+                        "apikey",
+                        "secret=",
+                    ]
+                    .iter()
+                    .any(|key| lower.contains(key));
+                self.hidden_continuation = private;
+                !private
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let text = URL.replace_all(&text, |captures: &regex::Captures<'_>| {
+            let clean = captures[0].split(['?', '#']).next().unwrap_or("");
+            if let Ok(mut url) = url::Url::parse(clean) {
+                let _ = url.set_username("");
+                let _ = url.set_password(None);
+                url.to_string()
+            } else {
+                "[web address]".into()
+            }
+        });
+        utf16_prefix(LOCAL.replace_all(&text, "[local path]").trim(), 2000)
+    }
 }
 pub fn append_log(existing: &str, entry: &str) -> String {
     let mut all = if existing.trim().is_empty() {

@@ -1,4 +1,37 @@
 use qdlp_core::errors::*;
+
+#[test]
+fn engine_header_dictionaries_and_folded_credentials_never_reach_diagnostics() {
+    for sensitive in [
+        "{'Cookie': 'synthetic-session-value', 'Accept': '*/*'}",
+        "{\"Authorization\" : \"Bearer synthetic-session-value\"}",
+        "{b'Proxy-Authorization': b'synthetic-session-value'}",
+        "'Set-Cookie' : session=synthetic-session-value",
+        "Cookie : session=synthetic-session-value",
+        "Authorization: Bearer\n synthetic-session-value\n\tmore-synthetic-credential",
+    ] {
+        let raw = format!("ERROR: protected resource\n{sensitive}\nRetry is available");
+        let clean = sanitize_log(&raw);
+        assert!(
+            !clean.contains("synthetic-session-value"),
+            "credential leaked"
+        );
+        assert!(
+            !clean.contains("more-synthetic-credential"),
+            "folded credential leaked"
+        );
+        assert!(clean.contains("ERROR: protected resource"));
+        assert!(clean.contains("Retry is available"));
+        assert!(
+            !log_entry("test", Some("example.test"), "download", &raw)
+                .contains("synthetic-session-value")
+        );
+    }
+    assert_eq!(
+        sanitize_log("Cookie import failed. Retry is available."),
+        "Cookie import failed. Retry is available."
+    );
+}
 #[test]
 fn engine_update_hint_uses_stable_keys_and_accepts_legacy_english_history() {
     for raw in [

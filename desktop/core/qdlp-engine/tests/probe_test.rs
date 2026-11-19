@@ -2,6 +2,27 @@ use qdlp_engine::probe::{ProbeMode, ProbeService, probe};
 use std::{path::Path, time::Duration};
 mod common;
 #[tokio::test]
+async fn streaming_probe_never_returns_quoted_or_folded_credentials_in_warnings() {
+    let root = common::directory("probe-private-headers");
+    let result = probe(
+        Path::new(env!("CARGO_BIN_EXE_fake-engine")),
+        "https://fixture.invalid/private-diagnostics",
+        &root,
+        ProbeMode::Single,
+        Duration::from_secs(5),
+    )
+    .await
+    .unwrap();
+    assert!(result.media.is_some());
+    assert!(!result.warnings.contains("synthetic-private-header"));
+    assert!(!result.warnings.contains("synthetic-folded-header"));
+    assert!(
+        result
+            .warnings
+            .contains("WARNING: safe diagnostic after header")
+    );
+}
+#[tokio::test]
 async fn proxy_is_a_validated_literal_and_invalid_policy_creates_no_work() {
     let root = common::directory("proxy-probe");
     let engine = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
