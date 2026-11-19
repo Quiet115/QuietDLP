@@ -63,6 +63,24 @@ pub fn followed_pages(
     )
 }
 #[tauri::command]
+pub async fn remove_followed_page(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    state
+        .follow_worker
+        .while_open(async {
+            state
+                .follows
+                .remove(&id)
+                .map_err(crate::follow_controls::safe_error)
+        })
+        .await
+}
+#[tauri::command]
 pub async fn mark_follow_seen(
     window: tauri::WebviewWindow,
     id: String,

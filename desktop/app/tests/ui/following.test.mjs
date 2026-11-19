@@ -107,3 +107,26 @@ test('new markers distinguish pending from unreviewed admissions and change only
   assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followNewCount.replace('{count}',2)));
   assert.equal(all(f.current,'button').find(node=>node.textContent===languages.en.followMarkSeen).disabled,true);f.controller.hide();
 });
+
+test('stopping a follow requires confirmation, keeps the failed review and supports retry in both languages',async()=>{
+  for(const language of ['en','es']){
+    let removed=false,attempts=0;
+    const f=fixture(async command=>command==='followed_pages'?{value:{pages:removed?[]:[page],service:{}}}:++attempts===1?{error:'follow_action_failed'}:(removed=true,{value:null}),language);
+    f.render();await settle();
+    const old=all(f.current,'button').find(node=>node.textContent===languages[language].followRemove);
+    assert.ok(old,'stop following action available');
+    await old.click();assert.equal(f.calls.length,1);
+    assert.ok(all(f.current,'p').some(node=>node.textContent===languages[language].followRemoveHelp.replace('{count}',page.pending_count)));
+    const cancel=all(f.current,'button').find(node=>node.textContent===languages[language].cancel);
+    assert.equal(cancel.focused,true);await cancel.click();assert.equal(f.calls.length,1);
+    await old.click();assert.equal(all(f.current,'button').some(node=>node.textContent===languages[language].followRemoveConfirm),false);
+    await f.click('followRemove');const confirm=all(f.current,'button').find(node=>node.textContent===languages[language].followRemoveConfirm);
+    await confirm.click();assert.deepEqual(f.calls[1],{command:'remove_followed_page',args:{id:'native-page'}});
+    assert.ok(all(f.current,'p').some(node=>node.textContent===languages[language].follow_action_failed));
+    assert.ok(all(f.current,'button').some(node=>node.textContent===languages[language].followRemoveConfirm));
+    await f.click('followRemoveConfirm');assert.equal(all(f.current,'article').length,0);
+    assert.equal(f.announcements.at(-1),languages[language].followRemoved);
+    assert.equal(all(f.current,'button').find(node=>node.textContent===languages[language].followRefresh).focused,true);
+    await confirm.click();assert.equal(f.calls.filter(call=>call.command==='remove_followed_page').length,2);f.controller.hide();
+  }
+});

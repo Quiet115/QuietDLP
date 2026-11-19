@@ -34,6 +34,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
             commands::followed_pages,
+            commands::remove_followed_page,
             commands::mark_follow_seen,
             commands::follow_page,
             commands::check_followed_page,

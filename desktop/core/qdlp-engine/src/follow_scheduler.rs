@@ -59,6 +59,12 @@ impl FollowScheduler {
         let proxy = settings.proxy();
         for page in pages {
             let id = &page.page.id;
+            if let Err(error) = self.store.get(id) {
+                if missing_page(&error) {
+                    continue;
+                }
+                return Err(error);
+            }
             if page.page.is_due(now) {
                 report.checked += 1;
                 if let Err(error) = self
@@ -66,13 +72,20 @@ impl FollowScheduler {
                     .check_with_probe(id, now, &self.probes, proxy.as_deref())
                     .await
                 {
+                    if missing_page(&error) {
+                        continue;
+                    }
                     report.failures.push(FollowFailure {
                         page_id: id.clone(),
                         key: crate::following::probe_failure_key(&error),
                     });
                 }
             }
-            let current = self.store.get(id)?;
+            let current = match self.store.get(id) {
+                Ok(current) => current,
+                Err(error) if missing_page(&error) => continue,
+                Err(error) => return Err(error),
+            };
             if current.page.auto && !current.page.pending.is_empty() {
                 match self.store.deliver_pending(id, &self.queue, settings) {
                     Ok(delivery) => {
@@ -90,6 +103,7 @@ impl FollowScheduler {
                             });
                         }
                     }
+                    Err(error) if missing_page(&error) => {}
                     Err(error) => report.failures.push(FollowFailure {
                         page_id: id.clone(),
                         key: crate::following::probe_failure_key(&error),
@@ -171,6 +185,9 @@ impl FollowScheduler {
         }
         Ok(Some(std::time::Duration::from_millis(delay as u64)))
     }
+}
+fn missing_page(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::NotFound && error.to_string() == "follow_not_found"
 }
 fn now_ms() -> io::Result<i64> {
     i64::try_from(

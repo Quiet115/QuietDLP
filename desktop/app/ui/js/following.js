@@ -1,6 +1,6 @@
 import {createFollowPending} from './follow-pending.js';
 export function createFollowing({el,button,label,select,t,getModes,getLanguage=()=> 'en',request,requestRender,announce=()=>{},schedule=setTimeout,unschedule=clearTimeout}){
-  let visible=false,view=null,generation=0,timer=null,refreshing=false,busy=false,loaded=false,error=null,notice=null;
+  let visible=false,view=null,generation=0,timer=null,refreshing=false,busy=false,loaded=false,error=null,notice=null,removing=null;
   let url='',mode='best_video',days='1',data={pages:[],service:{},network_wait:null},limit=50;
   const intervals=new Map(),qualities=new Map();
   const pending=createFollowPending({el,button,t,request,requestRender,onBack:id=>{if(visible){requestRender();view?.targets['review:'+id]?.focus();}}});
@@ -33,14 +33,15 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
         if(command==='follow_page'){url='';limit=Math.max(limit,data.pages.length+1);}
         if(command==='set_follow_interval'&&result.value)intervals.delete(args.id);
         if(command==='set_follow_quality'&&result.value)qualities.delete(args.id);
+        if(command==='remove_followed_page'){removing=null;intervals.delete(args.id);qualities.delete(args.id);}
         if(command==='release_follow_pending')notice=result.value?.warning??'followReleased';
       }
       announce(message(error??notice));
     }
     busy=false;
-    if(visible&&epoch===generation){requestRender();await refresh();if(visible&&epoch===generation)view?.targets[command==='follow_page'?'source':command+':'+args.id]?.focus({preventScroll:true});}
+    if(visible&&epoch===generation){requestRender();await refresh();if(visible&&epoch===generation)(view?.targets[command==='follow_page'?'source':command+':'+args.id]??view?.targets.refresh)?.focus({preventScroll:true});}
   }
-  function hide(){if(!visible)return;visible=false;view=null;generation++;pending.hide();if(timer){unschedule(timer);timer=null;}error=null;notice=null;}
+  function hide(){if(!visible)return;visible=false;view=null;generation++;pending.hide();if(timer){unschedule(timer);timer=null;}error=null;notice=null;removing=null;}
   function render(target){
     const first=!visible;visible=true;const current={targets:{}};view=current;
     if(pending.active()){pending.render(target);later();return;}
@@ -54,10 +55,12 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
     const form=el('form',{class:'follow-form','aria-busy':String(busy),onsubmit:event=>{event.preventDefault();return run(current,'follow_page',{url,mode,days:Number(days)},'followAdded');}},[
       label('followLink',source),label('followQuality',choices),label('followDays',interval),el('p',{text:t('followBaselineHelp')}),add,
     ]);
+    const refreshButton=button(t('followRefresh'),()=>refresh(),{id:'follow-refresh',disabled:busy||refreshing});
+    current.targets.refresh=refreshButton;
     const content=el('section',{class:'following-view'},[
       el('h1',{text:t('following')}),el('p',{text:t('followingHelp')}),form,
       el('p',{role:'alert',text:error?message(error):''}),el('p',{role:'status',text:notice?message(notice):''}),
-      button(t('followRefresh'),()=>refresh(),{id:'follow-refresh',disabled:busy||refreshing}),
+      refreshButton,
     ]);
     if(data.network_wait)content.append(el('p',{role:'status',text:message(data.network_wait)}));
     if(data.service?.error)content.append(el('p',{role:'alert',text:message(data.service.error)}));
@@ -79,6 +82,19 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
       const release=button(t('followRelease'),()=>run(current,'release_follow_pending',{id:page.id},'followReleased'),{disabled:busy||!page.pending_count,id:'follow-release-'+page.id});
       const review=button(t('followReviewPending'),()=>{if(current!==view||busy)return;return pending.open(page);},{disabled:busy||!page.pending_count,id:'follow-review-'+page.id});
       const markSeen=button(t('followMarkSeen'),()=>run(current,'mark_follow_seen',{id:page.id},'followSeenSaved'),{disabled:busy||!page.new_downloads,id:'follow-seen-'+page.id});
+      const remove=button(t('followRemove'),()=>{if(current!==view||busy)return;removing=page.id;requestRender();view?.targets['cancel-remove:'+page.id]?.focus();},{disabled:busy,id:'follow-remove-'+page.id});
+      current.targets['remove:'+page.id]=remove;
+      const removal=[];
+      if(removing===page.id){
+        const cancel=button(t('cancel'),()=>{if(current!==view||busy)return;removing=null;requestRender();view?.targets['remove:'+page.id]?.focus();},{disabled:busy});
+        current.targets['cancel-remove:'+page.id]=cancel;
+        current.targets['remove_followed_page:'+page.id]=cancel;
+        removal.push(el('section',{class:'follow-removal','aria-labelledby':'follow-remove-title-'+page.id},[
+          el('h3',{id:'follow-remove-title-'+page.id,text:t('followRemoveTitle').replace('{title}',page.title)}),
+          el('p',{text:t('followRemoveHelp').replace('{count}',page.pending_count)}),
+          el('div',{class:'actions'},[cancel,button(t('followRemoveConfirm'),()=>run(current,'remove_followed_page',{id:page.id},'followRemoved'),{disabled:busy})]),
+        ]));
+      }
       current.targets['review:'+page.id]=review;
       current.targets['check_followed_page:'+page.id]=check;
       current.targets['mark_follow_seen:'+page.id]=check;
@@ -102,6 +118,7 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
         ...(page.last_error?[el('p',{role:'alert',text:message(page.last_error)})]:[]),
         options,qualityForm,el('p',{text:t('followQualityHelp')}),el('div',{class:'actions'},[check,review,release]),
         el('div',{class:'follow-seen'},[markSeen,el('p',{text:t('followSeenHelp')})]),
+        remove,...removal,
       ]);
       content.append(row);
     }

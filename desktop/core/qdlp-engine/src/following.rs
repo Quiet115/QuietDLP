@@ -138,17 +138,21 @@ impl<'de> Deserialize<'de> for Record {
 #[serde(try_from = "WireBook")]
 struct Book {
     records: Vec<Record>,
+    retired: BTreeSet<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireBook {
     records: Vec<Record>,
+    #[serde(default)]
+    retired: BTreeSet<String>,
 }
 impl TryFrom<WireBook> for Book {
     type Error = io::Error;
     fn try_from(wire: WireBook) -> io::Result<Self> {
         let book = Self {
             records: wire.records,
+            retired: wire.retired,
         };
         book.validate()?;
         Ok(book)
@@ -156,9 +160,16 @@ impl TryFrom<WireBook> for Book {
 }
 impl Book {
     fn validate(&self) -> io::Result<()> {
+        if self
+            .retired
+            .iter()
+            .any(|id| !qdlp_core::follow::safe_id(id))
+        {
+            return Err(invalid());
+        }
         let mut ids = BTreeSet::new();
         for record in &self.records {
-            if !ids.insert(&record.page.id) {
+            if self.retired.contains(&record.page.id) || !ids.insert(&record.page.id) {
                 return Err(invalid());
             }
             record.validate()?;
@@ -197,6 +208,7 @@ pub struct FollowStore {
     book: Mutex<Book>,
     recovered: bool,
     changed: tokio::sync::watch::Sender<u64>,
+    handoff: Mutex<()>,
 }
 impl FollowStore {
     pub fn open(root: &Path) -> io::Result<Self> {
@@ -208,6 +220,7 @@ impl FollowStore {
             book: Mutex::new(loaded.map(|v| v.value).unwrap_or_default()),
             recovered,
             changed: tokio::sync::watch::channel(0).0,
+            handoff: Mutex::new(()),
         })
     }
     pub fn recovered_from_backup(&self) -> bool {
@@ -286,6 +299,9 @@ impl FollowStore {
         };
         record.validate()?;
         self.change(|book| {
+            if book.retired.contains(&record.page.id) {
+                return Err(io::Error::other("follow_id_retired"));
+            }
             if book.records.iter().any(|r| r.page.id == record.page.id) {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
@@ -295,6 +311,25 @@ impl FollowStore {
             let result = record.snapshot();
             book.records.push(record);
             Ok(result)
+        })
+        .map(|_| ())
+    }
+    /// After this commit no handoff may admit work under the retired receipt scope.
+    /// Existing queue entries and their files are independent and remain untouched.
+    pub fn remove(&self, id: &str) -> io::Result<()> {
+        let _handoff = self
+            .handoff
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?;
+        self.change(|book| {
+            let index = book
+                .records
+                .iter()
+                .position(|record| record.page.id == id)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "follow_not_found"))?;
+            let removed = book.records.remove(index);
+            book.retired.insert(removed.page.id.clone());
+            Ok(removed.snapshot())
         })
         .map(|_| ())
     }
@@ -379,6 +414,15 @@ impl FollowStore {
             .book
             .lock()
             .map_err(|_| io::Error::other("follow_lock_failed"))?
+            .retired
+            .contains(&page.id)
+        {
+            return Err(io::Error::other("follow_id_retired"));
+        }
+        if self
+            .book
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?
             .records
             .iter()
             .any(duplicate)
@@ -412,6 +456,9 @@ impl FollowStore {
         };
         record.validate()?;
         self.change(|book| {
+            if book.retired.contains(&record.page.id) {
+                return Err(io::Error::other("follow_id_retired"));
+            }
             if book.records.iter().any(|current| {
                 current.page.id == record.page.id || current.page.url == record.page.url
             }) {
@@ -433,15 +480,18 @@ impl FollowStore {
         if checked_at < 0 {
             return Err(invalid());
         }
+        let mut changes = self.subscribe_changes();
         let page = self.get(id)?.page;
         if page.engine == qdlp_core::follow::FollowEngine::Gallery {
             self.record_check_failure(id, checked_at, "follow_photo_engine_required")?;
             return Err(io::Error::other("follow_photo_engine_required"));
         }
-        let result = match probes
-            .inspect_with_proxy(&page.url, crate::probe::ProbeMode::Follow, proxy)
-            .await
-        {
+        let probing = tokio::select! {
+            biased;
+            error=self.wait_until_removed(id, &mut changes)=>return Err(error),
+            result=probes.inspect_with_proxy(&page.url, crate::probe::ProbeMode::Follow, proxy)=>result,
+        };
+        let result = match probing {
             Ok(result) => result,
             Err(error) => {
                 if error.to_string() == "probe_busy" {
@@ -460,6 +510,20 @@ impl FollowStore {
             return Err(io::Error::other("follow_source_limit"));
         }
         self.discover(id, &list.entries, checked_at)
+    }
+    async fn wait_until_removed(
+        &self,
+        id: &str,
+        changes: &mut tokio::sync::watch::Receiver<u64>,
+    ) -> io::Error {
+        loop {
+            if let Err(error) = self.get(id) {
+                return error;
+            }
+            if changes.changed().await.is_err() {
+                return io::Error::other("follow_store_unavailable");
+            }
+        }
     }
     fn record_check_failure(&self, id: &str, checked_at: i64, key: &'static str) -> io::Result<()> {
         self.change(|book| {
@@ -528,6 +592,10 @@ impl FollowStore {
         queue: &crate::queue::Queue,
         settings: &qdlp_core::settings::Settings,
     ) -> io::Result<FollowDelivery> {
+        let _handoff = self
+            .handoff
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?;
         let snapshot = self.get(id)?;
         if snapshot.page.engine == qdlp_core::follow::FollowEngine::Gallery {
             return Err(io::Error::other("follow_photo_engine_required"));
