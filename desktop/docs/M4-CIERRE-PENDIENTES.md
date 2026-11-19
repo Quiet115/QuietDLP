@@ -1,5 +1,9 @@
 # M4 · Lista de cierre del motor y la cola
 
+Control 2026-11-19 18:48 Bogotá. Los detalles del historial permiten copiar la ruta comprobada y seleccionar el archivo en el Explorador. El Explorador seleccionó el vídeo sintético en Windows. El adaptador simulado verificó la copia de ruta. Quedan el pegado real, abrir el archivo, la Papelera y las rutas largas o de red en el Explorador. [Prueba de selección](evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
+
+La exportación e importación de ajustes tienen pruebas en la ventana aislada. La confirmación guardó los ajustes y dejó la entrada histórica importada fuera de la cola. Sigue pendiente una restauración que agrupe de forma recuperable los ajustes, el historial y los seguidos. [Prueba del perfil](evidence/M6-EXPORTAR-PERFIL.md).
+
 Control 2026-11-19 12:32 Bogotá. B5 implementado y probado en la batería completa. Las direcciones locales escritas y las seleccionadas desde pendientes requieren confirmación antes de pasar al motor. En ventana aislada EN/ES se comprobó el aviso, teclado, cancelación y aceptación con el servidor de ensayo. Evidencia `M4-AVISO-ENLACES-LOCALES.md`.
 
 Control 2026-11-19 10:55 Bogotá. La comprobación automática de versiones del motor de descargas usa el arranque y la política de red de Windows. Ajustes visibles y persistidos tras reabrir una ventana aislada. Formato, Clippy, 529 pruebas, release e inspección PE correctos. Quedan el recorrido por teclado, una actualización desde una release real y el gestor del motor de galerías. Evidencia `M4-VERSIONES-MOTORES.md`.
