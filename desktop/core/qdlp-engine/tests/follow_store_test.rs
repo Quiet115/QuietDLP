@@ -32,6 +32,56 @@ fn listed(first: usize, count: usize) -> Vec<PlaylistEntry> {
         .collect()
 }
 #[test]
+fn changing_quality_keeps_pending_seen_counter_and_other_options_and_preserves_old_state_on_failure()
+ {
+    let root = common::directory("follow-quality-option");
+    let store = FollowStore::open(&root).unwrap();
+    store
+        .add(page(), &["https://example.test/baseline".into()])
+        .unwrap();
+    let entries = listed(0, 2);
+    store.discover("page-1", &entries, 1000).unwrap();
+    let before = store
+        .acknowledge_accepted("page-1", &[entries[0].url.clone()])
+        .unwrap();
+    let quality = Quality {
+        kind: qdlp_core::media::Kind::Audio,
+        height: 0,
+        audio_format: "mp3".into(),
+        audio_bitrate: 128,
+    };
+    let changed = store.set_quality("page-1", quality.clone()).unwrap();
+    assert_eq!(changed.page.quality, quality);
+    assert_eq!(changed.page.pending, before.page.pending);
+    assert_eq!(changed.seen_count, before.seen_count);
+    assert_eq!(changed.page.counter, 1);
+    assert_eq!(changed.page.auto, before.page.auto);
+    assert_eq!(changed.page.days, before.page.days);
+    assert_eq!(changed.page.last_check, before.page.last_check);
+    assert_eq!(
+        FollowStore::open(&root).unwrap().get("page-1").unwrap(),
+        changed
+    );
+    let bytes = fs::read(root.join("follows.json")).unwrap();
+    fs::rename(root.join("follows.bak"), root.join("held-backup")).unwrap();
+    fs::create_dir(root.join("follows.bak")).unwrap();
+    assert_eq!(store.set_quality("page-1", quality).unwrap(), changed);
+    assert!(store.set_quality("page-1", Quality::default()).is_err());
+    assert_eq!(store.get("page-1").unwrap(), changed);
+    assert_eq!(fs::read(root.join("follows.json")).unwrap(), bytes);
+    assert!(
+        store
+            .set_quality(
+                "page-1",
+                Quality {
+                    kind: qdlp_core::media::Kind::Photo,
+                    ..Default::default()
+                }
+            )
+            .is_err()
+    );
+}
+#[test]
 fn changing_automatic_mode_preserves_discoveries_seen_and_the_download_counter() {
     let root = common::directory("follow-automatic-option");
     let store = FollowStore::open(&root).unwrap();

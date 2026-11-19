@@ -306,6 +306,24 @@ impl FollowStore {
             Ok(record.snapshot())
         })
     }
+    pub fn set_quality(
+        &self,
+        id: &str,
+        quality: qdlp_core::media::Quality,
+    ) -> io::Result<FollowSnapshot> {
+        quality.arguments().map_err(|_| invalid())?;
+        if quality.kind == qdlp_core::media::Kind::Photo {
+            return Err(io::Error::other("follow_photo_engine_required"));
+        }
+        self.change(|book| {
+            let record = book.record_mut(id)?;
+            if record.page.engine != qdlp_core::follow::FollowEngine::YtDlp {
+                return Err(io::Error::other("follow_photo_engine_required"));
+            }
+            record.page.quality = quality;
+            Ok(record.snapshot())
+        })
+    }
     pub fn set_interval(&self, id: &str, days: f64) -> io::Result<FollowSnapshot> {
         self.change(|book| {
             let record = book.record_mut(id)?;

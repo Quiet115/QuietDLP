@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 19:42 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 19:52 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -24,6 +24,8 @@ Control M4 16:50: almacén de cookies importadas con DPAPI/AtomicStore, validaci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control M4 19:52: calidad de página seguida editable por preset y confirmación, conserva resto de estado y trabajos ya admitidos; fallo/no-op/reapertura/entrega y foco probados. -Shell 314 Rust/33 nativas/93 UI/16 herramientas/release/PE correctos. GUI ES: 1080p no se guarda al elegir, Tab+Enter confirma y foco vuelve al selector; 501 pendientes/contador/intervalo conservados, cola y sesiones sin cambios. docs/evidence/M4-CALIDAD-SEGUIDOS.md. M3 único cerrado (1 de 9), M4 principal. Siguiente: revisión paginada y selección de pendientes; siguen retirada/Nuevo/Gallery y resto de M4.
 
 Control M4 19:42: seguimiento conectado a alta con referencia inicial, listado resumido, revisión, automático/intervalo y entrega a cola. -Shell 312 Rust/33 nativas/92 UI/16 herramientas/release/PE correctos. GUI real ES: dos entradas iniciales no descargadas, tercera manual y cuarta automática terminan Done/SHA, revisión repetida sin duplicados e intervalo 0,5 persistido. Caso 505 entradas deja 501 pendientes con aviso visible; cierre/reapertura conserva 501, contador, bytes de almacenes y archivos. Ajuste de posición de lectura repetido en release a87ca429...f95fbe; app/servidor cerrados. docs/evidence/M4-CONTROLES-SEGUIMIENTO.md. M3 único cerrado (1 de 9), M4 principal; faltan calidad editable/retirada/selección/Nuevo, Gallery y otras fichas.
 

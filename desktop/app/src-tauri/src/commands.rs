@@ -154,6 +154,29 @@ pub async fn set_follow_automatic(
         .await
 }
 #[tauri::command]
+pub async fn set_follow_quality(
+    window: tauri::WebviewWindow,
+    id: String,
+    mode: String,
+    state: tauri::State<'_, Application>,
+) -> Result<crate::follow_controls::PageView, String> {
+    crate::access::require_main(&window)?;
+    let quality = qdlp_core::selection::mode_quality(&mode)
+        .flatten()
+        .ok_or("invalid_follow_request")?;
+    let state = state.ready()?;
+    state
+        .follow_worker
+        .while_open(async {
+            state
+                .follows
+                .set_quality(&id, quality)
+                .map(crate::follow_controls::PageView::from)
+                .map_err(crate::follow_controls::safe_error)
+        })
+        .await
+}
+#[tauri::command]
 pub async fn set_follow_interval(
     window: tauri::WebviewWindow,
     id: String,

@@ -80,3 +80,17 @@ test('only one visible-view timer polls and a hidden view cannot poll or show st
   await all(many.current,'button').find(node=>node.textContent===languages.en.followShowMore.replace('{count}',1)).click();
   assert.equal(all(many.current,'article').length,51);assert.equal(many.timers.length,1);many.controller.hide();
 });
+test('quality edits require explicit save, retain the failed draft and send only page id and preset',async()=>{
+  const f=fixture(async command=>command==='followed_pages'?{value:{pages:[page],service:{}}}:{error:'follow_action_failed'});
+  f.render();await settle();
+  const choice=all(f.current,'select').find(node=>node.id==='follow-quality-native-page');
+  assert.ok(choice,'existing pages have an editable quality');
+  choice.attributes.onchange({target:{value:'video_720'}});
+  assert.equal(f.calls.length,1);
+  await all(f.current,'form').find(node=>node.attributes.id==='follow-quality-form-native-page').attributes.onsubmit({preventDefault(){}});
+  assert.deepEqual(f.calls[1],{command:'set_follow_quality',args:{id:'native-page',mode:'video_720'}});
+  assert.equal(all(f.current,'select').find(node=>node.id==='follow-quality-native-page').value,'video_720');
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.follow_action_failed));
+  assert.equal(all(f.current,'select').find(node=>node.id==='follow-quality-native-page').focused,true);
+  f.controller.hide();
+});

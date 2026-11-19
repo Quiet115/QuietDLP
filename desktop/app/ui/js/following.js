@@ -1,7 +1,8 @@
 export function createFollowing({el,button,label,select,t,getModes,getLanguage=()=> 'en',request,requestRender,schedule=setTimeout,unschedule=clearTimeout}){
   let visible=false,view=null,generation=0,timer=null,refreshing=false,busy=false,loaded=false,error=null,notice=null;
   let url='',mode='best_video',days='1',data={pages:[],service:{},network_wait:null},limit=50;
-  const intervals=new Map();
+  const intervals=new Map(),qualities=new Map();
+  const matches=(a,b)=>a?.kind===b?.kind&&(a?.height??0)===(b?.height??0)&&(a?.audio_format??'m4a')===(b?.audio_format??'m4a')&&(a?.audio_bitrate??0)===(b?.audio_bitrate??0);
   const message=key=>{const text=t(key);return text&&text!==key?text:t('unknownError');};
   async function call(command,args){try{return await request(command,args)??{error:'unknownError'};}catch{return {error:'unknownError'};}}
   function later(){if(visible&&!timer)timer=schedule(()=>{timer=null;void refresh();},2000);}
@@ -29,18 +30,20 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
         notice=success;
         if(command==='follow_page'){url='';limit=Math.max(limit,data.pages.length+1);}
         if(command==='set_follow_interval'&&result.value)intervals.delete(args.id);
+        if(command==='set_follow_quality'&&result.value)qualities.delete(args.id);
         if(command==='release_follow_pending')notice=result.value?.warning??'followReleased';
       }
     }
     busy=false;
-    if(visible&&epoch===generation){requestRender();await refresh();}
+    if(visible&&epoch===generation){requestRender();await refresh();if(visible&&epoch===generation)view?.targets[command==='follow_page'?'source':command+':'+args.id]?.focus({preventScroll:true});}
   }
   function hide(){if(!visible)return;visible=false;view=null;generation++;if(timer){unschedule(timer);timer=null;}error=null;notice=null;}
   function render(target){
-    const first=!visible;visible=true;const current={};view=current;
+    const first=!visible;visible=true;const current={targets:{}};view=current;
     const modes=getModes().filter(option=>option.quality&&option.quality.kind!=='photo');
     if(!modes.some(option=>option.id===mode))mode=modes[0]?.id??'best_video';
     const source=el('input',{id:'follow-url',type:'url',value:url,maxlength:8192,disabled:busy,autocomplete:'off',spellcheck:'false',oninput:event=>{url=event.target.value;add.disabled=busy||!url.trim();}});
+    current.targets.source=source;
     const choices=select(modes.map(option=>[option.id,t(option.labelKey)]),mode,value=>mode=value);choices.disabled=busy;
     const interval=el('input',{id:'follow-days',type:'number',min:0.02,max:3650,step:0.01,value:days,disabled:busy,oninput:event=>days=event.target.value});
     const add=button(t(busy?'followWorking':'followAdd'),()=>{},{id:'follow-add',type:'submit',disabled:busy||!url.trim()||!modes.length});
@@ -61,6 +64,8 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
       input.id='follow-days-'+page.id;
       const automatic=el('input',{type:'checkbox',checked:page.automatic,disabled:busy,onchange:event=>run(current,'set_follow_automatic',{id:page.id,enabled:event.target.checked},'followOptionsSaved')});
       automatic.id='follow-auto-'+page.id;
+      current.targets['set_follow_automatic:'+page.id]=automatic;
+      current.targets['set_follow_interval:'+page.id]=input;
       const automaticLabel=el('label',{},[automatic,el('span',{text:t('followAutomatic')})]);
       const intervalLabel=el('label',{for:input.id,text:t('followDays')});
       const options=el('form',{class:'follow-options',onsubmit:event=>{event.preventDefault();return run(current,'set_follow_interval',{id:page.id,days:Number(intervals.get(page.id)??page.days)},'followOptionsSaved');}},[
@@ -68,14 +73,24 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
       ]);
       const check=button(t('followCheck'),()=>run(current,'check_followed_page',{id:page.id},'followChecked'),{disabled:busy,id:'follow-check-'+page.id});
       const release=button(t('followRelease'),()=>run(current,'release_follow_pending',{id:page.id},'followReleased'),{disabled:busy||!page.pending_count,id:'follow-release-'+page.id});
+      current.targets['check_followed_page:'+page.id]=check;
+      current.targets['release_follow_pending:'+page.id]=check;
+      const savedMode=modes.find(option=>matches(option.quality,page.quality));
+      const qualityChoice=select(modes.map(option=>[option.id,t(option.labelKey)]),qualities.get(page.id)??savedMode?.id??modes[0]?.id,value=>qualities.set(page.id,value));
+      qualityChoice.id='follow-quality-'+page.id;qualityChoice.disabled=busy;
+      current.targets['set_follow_quality:'+page.id]=qualityChoice;
+      const qualityForm=el('form',{id:'follow-quality-form-'+page.id,class:'follow-options',onsubmit:event=>{event.preventDefault();return run(current,'set_follow_quality',{id:page.id,mode:qualities.get(page.id)??savedMode?.id??modes[0]?.id},'followOptionsSaved');}},[
+        el('div',{},[el('label',{for:qualityChoice.id,text:t('followQuality')}),qualityChoice]),button(t('followSaveQuality'),()=>{},{type:'submit',disabled:busy||!modes.length}),
+      ]);
       const row=el('article',{class:'follow-page'},[
         el('h2',{text:page.title}),el('p',{text:page.url}),
+        el('p',{text:t('followCurrentQuality').replace('{quality}',t(savedMode?.labelKey??'followCustomQuality'))}),
         el('p',{text:t('followPendingCount').replace('{count}',page.pending_count)}),
         el('p',{text:t('followAcceptedCount').replace('{count}',page.counter)}),
         el('p',{text:page.last_check?t('followLastCheck').replace('{time}',new Date(page.last_check).toLocaleString(getLanguage())):t('followNotChecked')}),
         ...(page.overflow?[el('p',{role:'status',text:t('followOverflow')})]:[]),
         ...(page.last_error?[el('p',{role:'alert',text:message(page.last_error)})]:[]),
-        options,el('div',{class:'actions'},[check,release]),
+        options,qualityForm,el('p',{text:t('followQualityHelp')}),el('div',{class:'actions'},[check,release]),
       ]);
       content.append(row);
     }

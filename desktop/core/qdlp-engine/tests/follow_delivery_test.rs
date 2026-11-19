@@ -62,6 +62,75 @@ fn group_entries(first: usize, count: usize) -> Vec<GroupEntry> {
         .collect()
 }
 #[tokio::test]
+async fn a_quality_edit_affects_only_entries_not_previously_admitted_to_the_queue() {
+    let root = common::directory("follow-quality-delivery");
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    store.add(page(), &[]).unwrap();
+    store
+        .discover("subscription-1", &entries(0, 1), 1000)
+        .unwrap();
+    let first = store
+        .deliver_pending("subscription-1", &queue, &Settings::default())
+        .unwrap();
+    let original = queue
+        .items()
+        .into_iter()
+        .find(|item| item.id == first.ids[0])
+        .unwrap();
+    store
+        .discover("subscription-1", &entries(0, 2), 2000)
+        .unwrap();
+    let quality = Quality {
+        kind: qdlp_core::media::Kind::Audio,
+        height: 0,
+        audio_format: "mp3".into(),
+        audio_bitrate: 128,
+    };
+    store
+        .set_quality("subscription-1", quality.clone())
+        .unwrap();
+    let next = store
+        .deliver_pending("subscription-1", &queue, &Settings::default())
+        .unwrap();
+    assert_eq!(queue.items().len(), 2);
+    let unchanged = queue
+        .items()
+        .into_iter()
+        .find(|item| item.id == first.ids[0])
+        .unwrap();
+    let added = queue
+        .items()
+        .into_iter()
+        .find(|item| item.id == next.ids[0])
+        .unwrap();
+    assert_eq!(unchanged.quality, original.quality);
+    assert_eq!(unchanged.processing, original.processing);
+    assert_eq!(added.quality, quality);
+    assert_eq!(store.get("subscription-1").unwrap().page.counter, 2);
+    queue.shutdown_checked().await.unwrap();
+    let reopened = open_queue(&root);
+    assert_eq!(
+        reopened
+            .items()
+            .into_iter()
+            .find(|item| item.id == first.ids[0])
+            .unwrap()
+            .quality,
+        original.quality
+    );
+    assert_eq!(
+        reopened
+            .items()
+            .into_iter()
+            .find(|item| item.id == next.ids[0])
+            .unwrap()
+            .quality,
+        quality
+    );
+    reopened.shutdown_checked().await.unwrap();
+}
+#[tokio::test]
 async fn failed_follow_confirmation_is_reconciled_without_duplicate_jobs_after_reopen() {
     let root = common::directory("follow-handoff");
     let queue = open_queue(&root);

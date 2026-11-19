@@ -38,6 +38,7 @@ fn main() {
             commands::check_followed_page,
             commands::set_follow_automatic,
             commands::set_follow_interval,
+            commands::set_follow_quality,
             commands::release_follow_pending,
             commands::retry_shutdown,
             commands::pick_session_import,
