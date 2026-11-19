@@ -20,6 +20,7 @@ async fn main() -> io::Result<()> {
                 || args[3] == "music-defaults"
                 || args[3] == "video-options"
                 || args[3] == "group"
+                || args[3] == "parallel"
                 || args[3] == "playlist"
                 || args[3] == "speed"
                 || args[3] == "speed-unlimited"
@@ -42,7 +43,9 @@ async fn main() -> io::Result<()> {
     let music = args.get(3).is_some_and(|value| value == "music");
     let music_defaults = args.get(3).is_some_and(|value| value == "music-defaults");
     let filename = args.get(3).is_some_and(|value| value == "filename");
-    let group = args.get(3).is_some_and(|value| value == "group");
+    let parallel = args.get(3).is_some_and(|value| value == "parallel");
+    let group = parallel || args.get(3).is_some_and(|value| value == "group");
+    let group_size = if parallel { 5 } else { 3 };
     let proxy_mode = args.get(3).is_some_and(|value| value == "proxy");
     let fixture_proxy = if proxy_mode {
         let proxy = args[4]
@@ -120,7 +123,7 @@ async fn main() -> io::Result<()> {
             data.join("state"),
             data.join("outputs"),
             binaries[0].path().into(),
-            3,
+            group_size,
         )
     };
     let chapter_address = address.replace("/page.html", "/chapters.html");
@@ -193,11 +196,7 @@ async fn main() -> io::Result<()> {
             .collect()
     };
     let mut choices = if video_options || group || playlist_mode {
-        vec![
-            (Quality::default(), None),
-            (Quality::default(), None),
-            (Quality::default(), None),
-        ]
+        vec![(Quality::default(), None); group_size]
     } else {
         choices
     };
@@ -300,10 +299,9 @@ async fn main() -> io::Result<()> {
         }
         Ok::<_, io::Error>(())
     })
-    .await
-    .map_err(io::Error::other)?;
-    queue.shutdown().await;
-    result?;
+    .await;
+    queue.shutdown_checked().await?;
+    result.map_err(io::Error::other)??;
     let rows = queue.items();
     for row in &rows {
         if row.state != State::Done {
