@@ -37,3 +37,7 @@ Sebas pidió repetir la instalación y avisarle para desinstalar él dejando des
 ## Copia reinstalada para el segundo ensayo · 2026-11-19
 
 Sebas completó la reinstalación autorizada. Se identificó en ejecución la copia de `test-data/installed-m2-20261118` y se cotejaron sus archivos con el paquete fijo. El fixture externo conservaba los SHA de diez trabajos, ocho vídeos y los tres almacenes. Se le avisó que ya puede retirar esa copia dejando desmarcada la opción de borrar datos. En la última comprobación de las 11:25, `uninstall.exe` y la ventana de esa copia seguían presentes. Pendientes la retirada manual, el cotejo posterior y la revisión de Claude.
+
+## Muestra de reposo para M1/V2 · 12:43 Bogotá
+
+Se identificó la copia por la ruta exacta del binario instalado y se midieron el proceso principal y seis descendientes WebView2 durante 7,943 segundos. Los siete procesos conservaron identidad y fecha de inicio durante la muestra. CPU acumulada de 0,0156 segundos. Al finalizar, la suma de los conjuntos de trabajo fue 146280448 bytes (139,50 MiB) y la de memoria privada fue 174608384 bytes (166,52 MiB). Los conjuntos de trabajo pueden contar páginas compartidas varias veces. La memoria privada corresponde a memoria comprometida privada. La lectura se hizo sobre la copia preparada y no movió ni cerró su ventana. Quedan por medir el tiempo de apertura y el rendimiento bajo carga.
