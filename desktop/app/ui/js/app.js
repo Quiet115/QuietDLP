@@ -1,7 +1,7 @@
 import {createSiteRules} from './site-rules.js';
 import {createGroups} from './groups.js';
 import {createFeedback} from './feedback.js';
-import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions} from './model.js';
+import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,describeSettingsProfile} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
 import {createConversion} from './conversion.js';
@@ -21,7 +21,7 @@ import {qualityForLink,appliedRememberedQuality,downloadModesView,videoHeightFor
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
 let engineUpdate=null,engineUpdateEvents=0;
-let profileExportBusy=false;
+let profileBusy=null;
 let probeBusy=false,inspection=null,modeMenu=[],siteRules=[],sessionInfo={cookie_count:0,domains:[]};
 let trimEnabled=false,trimStart='0:00',trimEnd='';
 let coverEnabled=false,musicTags=false;
@@ -93,6 +93,9 @@ const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getIte
   append:dialog=>document.body.append(dialog),getStatus:()=>status.textContent,
   returnFocus:id=>(document.getElementById('row-'+id+'-details')??document.querySelector('main'))?.focus({preventScroll:true}),
 });
+const settingsProfilePrompt=createConfirmationPrompt({el,button:(...args)=>button(...args),t,
+  append:dialog=>document.body.append(dialog),returnFocus:()=>{},
+},'settings-profile',preview=>describeSettingsProfile(preview,t));
 async function copyPublishedPath(id){
   try{
     if(!invoke||typeof ClipboardItem!=='function'||typeof navigator.clipboard?.write!=='function')throw 'clipboardUnavailable';
@@ -106,18 +109,43 @@ async function copyPublishedPath(id){
   }
 }
 async function exportSettingsProfile(controlId){
-  if(profileExportBusy)return;
-  profileExportBusy=true;
+  if(profileBusy)return;
+  profileBusy='export';
   render();
   try{
     const saved=await action('export_settings_profile');
     if(saved===true)status.textContent=t('profileExportSaved');
   }finally{
-    profileExportBusy=false;
-    if(page==='settings'&&settingsPage==='backup'&&!query){
+    finishProfileAction(controlId);
+  }
+}
+function profileVisible(){return page==='settings'&&settingsPage==='backup'&&!query&&!shutdown.active();}
+function finishProfileAction(controlId){
+  profileBusy=null;
+  if(profileVisible()){
+    render();
+    if(document.activeElement===document.body)document.getElementById(controlId)?.focus({preventScroll:true});
+  }
+}
+async function importSettingsProfile(controlId){
+  if(profileBusy)return;
+  profileBusy='import';
+  render();
+  let preview;
+  try{
+    preview=await action('pick_settings_profile');
+    if(!preview||!profileVisible()||!await settingsProfilePrompt.ask(preview)||!profileVisible())return;
+    const applied=await action('confirm_settings_profile',{token:preview.token});
+    if(applied){
+      settings={...defaults,...applied.settings};
+      siteRules=applied.siteRules;
+      applyQualityDefaults();
       render();
-      if(document.activeElement===document.body)document.getElementById(controlId)?.focus({preventScroll:true});
+      status.textContent=t('profileApplied');
     }
+  }finally{
+    if(preview)await action('clear_settings_profile',{token:preview.token},true);
+    finishProfileAction(controlId);
   }
 }
 function renderSettingsProfile(target,item){
@@ -125,14 +153,19 @@ function renderSettingsProfile(target,item){
   target.append(
     el('h2',{class:'section-title',text:t(item.title)}),
     el('p',{id:'profile-export-help',text:t('profileExportHelp')}),
-    button(t(profileExportBusy?'profileExportSaving':'profileExportSettings'),()=>exportSettingsProfile(controlId),{
-      id:controlId,disabled:profileExportBusy,'aria-describedby':'profile-export-help',
-    }),
+    el('div',{class:'actions profile-actions'},[
+      button(t(profileBusy==='export'?'profileExportSaving':'profileExportSettings'),()=>exportSettingsProfile(controlId),{
+        id:controlId,disabled:!!profileBusy,'aria-describedby':'profile-export-help',
+      }),
+      button(t(profileBusy==='import'?'profileImportOpening':'profileImportSettings'),()=>importSettingsProfile('setting-profile_import'),{
+        id:'setting-profile_import',disabled:!!profileBusy,'aria-describedby':'profile-export-help',
+      }),
+    ]),
   );
 }
 const shutdown=createShutdown({el,button:(...args)=>button(...args),t,
   request:async()=>{if(!invoke)throw Error('unimplemented');await invoke('retry_shutdown');},
-  requestRender:()=>{jobDetails.close();duplicatePrompt.cancel();localAddressPrompt.cancel();render();},
+  requestRender:()=>{jobDetails.close();duplicatePrompt.cancel();localAddressPrompt.cancel();settingsProfilePrompt.cancel();render();},
 });
 function el(tag,attributes={},children=[]){const node=document.createElement(tag);for(const [key,value]of Object.entries(attributes)){if(key==='text')node.textContent=value;else if(key.startsWith('on'))node.addEventListener(key.slice(2),value);else if(key==='checked'||key==='disabled')node[key]=Boolean(value);else node.setAttribute(key,value);}for(const child of children)node.append(child);return node;}
 const button=(text,onClick,attributes={})=>el('button',{type:'button',text,onclick:onClick,...attributes});
@@ -363,7 +396,7 @@ async function download(){
 }
 function renderSettings(main){const results=el('div');const search=el('input',{class:'search',type:'search',placeholder:t('searchSettings'),'aria-label':t('searchSettings'),value:query,oninput:event=>{query=event.target.value;renderSettingsResults(results);}});const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];main.append(search,el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{settingsPage=key;query='';render();},{role:'tab','aria-selected':String(settingsPage===key)}))),results);renderSettingsResults(results);}
 function renderSettingsResults(target){filenamePreview?.cancel();filenamePreview=null;if(settingsPage!=='sessions'||query)sessionEditor.hide();target.replaceChildren();const registry=settingsRegistry(settings.advanced);if(!query&&settingsPage==='sessions')sessionEditor.render(target);if(query){const found=searchSettings(query,settings.advanced);if(!found.length)target.append(el('p',{text:t('noResults')}));for(const item of found){const title=t(item.title),pageTitle=t(item.page);target.append(button(title===pageTitle?title:title+' · '+pageTitle,()=>{settingsPage=item.page;query='';render();const control=document.querySelector('#setting-'+item.id);control?.scrollIntoView({block:'center'});control?.classList.add('highlight');setTimeout(()=>control?.classList.remove('highlight'),1800);}));}return;}
-  for(const item of registry.filter(item=>item.page===settingsPage)){if(item.kind==='sessionImport')continue;if(item.kind==='profileExport'){renderSettingsProfile(target,item);continue;}if(item.kind==='filename'){renderFilenameSetting(target,item);continue;}if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='sponsorMode')control=select(['off','remove','mark'].map(mode=>[mode,t('sponsor_'+mode)]),settings[item.id],value=>persist(item.id,value));else if(item.kind==='sponsorCategories'){control=el('select',{multiple:'',size:8,onchange:event=>{const codes=[...event.target.selectedOptions].map(option=>option.value);if(!codes.length){status.textContent=t('sponsorCategoriesRequired');for(const option of event.target.options)option.selected=settings[item.id].split(',').includes(option.value);return;}void persist(item.id,codes.join(','));}});for(const code of sponsorCategories){const option=el('option',{value:code,text:t('sponsorCategory_'+code)});option.selected=settings[item.id].split(',').includes(code);control.append(option);}}else if(item.kind==='proxy')control=el('input',{type:'url',value:settings[item.id],maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:e=>persist(item.id,e.target.value)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
+  for(const item of registry.filter(item=>item.page===settingsPage)){if(item.kind==='sessionImport'||item.kind==='profileImport')continue;if(item.kind==='profileExport'){renderSettingsProfile(target,item);continue;}if(item.kind==='filename'){renderFilenameSetting(target,item);continue;}if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='sponsorMode')control=select(['off','remove','mark'].map(mode=>[mode,t('sponsor_'+mode)]),settings[item.id],value=>persist(item.id,value));else if(item.kind==='sponsorCategories'){control=el('select',{multiple:'',size:8,onchange:event=>{const codes=[...event.target.selectedOptions].map(option=>option.value);if(!codes.length){status.textContent=t('sponsorCategoriesRequired');for(const option of event.target.options)option.selected=settings[item.id].split(',').includes(option.value);return;}void persist(item.id,codes.join(','));}});for(const code of sponsorCategories){const option=el('option',{value:code,text:t('sponsorCategory_'+code)});option.selected=settings[item.id].split(',').includes(code);control.append(option);}}else if(item.kind==='proxy')control=el('input',{type:'url',value:settings[item.id],maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:e=>persist(item.id,e.target.value)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
   if(settingsPage==='updates')target.append(el('p',{id:'engine-update-status',role:'status',text:engineUpdateMessage(engineUpdate,t)}));
   else if(settingsPage==='features')for(const key of ['featureDownload','featureZoom','featureFollowing','featureCookieImport','featureSafeExit','featureHistoryVisibility','featureHistoryPath','featureProfiles','featureSponsor','featureGlobalFilename','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy','featureEngineUpdates','featureLocalAddressConsent'])target.append(el('p',{text:t(key)}));
   else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));

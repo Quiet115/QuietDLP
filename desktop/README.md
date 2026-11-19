@@ -16,6 +16,7 @@ La versión 0.1.0 está en construcción. Hay un instalador de ensayo de unos 10
 - Recorte por tiempos, nombres personalizados, etiquetas musicales y portada. Subtítulos disponibles dentro de MP4/MKV y capítulos dentro del vídeo. Subtítulos y capítulos quedan desactivados al recortar porque usan los tiempos del vídeo completo.
 - Conversión de un archivo elegido mediante el selector de Windows, conservando el original. Tras cerrar la aplicación hace falta seleccionarlo otra vez para reanudar una conversión.
 - Preferencias, búsqueda de ajustes, seis paletas y recursos EN/ES. El inglés es el idioma inicial.
+- Perfil de ajustes portable en JSON de hasta 8 MB. La importación muestra una vista previa y requiere confirmación. El historial y las páginas seguidas quedan pendientes de conexión al perfil.
 - Espera de conexión y política de red medida, con reintentos de errores de conexión. Las conversiones locales pueden continuar durante esa espera.
 - Límite de transferencia por descarga nueva, guardado en KiB/s y desactivado por defecto. Cada trabajo conserva su valor al reanudar; no es un límite global de la cola ni una garantía para todos los transportes.
 - Proxy HTTP/HTTPS opcional para inspeccionar enlaces/listas y aceptar descargas o grupos nuevos, sin credenciales en la dirección. Vacío conserva la configuración de red del motor; no modifica Windows.

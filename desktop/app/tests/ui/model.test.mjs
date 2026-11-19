@@ -133,7 +133,7 @@ test('terminal and pause announcements are emitted once per transition',()=>{con
 test('inspected heights are bounded unique and descending',()=>{assert.deepEqual(availableVideoHeights({media:{heights:[720,1080,720,0,-1,Infinity,'2160',999999]}}),[1080,720]);assert.deepEqual(availableVideoHeights(null),[]);});
 test('editing the link cannot reuse an old inspection result',()=>{const inspected={url:'https://example.test/one',info:{media:{title:'One'}}};assert.equal(currentInspection(inspected,' https://example.test/one '),inspected.info);assert.equal(currentInspection(inspected,'https://example.test/two'),null);assert.equal(currentInspection(null,''),null);});
 test('backend error keys are understandable in both languages',()=>{const {friendlyKeys}=JSON.parse(readFileSync(new URL('../../../spec/vectors/errors.json',import.meta.url),'utf8'));for(const key of friendlyKeys){assert.ok(languages.en[key]);assert.ok(languages.es[key]);}});
-import {languages,REGISTRY,defaults,searchSettings,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes} from '../../ui/js/model.js';
+import {languages,REGISTRY,defaults,searchSettings,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes,describeSettingsProfile} from '../../ui/js/model.js';
 test('every visible resource key exists in both languages',()=>{assert.deepEqual(Object.keys(languages.en).sort(),Object.keys(languages.es).sort());});
 test('translated messages retain the same substitution fields',()=>{const fields=text=>[...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(match=>match[1]).sort();for(const key of Object.keys(languages.en))assert.deepEqual(fields(languages.en[key]),fields(languages.es[key]),key);});
 test('one registry has unique ids, valid tabs and translated labels',()=>{assert.equal(new Set(REGISTRY.map(x=>x.id)).size,REGISTRY.length);for(const x of REGISTRY){assert.ok(languages.en[x.title]);assert.ok(languages.es[x.page]);}});
@@ -146,6 +146,28 @@ test('settings profile is discoverable by its visible title in English and Spani
       assert.equal(selected?.kind,'profileExport');
       for(const language of ['en','es'])assert.equal(languages[language][selected.title],languages[language].backup);
     }
+  }
+});
+test('profile import search focuses its own action in either language and mode',()=>{
+  for(const advanced of [false,true]){
+    for(const query of ['import settings','importar ajustes','restaurar']){
+      const selected=searchSettings(query,advanced).find(item=>item.id==='profile_import');
+      assert.equal(selected?.page,'backup');
+      assert.equal(selected?.title,'profileImportSettings');
+    }
+  }
+});
+test('profile review describes changed settings and counts other content without applying it',()=>{
+  for(const strings of Object.values(languages)){
+    const translate=key=>strings[key];
+    const profile={groups:{appearance:2},history:31,follows:47,history_omitted:59};
+    const changes=describeSettingsProfile(profile,translate);
+    assert.equal(changes.confirm,'profileImportSettings');
+    assert.match(changes.details[0],new RegExp(strings.appearance+'.*2'));
+    assert.match(changes.details[1],/31.*47.*59/);
+    const unchanged=describeSettingsProfile({...profile,groups:{}},translate);
+    assert.equal(unchanged.confirm,null);
+    assert.equal(unchanged.details.length,1);
   }
 });
 test('theme follows validated system pair',()=>{assert.equal(effectivePalette({...defaults,follow_system_mode:true},true),'obsidian');assert.equal(effectivePalette({...defaults,follow_system_mode:true},false),'paper');assert.equal(effectivePalette({...defaults,follow_system_mode:true,palette_dark:'paper'},true),'obsidian');});

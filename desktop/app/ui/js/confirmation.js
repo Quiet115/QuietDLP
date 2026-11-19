@@ -13,13 +13,14 @@ export function createConfirmationPrompt({el,button,t,append,returnFocus,reportE
     cancel();
     const description=describe(request);
     return new Promise(resolve=>{
-      const cancelButton=button(t('cancel'),()=>finish(view,false));
-      const confirm=button(t(description.confirm),()=>finish(view,true),{class:'primary'});
+      const cancelButton=button(t(description.confirm?'cancel':'close'),()=>finish(view,false));
+      const confirm=description.confirm?button(t(description.confirm),()=>finish(view,true),{class:'primary'}):null;
       const dialog=el('dialog',{class:'confirmation-prompt','aria-labelledby':id+'-title','aria-describedby':id+'-help'},[
         el('h2',{id:id+'-title',text:t(description.title)}),
         ...(description.subject===undefined?[]:[el('p',{text:description.subject})]),
         el('p',{id:id+'-help',text:t(description.help)}),
-        el('div',{class:'actions'},[cancelButton,confirm]),
+        ...(description.details?.length?[el('ul',{},description.details.map(text=>el('li',{text})))]:[]),
+        el('div',{class:'actions'},confirm?[cancelButton,confirm]:[cancelButton]),
       ]);
       const view={dialog,resolve};
       active=view;

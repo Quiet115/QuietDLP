@@ -7,6 +7,7 @@ mod follow_controls;
 mod following;
 mod integrity;
 mod local;
+mod profiles;
 mod sessions;
 mod startup;
 use tauri::{Emitter, Manager};
@@ -79,6 +80,9 @@ fn main() {
             commands::cancel,
             commands::resume,
             commands::export_settings_profile,
+            commands::pick_settings_profile,
+            commands::confirm_settings_profile,
+            commands::clear_settings_profile,
             commands::save_settings
         ])
         .on_window_event(|window, event| {

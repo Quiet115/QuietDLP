@@ -1,3 +1,4 @@
+use crate::settings::{InvalidSettings, Settings};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
@@ -22,10 +23,10 @@ pub enum Group {
 }
 /// Same sections as Android, with Windows-only preferences placed explicitly.
 pub fn group_of(key: &str) -> Option<Group> {
-    if !schema().contains_key(key) {
-        return None;
-    }
-    Some(match key {
+    schema().contains_key(key).then(|| portable_group(key))
+}
+fn portable_group(key: &str) -> Group {
+    match key {
         "max_parallel" | "wifi_only" | "ask_multi" | "follow_wifi" | "win_metered"
         | "win_speed_kib" => Group::Queue,
         "site_rules" | "win_proxy" => Group::Sites,
@@ -38,7 +39,7 @@ pub fn group_of(key: &str) -> Option<Group> {
         "app_update_check" | "auto_update" => Group::Updates,
         "support_card" => Group::About,
         _ => Group::Downloads,
-    })
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Profile {
@@ -77,6 +78,22 @@ fn settings(values: &Map<String, Value>) -> Map<String, Value> {
         .collect()
 }
 impl Profile {
+    /// Apply desktop defaults to unlisted preferences and validate the final state.
+    pub fn prepare_settings(&self, current: &Settings) -> Result<Settings, InvalidSettings> {
+        Settings::from_value(Value::Object(self.restored_settings(current.values())))
+    }
+
+    /// Compare materialized desktop preferences so implicit defaults are counted correctly.
+    pub fn prepared_changes(current: &Settings, next: &Settings) -> BTreeMap<Group, usize> {
+        let mut changes = BTreeMap::new();
+        for key in schema().keys() {
+            if current.values().get(key) != next.values().get(key) {
+                *changes.entry(portable_group(key)).or_default() += 1;
+            }
+        }
+        changes
+    }
+
     /// Count omitted preferences as resets, including implicit English, so the
     /// preview describes exactly the portable replacement that will be staged.
     pub fn settings_changes(&self, current: &Map<String, Value>) -> BTreeMap<Group, usize> {

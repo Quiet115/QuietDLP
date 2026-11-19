@@ -1,9 +1,21 @@
-# M6 · Exportar el perfil de ajustes
+# M6 · Perfil de ajustes
 
-2026-11-19. Ajustes → Perfil de ajustes ofrece «Exportar ajustes» en EN/ES. El título de la tarjeta procede del mismo registro que usa el buscador. Los resultados de perfil, profile, exportar y export llevan a esa pestaña en Simple y Avanzado. El control y la ayuda usan los componentes y temas de la app.
+## Exportar
 
-El selector nativo elige una ruta para un archivo JSON nuevo. El comando solo recibe la solicitud y la ventana principal autoriza el selector. El motor toma una copia de los ajustes validados antes de abrir el selector y aplica el formato portable 1 con los campos allowlist existentes. El flujo de esta ficha contiene ajustes. Historial, seguidos y almacenes de sesiones no intervienen. La escritura usa un temporal sincronizado en el directorio elegido y lo mueve sin sustituir el destino. Ante una colisión, conserva el archivo que ya existía y pide otro nombre. La cancelación del selector no escribe un perfil.
+2026-11-19. En Ajustes → Perfil de ajustes puedes guardar tus preferencias en un JSON. Buscar «perfil», «profile», «exportar» o «export» lleva al mismo apartado en Simple y Avanzado, en español e inglés.
 
-La prueba de almacenamiento volvió a abrir el JSON portable y comprobó idioma, concurrencia e interruptor de actualizaciones. También comprobó que el identificador sintético de sitio y la carpeta del equipo quedaban fuera y que un segundo guardado y la extensión inválida preservaban los dos archivos existentes. La regresión de búsqueda falló con la tarjeta ausente del registro y pasó tras incorporarla. La auditoría de inventario y referencias verificó 45 archivos, 320 casos, 94 portados, 218 adaptados y ocho no aplicables. Log `spikes/evidence/m7-android-case-inventory-final-20261119.log`. Siguen pendientes la importación, la confirmación de cambios y la restauración conjunta con historial y seguidos.
+La app toma una copia de los ajustes validados al abrir el selector de Windows. Exporta solo los campos admitidos por el formato portable 1. Sincroniza un archivo temporal en la carpeta elegida antes de moverlo al destino. Si ya hay un archivo con ese nombre, lo conserva y pide otro. Cancelar el selector descarta la exportación.
 
-En Windows, la copia aislada en español abrió «Guardar perfil de ajustes», guardó `test-data/local-consent-gui-20261119/profile-export-proof-20261119.json` y anunció «Perfil de ajustes guardado». El archivo tiene formato 1, identifica Windows y contiene 25 claves que figuran en el esquema portable. Idioma y comprobación automática del motor coinciden con los valores del fixture. SHA-256 `c2a9e64b5a8d81449aeb8719ff8279c0952e71f71e78425433d359767c2f675e`. Pasaron 541 pruebas de la batería completa, formato, Clippy, compilación release e inspección PE. El ajuste posterior a la etiqueta repetida del buscador pasó sus pruebas de interfaz. Falta verificar en ventana real la cancelación y la etiqueta en una compilación nueva.
+La prueba de almacenamiento reabrió el JSON y cotejó el idioma, el límite de descargas simultáneas y el ajuste de actualizaciones. Verificó que el identificador sintético del sitio y la carpeta local quedaban fuera. Un segundo guardado y la elección de una extensión inválida preservaron los dos archivos existentes. La prueba de búsqueda falló antes de añadir el apartado al registro y pasó después.
+
+La copia aislada en español guardó `test-data/local-consent-gui-20261119/profile-export-proof-20261119.json` y anunció «Perfil de ajustes guardado». El archivo usa el formato 1, identifica Windows y contiene 25 claves admitidas. Cotejé el idioma y la comprobación automática del motor con los datos de prueba. Su SHA-256 es `c2a9e64b5a8d81449aeb8719ff8279c0952e71f71e78425433d359767c2f675e`.
+
+Pasaron 541 pruebas, formato, Clippy, compilación release e inspección PE. Corregí después la etiqueta duplicada en el buscador y pasaron las pruebas de interfaz. Quedan la comprobación de esa etiqueta en Windows y la cancelación desde el selector real.
+
+## Importar ajustes
+
+«Importar ajustes» acepta JSON de hasta 8 MB. La vista previa cuenta los cambios por sección y calcula los valores predeterminados para los ajustes que faltan. Si el archivo tiene historial o páginas seguidas, el diálogo cuenta esas entradas. La restauración conjunta sigue pendiente.
+
+Las pruebas con almacenes aislados comprobaron que la vista previa deja el disco intacto y que la app aplica el contenido revisado aunque luego se sustituya el archivo. Cancelar descarta los cambios y un ajuste modificado durante la revisión obliga a abrir el perfil otra vez. Un fallo de escritura conserva los ajustes anteriores. También probé el archivo dañado, el UTF-8 inválido, la versión futura, el archivo ausente y el límite de tamaño. La búsqueda y los recuentos del diálogo pasaron en ambos idiomas.
+
+Pasaron 546 pruebas automatizadas, formato y Clippy. El binario compilado pasó la inspección PE como x64 con manifiesto `asInvoker` y rutas largas. Windows denegó a Cargo la sustitución de `target/release/quietdlp-desktop.exe` mientras seguía abierta la copia anterior. El ejecutable de compilación tiene 21828608 bytes y SHA-256 `55c53725ba92b7ca795b11134ac30da59c5d817b658f2911c90859305feef092`. Queda probar la importación en la ventana de Windows. Log `spikes/evidence/m6-settings-profile-import-final.log`.

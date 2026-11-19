@@ -201,6 +201,7 @@ export const palettes={
 export const REGISTRY=[
   {id:'session_import',page:'sessions',title:'importCookies',kind:'sessionImport',keywords:'cookies session import login account sesiones importar cuenta acceso'},
   {id:'profile_export',page:'backup',title:'backup',kind:'profileExport',keywords:'export exportar save guardar preferences preferencias json copia'},
+  {id:'profile_import',page:'backup',title:'profileImportSettings',kind:'profileImport',keywords:'import importar restore restaurar json'},
   {id:'sponsor_mode',page:'downloads',title:'sponsorMode',help:'sponsorHelp',kind:'sponsorMode',advanced:true,keywords:'SponsorBlock sponsor remove mark segments patrocinio publicidad segmentos capitulos'},
   {id:'sponsor_cats',page:'downloads',title:'sponsorCategories',help:'sponsorCategoriesHelp',kind:'sponsorCategories',advanced:true,keywords:'SponsorBlock categories segments categorias segmentos intro outro'},
   {id:'name_template',page:'downloads',title:'globalFilename',help:'globalFilenameHelp',kind:'filename',advanced:true,keywords:'file names filename pattern template nombres archivos plantilla'},
@@ -227,6 +228,19 @@ export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').rep
 export function searchEntries(query,entries){const words=normalize(query).trim().split(/\s+/).filter(Boolean);if(!words.length)return [];return entries.map(entry=>{const title=normalize(entry.titles.join(' ')),all=title+' '+normalize(entry.keywords.join(' '));return {entry,matches:words.every(word=>all.includes(word)),score:words.every(word=>title.includes(word))?0:1};}).filter(item=>item.matches).sort((a,b)=>a.score-b.score).map(item=>item.entry);}
 export function settingsRegistry(advanced=false){return REGISTRY.filter(item=>!item.advanced||advanced===true);}
 export function searchSettings(query,advanced=false){const registry=settingsRegistry(advanced);const entries=registry.map(item=>({id:item.id,titles:[en[item.title],es[item.title],en[item.page],es[item.page]],keywords:[item.keywords]}));return searchEntries(query,entries).map(entry=>registry.find(item=>item.id===entry.id));}
+export function describeSettingsProfile(preview,t){
+  const labels={downloads:'downloads',queue:'network',sites:'sites',advanced:'profileGroupAdvanced',appearance:'appearance',language:'language',updates:'updates',about:'about'};
+  const details=[];
+  for(const [group,label] of Object.entries(labels)){
+    const count=preview.groups[group];
+    if(count)details.push(t('profileChanges').replace('{section}',t(label)).replace('{count}',count));
+  }
+  const hasChanges=details.length>0;
+  if(preview.history||preview.follows||preview.history_omitted){
+    details.push(t('profileOtherData').replace('{history}',preview.history).replace('{follows}',preview.follows).replace('{omitted}',preview.history_omitted));
+  }
+  return {title:'profileReview',help:hasChanges?'profileReviewHelp':'profileNoChanges',details,confirm:hasChanges?'profileImportSettings':null};
+}
 export function effectivePalette(settings,systemDark){
   const fallback=systemDark?'obsidian':'paper';
   if(!settings.follow_system_mode)return palettes[settings.palette]?settings.palette:'obsidian';

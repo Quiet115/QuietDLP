@@ -17,6 +17,7 @@ struct Services {
     probes: qdlp_engine::probe::ProbeService,
     settings: Mutex<Settings>,
     settings_store: AtomicStore,
+    profile_imports: crate::profiles::PendingImports,
     recovered_settings: bool,
     local: crate::local::Selections,
     integrity: std::sync::Arc<crate::integrity::Bundle>,
@@ -989,6 +990,98 @@ pub async fn export_settings_profile(
     Ok(true)
 }
 #[tauri::command]
+pub async fn pick_settings_profile(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<Option<crate::profiles::Preview>, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let _picking = state.local.begin_pick()?;
+    state.profile_imports.clear(None)?;
+    let title = if state
+        .settings
+        .lock()
+        .map_err(|_| "profile_import_unavailable")?
+        .values()["language"]
+        == "es"
+    {
+        "Abrir perfil de ajustes"
+    } else {
+        "Open settings profile"
+    };
+    let (send, receive) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(title)
+        .add_filter("JSON", &["json"])
+        .pick_file(move |file| {
+            let _ = send.send(file);
+        });
+    let Some(file) = receive.await.map_err(|_| "profile_import_unavailable")? else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|_| "profile_import_unavailable")?;
+    let profile =
+        tauri::async_runtime::spawn_blocking(move || crate::profiles::read_selected(&path))
+            .await
+            .map_err(|_| "profile_import_unavailable")??;
+    let current = state
+        .settings
+        .lock()
+        .map_err(|_| "profile_import_unavailable")?;
+    Ok(Some(state.profile_imports.review(profile, &current)?))
+}
+
+#[derive(serde::Serialize)]
+pub struct AppliedSettingsProfile {
+    settings: Settings,
+    #[serde(rename = "siteRules")]
+    site_rules: Vec<qdlp_core::selection::SiteRule>,
+}
+
+#[tauri::command]
+pub fn confirm_settings_profile(
+    window: tauri::WebviewWindow,
+    token: String,
+    state: tauri::State<'_, Application>,
+) -> Result<AppliedSettingsProfile, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let _picking = state.local.begin_pick()?;
+    let mut current = state
+        .settings
+        .lock()
+        .map_err(|_| "profile_import_unavailable")?;
+    let next = state.profile_imports.apply(&token, &current, |next| {
+        state
+            .settings_store
+            .save(next)
+            .map_err(|_| "settings_save_failed")
+    })?;
+    let site_rules = next.site_rules();
+    if next.values() != current.values() {
+        update_runtime_settings(state, &next);
+        *current = next;
+    }
+    Ok(AppliedSettingsProfile {
+        settings: current.clone(),
+        site_rules,
+    })
+}
+
+#[tauri::command]
+pub fn clear_settings_profile(
+    window: tauri::WebviewWindow,
+    token: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    Ok(state.ready()?.profile_imports.clear(Some(&token))?)
+}
+
+#[tauri::command]
 pub fn save_settings(
     window: tauri::WebviewWindow,
     values: serde_json::Value,
@@ -1002,13 +1095,16 @@ pub fn save_settings(
         .settings_store
         .save(&next)
         .map_err(|_| "settings_save_failed".to_owned())?;
+    update_runtime_settings(state, &next);
+    *current = next;
+    Ok(())
+}
+fn update_runtime_settings(state: &Services, next: &Settings) {
     state.queue.set_parallel(next.max_parallel());
     state
         .queue
         .set_avoid_metered(next.values()["win_metered"] == true);
     state.follow_worker.update_settings(next.clone());
-    *current = next;
-    Ok(())
 }
 fn open_services(
     state_root: PathBuf,
@@ -1063,6 +1159,7 @@ fn open_services(
         probes,
         settings: Mutex::new(settings),
         settings_store,
+        profile_imports: crate::profiles::PendingImports::default(),
         recovered_settings,
         local: crate::local::Selections::default(),
         integrity: std::sync::Arc::new(crate::integrity::Bundle::new(engines)),

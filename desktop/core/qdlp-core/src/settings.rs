@@ -210,7 +210,7 @@ impl Settings {
         quality.arguments().map_err(|_| InvalidSettings)?;
         self.updated(&json!({"last_kind":if quality.kind==Kind::Audio {"AUDIO"} else {"VIDEO"},"last_height":quality.height,"last_audio_format":quality.audio_format,"last_audio_bitrate":quality.audio_bitrate})).map(Some)
     }
-    fn from_value(value: Value) -> Result<Self, InvalidSettings> {
+    pub(crate) fn from_value(value: Value) -> Result<Self, InvalidSettings> {
         let Value::Object(mut values) = value else {
             return Err(InvalidSettings);
         };
