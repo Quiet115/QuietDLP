@@ -55,6 +55,7 @@ const sessionEditor=createSessions({el,button:(...args)=>button(...args),t,
   requestRender:()=>{if(page==='settings'&&settingsPage==='sessions'&&!query&&!shutdown.active())render();},
 });
 const followingView=createFollowing({el,button:(...args)=>button(...args),label,select,t,getModes:()=>modeMenu,getLanguage:()=>settings.language,
+  announce:text=>status.textContent=text,
   request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke(command,args)};}catch(error){return {error:String(error)};}},
   requestRender:()=>{if(page==='following'&&!shutdown.active()){const top=document.querySelector('main')?.scrollTop??0;render();const main=document.querySelector('main');if(main)main.scrollTop=top;}},
 });

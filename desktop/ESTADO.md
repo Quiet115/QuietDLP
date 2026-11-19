@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 20:10 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 21:05 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 21:05: marca Nuevo persistida para admisiones seguidas, total por unión sin duplicar recibos pendientes y acción explícita por página con un guardado. -Shell 318 Rust/33 nativas/100 UI/16 herramientas correcto; anuncio final repetido con 100 UI/sintaxis/release/PE. GUI ES: una descarga nueva Done; fallo real de backup conserva bytes/marca y avisa en pie visible; restaurar/reintentar deja 499 pendientes, cero sin marcar y contador cuatro. Reapertura conserva valores, siete filas y cinco vídeos/SHA intactos. docs/evidence/M4-NUEVO-SEGUIDOS.md. M4 abierto; faltan marca por fila/navegación, retirada segura y resto del motor. Reanudación única de 20:31:58 ya consumida; trabajo retomado.
 
 - Control M4 20:10: pendientes paginados (100) y selección explícita (hasta 1.000), validada contra el almacén, en orden de fuente; resto intacto, reintento idempotente. -Shell 316 Rust/33 nativas/98 UI/16 herramientas correcto; ajustes finales de foco/aviso pasaron 99 UI/sintaxis/release/PE. GUI ES: seleccionar una de 501, paginar y volver por teclado sin guardar; confirmar crea solo un Done a 1080p/SHA idéntico, deja 500 pendientes, contador tres y resto de archivos intactos. Cierre sin reescribir almacenes; servidor/instancia cerrados. docs/evidence/M4-SELECCION-PENDIENTES.md. M3 único cerrado (1 de 9), M4 principal; siguiente Nuevo de descargas seguidas, retirada segura y resto del motor.
 

@@ -18,11 +18,27 @@ pub struct PageView {
     last_error: Option<String>,
     counter: i32,
     pending_count: usize,
+    new_downloads: usize,
+    new_count: usize,
     overflow: bool,
 }
 impl From<FollowSnapshot> for PageView {
     fn from(snapshot: FollowSnapshot) -> Self {
+        Self::with_new_downloads(snapshot, &Default::default())
+    }
+}
+impl PageView {
+    pub fn with_new_downloads(
+        snapshot: FollowSnapshot,
+        accepted: &std::collections::BTreeSet<String>,
+    ) -> Self {
         let page = snapshot.page;
+        let new_count = {
+            let mut urls: std::collections::BTreeSet<_> =
+                page.pending.iter().map(|entry| &entry.url).collect();
+            urls.extend(accepted.iter());
+            urls.len()
+        };
         Self {
             id: page.id,
             url: page.url,
@@ -36,15 +52,26 @@ impl From<FollowSnapshot> for PageView {
                 .map(|key| safe_error(std::io::Error::other(key))),
             counter: page.counter,
             pending_count: page.pending.len(),
+            new_downloads: accepted.len(),
+            new_count,
             overflow: snapshot.overflow,
         }
     }
 }
-pub fn pages(store: &FollowStore) -> Result<Vec<PageView>, String> {
-    store
-        .snapshot()
-        .map(|pages| pages.into_iter().map(PageView::from).collect())
-        .map_err(safe_error)
+pub fn pages(
+    store: &FollowStore,
+    queue: &qdlp_engine::queue::Queue,
+) -> Result<Vec<PageView>, String> {
+    let snapshots = store.snapshot().map_err(safe_error)?;
+    let new = queue.follow_new_entries().map_err(safe_error)?;
+    Ok(snapshots
+        .into_iter()
+        .map(|page| {
+            let empty = Default::default();
+            let accepted = new.get(&page.page.id).unwrap_or(&empty);
+            PageView::with_new_downloads(page, accepted)
+        })
+        .collect())
 }
 pub fn safe_error(error: impl std::fmt::Display) -> String {
     let key = error.to_string();
@@ -189,16 +216,26 @@ mod tests {
                 })
                 .collect(),
         };
-        let value = serde_json::to_value(PageView::from(qdlp_engine::following::FollowSnapshot {
-            page,
-            seen_count: 10,
-            overflow: true,
-        }))
+        let value = serde_json::to_value(PageView::with_new_downloads(
+            qdlp_engine::following::FollowSnapshot {
+                page,
+                seen_count: 10,
+                overflow: true,
+            },
+            &[
+                "https://example.invalid/private/0".into(),
+                "https://example.invalid/already-queued".into(),
+            ]
+            .into_iter()
+            .collect(),
+        ))
         .unwrap();
         assert_eq!(value["pending_count"], 501);
         assert_eq!(value["counter"], 7);
         assert_eq!(value["overflow"], true);
         assert_eq!(value["quality"]["kind"], "video");
+        assert_eq!(value["new_downloads"], 2);
+        assert_eq!(value["new_count"], 502);
         assert!(!value.to_string().contains("private"));
         assert_eq!(value["last_error"], serde_json::Value::Null);
         assert_eq!(

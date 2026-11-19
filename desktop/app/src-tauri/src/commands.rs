@@ -56,11 +56,33 @@ pub fn followed_pages(
 ) -> Result<serde_json::Value, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
-    let pages = crate::follow_controls::pages(&state.follows)?;
+    let pages = crate::follow_controls::pages(&state.follows, &state.queue)?;
     let settings = state.settings.lock().map_err(|_| "follow_action_failed")?;
     Ok(
         serde_json::json!({"pages":pages,"service":state.follow_worker.snapshot(),"network_wait":state.follow_worker.network_wait(&settings)}),
     )
+}
+#[tauri::command]
+pub async fn mark_follow_seen(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<usize, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    state
+        .follow_worker
+        .while_open(async {
+            state
+                .follows
+                .get(&id)
+                .map_err(crate::follow_controls::safe_error)?;
+            state
+                .queue
+                .mark_follow_seen(&id)
+                .map_err(crate::follow_controls::safe_error)
+        })
+        .await
 }
 #[tauri::command]
 pub async fn follow_page(

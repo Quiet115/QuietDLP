@@ -1,5 +1,5 @@
 import {createFollowPending} from './follow-pending.js';
-export function createFollowing({el,button,label,select,t,getModes,getLanguage=()=> 'en',request,requestRender,schedule=setTimeout,unschedule=clearTimeout}){
+export function createFollowing({el,button,label,select,t,getModes,getLanguage=()=> 'en',request,requestRender,announce=()=>{},schedule=setTimeout,unschedule=clearTimeout}){
   let visible=false,view=null,generation=0,timer=null,refreshing=false,busy=false,loaded=false,error=null,notice=null;
   let url='',mode='best_video',days='1',data={pages:[],service:{},network_wait:null},limit=50;
   const intervals=new Map(),qualities=new Map();
@@ -35,6 +35,7 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
         if(command==='set_follow_quality'&&result.value)qualities.delete(args.id);
         if(command==='release_follow_pending')notice=result.value?.warning??'followReleased';
       }
+      announce(message(error??notice));
     }
     busy=false;
     if(visible&&epoch===generation){requestRender();await refresh();if(visible&&epoch===generation)view?.targets[command==='follow_page'?'source':command+':'+args.id]?.focus({preventScroll:true});}
@@ -77,8 +78,10 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
       const check=button(t('followCheck'),()=>run(current,'check_followed_page',{id:page.id},'followChecked'),{disabled:busy,id:'follow-check-'+page.id});
       const release=button(t('followRelease'),()=>run(current,'release_follow_pending',{id:page.id},'followReleased'),{disabled:busy||!page.pending_count,id:'follow-release-'+page.id});
       const review=button(t('followReviewPending'),()=>{if(current!==view||busy)return;return pending.open(page);},{disabled:busy||!page.pending_count,id:'follow-review-'+page.id});
+      const markSeen=button(t('followMarkSeen'),()=>run(current,'mark_follow_seen',{id:page.id},'followSeenSaved'),{disabled:busy||!page.new_downloads,id:'follow-seen-'+page.id});
       current.targets['review:'+page.id]=review;
       current.targets['check_followed_page:'+page.id]=check;
+      current.targets['mark_follow_seen:'+page.id]=check;
       current.targets['release_follow_pending:'+page.id]=check;
       const savedMode=modes.find(option=>matches(option.quality,page.quality));
       const qualityChoice=select(modes.map(option=>[option.id,t(option.labelKey)]),qualities.get(page.id)??savedMode?.id??modes[0]?.id,value=>qualities.set(page.id,value));
@@ -90,12 +93,15 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
       const row=el('article',{class:'follow-page'},[
         el('h2',{text:page.title}),el('p',{text:page.url}),
         el('p',{text:t('followCurrentQuality').replace('{quality}',t(savedMode?.labelKey??'followCustomQuality'))}),
+        el('p',{class:'follow-new-count',role:'status',text:t('followNewCount').replace('{count}',page.new_count??page.pending_count+(page.new_downloads??0))}),
         el('p',{text:t('followPendingCount').replace('{count}',page.pending_count)}),
+        el('p',{text:t('followUnseenDownloads').replace('{count}',page.new_downloads??0)}),
         el('p',{text:t('followAcceptedCount').replace('{count}',page.counter)}),
         el('p',{text:page.last_check?t('followLastCheck').replace('{time}',new Date(page.last_check).toLocaleString(getLanguage())):t('followNotChecked')}),
         ...(page.overflow?[el('p',{role:'status',text:t('followOverflow')})]:[]),
         ...(page.last_error?[el('p',{role:'alert',text:message(page.last_error)})]:[]),
         options,qualityForm,el('p',{text:t('followQualityHelp')}),el('div',{class:'actions'},[check,review,release]),
+        el('div',{class:'follow-seen'},[markSeen,el('p',{text:t('followSeenHelp')})]),
       ]);
       content.append(row);
     }

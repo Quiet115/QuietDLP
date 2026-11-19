@@ -53,6 +53,8 @@ pub enum Job {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Download {
     #[serde(default)]
+    pub fresh: bool,
+    #[serde(default)]
     pub follow_id: Option<String>,
     #[serde(default)]
     pub history_hidden: bool,
@@ -325,6 +327,62 @@ impl Queue {
     pub fn items(&self) -> Vec<Download> {
         self.snapshot().items
     }
+    pub fn follow_new_entries(
+        &self,
+    ) -> io::Result<std::collections::BTreeMap<String, std::collections::BTreeSet<String>>> {
+        let items = self
+            .0
+            .items
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        let mut entries =
+            std::collections::BTreeMap::<String, std::collections::BTreeSet<String>>::new();
+        for item in items.iter().filter(|item| item.fresh) {
+            if let Some(id) = &item.follow_id {
+                entries
+                    .entry(id.clone())
+                    .or_default()
+                    .insert(item.url.clone());
+            }
+        }
+        Ok(entries)
+    }
+    /// Save the whole page's read markers once, before publishing any changed row.
+    pub fn mark_follow_seen(&self, id: &str) -> io::Result<usize> {
+        if !qdlp_core::follow::safe_id(id) {
+            return Err(io::Error::other("invalid_follow_request"));
+        }
+        if self.0.stopping.load(Ordering::Acquire) {
+            return Err(io::Error::other("queue_stopping"));
+        }
+        let mut current = self
+            .0
+            .items
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        let mut next = current.clone();
+        let mut changed = Vec::new();
+        for item in &mut next {
+            if item.fresh && item.follow_id.as_deref() == Some(id) {
+                item.fresh = false;
+                changed.push(item.clone());
+            }
+        }
+        if changed.is_empty() {
+            return Ok(0);
+        }
+        self.0
+            .store
+            .save(&next)
+            .map_err(|_| io::Error::other("history_save_failed"))?;
+        *current = next;
+        let count = changed.len();
+        for item in changed {
+            let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
+            let _ = self.0.events.send(QueueChange { sequence, item });
+        }
+        Ok(count)
+    }
     /// Hide a terminal history row without dropping its ownership/recovery metadata.
     pub fn set_history_hidden(&self, id: &str, hidden: bool) -> io::Result<()> {
         let running = self
@@ -540,6 +598,7 @@ impl Queue {
             next.insert(
                 0,
                 Download {
+                    fresh: false,
                     history_hidden: false,
                     follow_id: None,
                     id: id.clone(),
@@ -633,6 +692,7 @@ impl Queue {
                 .map_err(io::Error::other)?;
             let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
             added.push(Download {
+                fresh: follow_id.is_some(),
                 history_hidden: false,
                 follow_id: follow_id.map(str::to_owned),
                 id,
@@ -738,6 +798,7 @@ impl Queue {
             .as_nanos();
         let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
         let item = Download {
+            fresh: false,
             history_hidden: false,
             follow_id: None,
             id: id.clone(),
@@ -1594,6 +1655,7 @@ mod tests {
     }
     fn sample() -> Download {
         Download {
+            fresh: false,
             history_hidden: false,
             follow_id: None,
             id: "test-id".into(),

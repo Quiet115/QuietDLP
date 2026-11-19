@@ -1,8 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 20:10 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 21:05 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+Control M4 21:05: Nuevo persistido para admisiones seguidas, unión de URLs sin duplicar confirmaciones pendientes y marcado explícito por página en un guardado. -Shell 318 Rust/33 nativas/100 UI/16 herramientas; tras anuncio visible, 100 UI/sintaxis/release/PE repetidos. GUI ES con fallo de backup conserva bytes/marca y muestra error visible; restauración/reintento/reapertura mantienen 499 pendientes, cero sin marcar, contador cuatro, siete filas y cinco vídeos/SHA. docs/evidence/M4-NUEVO-SEGUIDOS.md. M3 único cerrado, M4 principal. Faltan marca por fila/navegación, retirada segura y resto del motor. Reanudación única de 20:31:58 consumida, no se duplica.
 
 Control M4 16:20: automático/intervalo se modifican por campo y notifican solo tras commit; no-op, fallo de disco y concurrencia conservan datos. Planificador despierta por cambios, sin reinicio; cierre interrumpido reintenta pausas no confirmadas. -Shell 303 Rust/25 nativas/78 UI/16 herramientas/release/PE correcto. docs/evidence/M4-OPCIONES-SEGUIDOS.md. Motor sin IPC/UI de seguimiento todavía; M3 único cerrado (1 de 9), M4 principal. Siguiente ficha: impedir salida silenciosa si falla el guardado y ofrecer reintento. Permiso de PC vigente; aviso de continuación ya programado para 20:31:58 Bogotá en este chat.
 

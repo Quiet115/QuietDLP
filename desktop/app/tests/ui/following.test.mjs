@@ -11,10 +11,10 @@ class Node{
 const all=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(child=>all(child,tag))];
 const page={id:'native-page',url:'https://example.invalid/list',title:'Synthetic page',quality:{kind:'video',height:720},automatic:false,days:1,last_check:1000,last_error:null,counter:4,pending_count:0,overflow:false};
 function fixture(request,language='en'){
-  let controller,current;const calls=[],timers=[];
+  let controller,current;const calls=[],timers=[],announcements=[];
   const render=()=>{current=new Node('main');controller.render(current);};
-  controller=createFollowing({el:(...args)=>new Node(...args),button:(text,click,attrs={})=>Object.assign(new Node('button',{text,...attrs}),{click}),label:(key,control)=>new Node('label',{text:languages[language][key]},[control]),select:(values,value,onchange)=>new Node('select',{value,onchange:event=>onchange(event.target.value)}),t:key=>languages[language][key],getModes:()=>[{id:'video_720',labelKey:'mode_video_720',quality:page.quality}],request:async(command,args)=>{calls.push({command,args});return request(command,args);},requestRender:render,schedule:fn=>{timers.push(fn);return timers.length;},unschedule:()=>{}});
-  return{controller,calls,timers,render,get current(){return current;},click:key=>all(current,'button').find(button=>button.textContent===languages[language][key]).click()};
+  controller=createFollowing({el:(...args)=>new Node(...args),button:(text,click,attrs={})=>Object.assign(new Node('button',{text,...attrs}),{click}),label:(key,control)=>new Node('label',{text:languages[language][key]},[control]),select:(values,value,onchange)=>new Node('select',{value,onchange:event=>onchange(event.target.value)}),t:key=>languages[language][key],getModes:()=>[{id:'video_720',labelKey:'mode_video_720',quality:page.quality}],request:async(command,args)=>{calls.push({command,args});return request(command,args);},requestRender:render,announce:text=>announcements.push(text),schedule:fn=>{timers.push(fn);return timers.length;},unschedule:()=>{}});
+  return{controller,calls,timers,announcements,render,get current(){return current;},click:key=>all(current,'button').find(button=>button.textContent===languages[language][key]).click()};
 }
 const settle=async()=>{for(let i=0;i<6;i++)await Promise.resolve();};
 test('following starts a manual subscription only after explicit form submission and reloads its saved view',async()=>{
@@ -93,4 +93,17 @@ test('quality edits require explicit save, retain the failed draft and send only
   assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.follow_action_failed));
   assert.equal(all(f.current,'select').find(node=>node.id==='follow-quality-native-page').focused,true);
   f.controller.hide();
+});
+test('new markers distinguish pending from unreviewed admissions and change only after native confirmation',async()=>{
+  let attempts=0,seen=false;
+  const f=fixture(async command=>command==='followed_pages'?{value:{pages:[{...page,pending_count:2,new_downloads:seen?0:2,new_count:seen?2:3}],service:{}}}:++attempts===1?{error:'history_save_failed'}:(seen=true,{value:2}));
+  f.render();await settle();
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followNewCount?.replace('{count}',3)));
+  await f.click('followMarkSeen');
+  assert.deepEqual(f.calls[1],{command:'mark_follow_seen',args:{id:'native-page'}});
+  assert.equal(f.announcements.at(-1),languages.en.history_save_failed);
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followNewCount.replace('{count}',3)));
+  await f.click('followMarkSeen');
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followNewCount.replace('{count}',2)));
+  assert.equal(all(f.current,'button').find(node=>node.textContent===languages.en.followMarkSeen).disabled,true);f.controller.hide();
 });
