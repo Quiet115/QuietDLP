@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 10:34 Bogotá. Servicios nativos conectan el motor de descargas seleccionado a cola, inspección y sondeo, con FFmpeg y QuickJS del paquete. `check.ps1 -Shell` correcto: 363 Rust ordinarias, 36 nativas, 105 UI y 19 herramientas, formato, Clippy, release y PE correctos (`m4-engine-jobs-check.log`). Pendientes programación de actualizaciones, interfaz y galería. Copia M2 y protocolo siguen presentes. Las huellas de diez trabajos, ocho vídeos y tres almacenes coinciden con las anteriores. M3 único cerrado.
+
 - Control 10:03 Bogotá. Selección de motor con SHA persistido en la misma escritura y verificación al reutilizar. Identificador abierto compartido para evitar recalcular SHA por cada tarea. Un uso activo aplaza el cambio. Bytes modificados y selección antigua sin SHA se conservan sin habilitar ejecución. 42 pruebas dirigidas y Clippy del motor correctos. Sigue conexión a cola e inspección. M2 manual pendiente, M3 único cerrado.
 
 - Control 10:01 Bogotá. Activación del gestor local conectada a `--version` en un proceso contenido. Versión distinta, binario sintético no ejecutable y candidato obsoleto dejan intacta la versión anterior. `check.ps1 -Shell` correcto: 359 Rust ordinarias, 36 nativas, 105 UI, 19 herramientas, release y PE. Todavía no se llama desde cola, arranque ni interfaz. Siguiente ficha: SHA persistido y selección verificada al reabrir. M2 sigue pendiente de retirada manual. M3 único cerrado.

@@ -1,6 +1,7 @@
 use crate::{
     conversion::{ConversionService, SelectedInput},
     download_work::DownloadWork,
+    engines::{DownloadExecutable, EngineManager},
     gate::{Gate, Permit},
     process::ManagedProcess,
     storage::{
@@ -162,6 +163,7 @@ struct Inner {
     stage: PathBuf,
     destination: PathBuf,
     engine: PathBuf,
+    managed_engine: Option<Arc<EngineManager>>,
     running: Mutex<HashMap<String, Running>>,
     slots: Gate,
     conversions: Option<ConversionService>,
@@ -336,6 +338,7 @@ impl Queue {
             stage: canonical_stage,
             destination,
             engine,
+            managed_engine: None,
             running: Mutex::new(HashMap::new()),
             slots: Gate::new(parallel),
             conversions: None,
@@ -403,6 +406,12 @@ impl Queue {
             inner.slots.clone(),
         )?);
         Ok(queue)
+    }
+    pub fn with_managed_engine(mut self, manager: Arc<EngineManager>) -> io::Result<Self> {
+        let inner =
+            Arc::get_mut(&mut self.0).ok_or_else(|| io::Error::other("queue already shared"))?;
+        inner.managed_engine = Some(manager);
+        Ok(self)
     }
     pub fn subscribe(&self) -> broadcast::Receiver<QueueChange> {
         self.0.events.subscribe()
@@ -1314,6 +1323,11 @@ impl Queue {
         item.processing
             .validate_source(&url)
             .map_err(io::Error::other)?;
+        let executable = tokio::select! {
+            biased;
+            request = control.recv() => { self.stop_state(id, request)?; return Ok(true); }
+            executable = DownloadExecutable::open(&self.0.engine, self.0.managed_engine.as_ref()) => executable?,
+        };
         let previous = self
             .0
             .items
@@ -1355,7 +1369,7 @@ impl Queue {
             true,
         )?;
         let (lines, mut rx) = mpsc::channel(128);
-        let mut child = ManagedProcess::spawn(&self.0.engine, &args, &work, lines)?;
+        let mut child = ManagedProcess::spawn(executable.path(), &args, &work, lines)?;
         let mut last = std::time::Instant::now();
         let mut failure = String::new();
         let mut reading = true;

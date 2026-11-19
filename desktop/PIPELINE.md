@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 10:08 Bogotá. Selección de motor integrada en cola, inspección y sondeo. Prueba positiva y 15 regresiones de cola correctas. Verificación completa en `spikes/evidence/m4-engine-jobs-check.log`. Siguiente pendiente: planificador y avisos de actualización, sin contacto remoto hasta conectar la política de red. M2 espera la desinstalación manual de su copia autorizada. M3 único cerrado.
+
 Control 10:03 Bogotá. Selección y SHA guardados juntos, reapertura verifica y mantiene abierta la copia con control de uso activo. Estado anterior sin huella permanece legible, pero no se ejecuta. 42 pruebas dirigidas y Clippy del motor correctos. Siguiente: usar esa selección en cola e inspección, con FFmpeg y QuickJS del paquete.
 
 Control 10:01 Bogotá. Activación tras `--version` administrado y comprobación frente a una selección más nueva. Suite completa 359 Rust ordinarias, 36 nativas, 105 UI, 19 herramientas, formato, Clippy, release e inspección PE correctos. Pendiente selección verificada al reabrir y uso desde la cola.

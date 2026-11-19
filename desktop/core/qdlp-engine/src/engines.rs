@@ -89,6 +89,44 @@ impl SelectedEngine {
     }
 }
 
+pub(crate) enum DownloadExecutable {
+    Bundled {
+        path: PathBuf,
+        _lease: Option<EngineLease>,
+    },
+    Updated(SelectedEngine),
+}
+impl DownloadExecutable {
+    pub(crate) fn path(&self) -> &Path {
+        match self {
+            Self::Bundled { path, .. } => path,
+            Self::Updated(engine) => engine.path(),
+        }
+    }
+    pub(crate) async fn open(
+        bundled: &Path,
+        manager: Option<&Arc<EngineManager>>,
+    ) -> io::Result<Self> {
+        let path = bundled.to_path_buf();
+        let Some(manager) = manager.cloned() else {
+            return Ok(Self::Bundled { path, _lease: None });
+        };
+        tokio::task::spawn_blocking(move || {
+            // Even use of the packaged engine prevents switching during the job.
+            let lease = manager.lease()?;
+            match manager.lease_current()? {
+                Some(engine) => Ok(Self::Updated(engine)),
+                None => Ok(Self::Bundled {
+                    path,
+                    _lease: Some(lease),
+                }),
+            }
+        })
+        .await
+        .map_err(|_| io::Error::other("engine_verification_failed"))?
+    }
+}
+
 fn valid_version(version: &str) -> bool {
     version.len() <= 64
         && version.split('.').all(qdlp_core::follow::safe_id)

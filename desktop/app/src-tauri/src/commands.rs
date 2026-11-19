@@ -920,8 +920,12 @@ fn open_services(
     let sessions = std::sync::Arc::new(qdlp_engine::sessions::SessionStore::open(
         &roots.state_root,
     )?);
+    let managed_engine = std::sync::Arc::new(qdlp_engine::engines::EngineManager::new(
+        roots.work_dir("engine/yt-dlp")?,
+    )?);
     let engine = engines.join("yt-dlp.exe");
-    let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), roots.work_dir("probes")?)?;
+    let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), roots.work_dir("probes")?)?
+        .with_managed_engine(managed_engine.clone())?;
     let queue = Queue::open_with_conversion_at(
         roots.state_root,
         roots.work_root,
@@ -930,7 +934,8 @@ fn open_services(
         engines.join("ffmpeg.exe"),
         engines.join("ffprobe.exe"),
         settings.max_parallel(),
-    )?;
+    )?
+    .with_managed_engine(managed_engine)?;
     let follow_worker = std::sync::Arc::new(crate::following::Worker::new(
         follows.clone(),
         probes.clone(),
@@ -1068,7 +1073,7 @@ mod tests {
                 "state written under work: {name}"
             );
         }
-        for name in ["downloads", "conversions", "probes"] {
+        for name in ["downloads", "conversions", "probes", "engine/yt-dlp"] {
             assert!(work.join(name).is_dir());
             assert!(!root.join(name).exists());
         }

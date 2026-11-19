@@ -1,4 +1,7 @@
-use crate::capture;
+use crate::{
+    capture,
+    engines::{DownloadExecutable, EngineManager},
+};
 use qdlp_core::{
     errors::{DiagnosticFilter, append_log, friendly_key},
     input::web_url,
@@ -20,6 +23,7 @@ pub struct ProbeInfo {
 }
 struct ProbeInner {
     engine: std::path::PathBuf,
+    managed_engine: Option<std::sync::Arc<EngineManager>>,
     scratch: crate::scratch::ScratchPool,
     slots: qdlp_core::gate::Gate,
 }
@@ -29,9 +33,19 @@ impl ProbeService {
     pub fn open(engine: std::path::PathBuf, work: std::path::PathBuf) -> io::Result<Self> {
         Ok(Self(std::sync::Arc::new(ProbeInner {
             engine,
+            managed_engine: None,
             scratch: crate::scratch::ScratchPool::open(work)?,
             slots: qdlp_core::gate::Gate::new(1),
         })))
+    }
+    pub fn with_managed_engine(
+        mut self,
+        manager: std::sync::Arc<EngineManager>,
+    ) -> io::Result<Self> {
+        let inner = std::sync::Arc::get_mut(&mut self.0)
+            .ok_or_else(|| io::Error::other("probe service already shared"))?;
+        inner.managed_engine = Some(manager);
+        Ok(self)
     }
     pub fn busy(&self) -> bool {
         self.0.slots.in_use() > 0
@@ -61,8 +75,11 @@ impl ProbeService {
             .slots
             .try_acquire()
             .ok_or_else(|| io::Error::other("probe_busy"))?;
+        let executable =
+            DownloadExecutable::open(&self.0.engine, self.0.managed_engine.as_ref()).await?;
         let work = self.0.scratch.create()?;
-        let result = probe_with_proxy(
+        let result = probe_with_resources(
+            executable.path(),
             &self.0.engine,
             address,
             work.path(),
@@ -94,6 +111,17 @@ pub async fn probe_with_proxy(
     budget: Duration,
     proxy: Option<&str>,
 ) -> io::Result<ProbeInfo> {
+    probe_with_resources(engine, engine, address, work, mode, budget, proxy).await
+}
+async fn probe_with_resources(
+    engine: &Path,
+    bundled_companions: &Path,
+    address: &str,
+    work: &Path,
+    mode: ProbeMode,
+    budget: Duration,
+    proxy: Option<&str>,
+) -> io::Result<ProbeInfo> {
     let proxy = proxy
         .map(|text| {
             qdlp_core::input::proxy_url(text).ok_or_else(|| io::Error::other("invalid_proxy"))
@@ -104,7 +132,7 @@ pub async fn probe_with_proxy(
         return Err(io::Error::other("engine_missing"));
     }
     std::fs::create_dir_all(work)?;
-    let mut args = media_arguments(engine);
+    let mut args = media_arguments(bundled_companions);
     if let Some(proxy) = proxy {
         args.extend(["--proxy".into(), proxy]);
     }
