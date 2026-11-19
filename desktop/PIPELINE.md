@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 18:26 Bogotá. Puse al día el README y siete filas de la matriz M7 con las pruebas registradas de seguidos, sesiones, historial, perfiles, actualizaciones, protocolo e instalador. Verifiqué 31 identificadores distintos y los enlaces locales del README. Quedan seis funciones por implementar y 23 parciales.
+
 Control 18:23 Bogotá. M1/V1 probó seis nombres reservados con el publicador de Windows, incluidas la conservación del destino en una colisión y la verificación de identidad. Pasaron 10 pruebas de almacenamiento. Queda observar si aparece una consola durante el recorrido instalado.
 
 Control 18:22 Bogotá. Pasaron 546 pruebas de la versión que añade vista previa y confirmación al importar ajustes. El ejecutable compilado pasó la inspección PE. La copia anterior sigue en la ruta habitual. Quedan el recorrido de importación en Windows y la restauración conjunta de ajustes, historial y páginas seguidas. Evidencia `docs/evidence/M6-EXPORTAR-PERFIL.md`. M3 sigue cerrado.
