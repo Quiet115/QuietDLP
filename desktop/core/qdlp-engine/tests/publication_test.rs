@@ -4,6 +4,32 @@ mod common;
 fn directory() -> PathBuf {
     common::directory("publication")
 }
+#[cfg(windows)]
+#[test]
+#[ignore = "requires permission to create a Windows file symlink in a synthetic fixture"]
+fn a_dangling_destination_link_is_preserved_and_publication_uses_the_next_name() {
+    use std::os::windows::fs::symlink_file;
+    let root = directory();
+    let source = root.join("source.bin");
+    let dest = root.join("outputs");
+    fs::create_dir(&dest).unwrap();
+    fs::write(&source, b"synthetic media").unwrap();
+    let link = dest.join("video.mp4");
+    let missing = dest.join("missing.mp4");
+    symlink_file(&missing, &link).expect("fixture file symlink requires host permission");
+    assert!(!link.exists());
+    let output = publish_recorded(&source, &dest, "video.mp4", |_| Ok(())).unwrap();
+    assert_eq!(output.path.file_name().unwrap(), "video (2).mp4");
+    assert!(output.strong_matches().unwrap());
+    assert_eq!(fs::read(&output.path).unwrap(), b"synthetic media");
+    assert!(!missing.exists());
+    assert!(
+        fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}
 #[test]
 fn publication_hashes_all_copy_buffers_before_recording_the_journal_and_preserves_its_source() {
     use sha2::{Digest, Sha256};

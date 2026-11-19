@@ -437,7 +437,10 @@ pub fn publish_recorded(
             Ok(()) => {
                 return Ok(output);
             }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists || candidate.exists() => {
+            Err(error)
+                if error.kind() == io::ErrorKind::AlreadyExists
+                    || fs::symlink_metadata(&candidate).is_ok() =>
+            {
                 continue;
             }
             Err(error) => {
@@ -555,12 +558,37 @@ pub(crate) fn move_new(from: &Path, to: &Path) -> io::Result<()> {
                 PCWSTR(destination.as_ptr()),
                 MOVEFILE_WRITE_THROUGH,
             )
-            .map_err(io::Error::other)
+            .map_err(|error| match error.code().0 as u32 {
+                0x8007_0050 => io::Error::from_raw_os_error(80), // ERROR_FILE_EXISTS
+                0x8007_00b7 => io::Error::from_raw_os_error(183), // ERROR_ALREADY_EXISTS
+                _ => io::Error::other(error),
+            })
         }
     }
     #[cfg(not(windows))]
     {
         fs::hard_link(from, to)?;
         fs::remove_file(from)
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_move_reports_an_existing_destination_as_a_collision() {
+        let parent = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
+        fs::create_dir_all(&parent).unwrap();
+        let root = temporary(&parent, "move-collision");
+        fs::create_dir(&root).unwrap();
+        let source = root.join("source.bin");
+        let destination = root.join("destination.bin");
+        fs::write(&source, b"source").unwrap();
+        fs::write(&destination, b"existing").unwrap();
+        let error = move_new(&source, &destination).unwrap_err();
+        assert_eq!(fs::read(&source).unwrap(), b"source");
+        assert_eq!(fs::read(&destination).unwrap(), b"existing");
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
     }
 }
