@@ -51,12 +51,42 @@ pub struct EnginePointer {
     pub current: String,
     pub previous: Option<String>,
 }
+
+#[derive(Serialize, Deserialize)]
+struct StoredSelection {
+    #[serde(flatten)]
+    pointer: EnginePointer,
+    #[serde(default)]
+    checksum: Option<String>,
+}
+
+struct CachedSelection {
+    version: String,
+    checksum: String,
+    binary: Arc<VerifiedBinary>,
+}
+
 pub struct EngineManager {
     root: PathBuf,
     active: Arc<Mutex<usize>>,
+    cached: Mutex<Option<CachedSelection>>,
 }
 pub struct EngineLease {
     active: Arc<Mutex<usize>>,
+}
+
+pub struct SelectedEngine {
+    version: String,
+    binary: Arc<VerifiedBinary>,
+    _lease: EngineLease,
+}
+impl SelectedEngine {
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+    pub fn path(&self) -> &Path {
+        self.binary.path()
+    }
 }
 
 fn valid_version(version: &str) -> bool {
@@ -106,6 +136,7 @@ impl EngineManager {
         Ok(Self {
             root: root.canonicalize()?,
             active: Arc::new(Mutex::new(0)),
+            cached: Mutex::new(None),
         })
     }
     pub fn lease(&self) -> io::Result<EngineLease> {
@@ -119,10 +150,15 @@ impl EngineManager {
         })
     }
     pub fn pointer(&self) -> io::Result<Option<EnginePointer>> {
-        let pointer = AtomicStore::new(&self.root, "engine")?
-            .load::<EnginePointer>()?
+        self.selection()
+            .map(|value| value.map(|selection| selection.pointer))
+    }
+
+    fn selection(&self) -> io::Result<Option<StoredSelection>> {
+        let selection = AtomicStore::new(&self.root, "engine")?
+            .load::<StoredSelection>()?
             .map(|v| v.value);
-        if let Some(pointer) = &pointer
+        if let Some(StoredSelection { pointer, .. }) = &selection
             && (!valid_version(&pointer.current)
                 || pointer
                     .previous
@@ -134,7 +170,54 @@ impl EngineManager {
                 "invalid engine version",
             ));
         }
-        Ok(pointer)
+        Ok(selection)
+    }
+
+    /// Open the digest verified in the committed pointer and pin the binary for a worker.
+    pub fn lease_current(&self) -> io::Result<Option<SelectedEngine>> {
+        let mut active = self
+            .active
+            .lock()
+            .map_err(|_| io::Error::other("engine unavailable"))?;
+        let _root_guard = crate::storage::lock_directory(&self.root)?;
+        let Some(selection) = self.selection()? else {
+            return Ok(None);
+        };
+        let version = selection.pointer.current;
+        let checksum = selection
+            .checksum
+            .ok_or_else(|| io::Error::other("engine_checksum_unavailable"))?;
+        let mut cached = self
+            .cached
+            .lock()
+            .map_err(|_| io::Error::other("engine unavailable"))?;
+        let binary = if let Some(current) = cached
+            .as_ref()
+            .filter(|current| current.version == version && current.checksum == checksum)
+        {
+            current.binary.clone()
+        } else {
+            let directory = self.root.join(&version);
+            let _version_guard = crate::storage::lock_directory(&directory)?;
+            let binary = Arc::new(VerifiedBinary::open(
+                &directory.join("engine.exe"),
+                &checksum,
+            )?);
+            *cached = Some(CachedSelection {
+                version: version.clone(),
+                checksum,
+                binary: binary.clone(),
+            });
+            binary
+        };
+        *active += 1;
+        Ok(Some(SelectedEngine {
+            version,
+            binary,
+            _lease: EngineLease {
+                active: self.active.clone(),
+            },
+        }))
     }
     pub fn install(
         &self,
@@ -180,12 +263,13 @@ impl EngineManager {
         }
         verify_sha256(bytes, expected_sha256)?;
         let _root_guard = crate::storage::lock_directory(&self.root)?;
-        let previous = self.pointer()?.map(|pointer| pointer.current);
+        let current = self.selection()?;
+        let previous = current
+            .as_ref()
+            .map(|selection| selection.pointer.current.as_str());
         if let Some(baseline) = baseline
             && (!qdlp_core::releases::newer(version, baseline)
-                || previous
-                    .as_deref()
-                    .is_some_and(|selected| !qdlp_core::releases::newer(version, selected)))
+                || previous.is_some_and(|selected| !qdlp_core::releases::newer(version, selected)))
         {
             return Err(io::Error::other("engine_update_not_newer"));
         }
@@ -208,12 +292,24 @@ impl EngineManager {
         // independent verification of its actual bytes. Never replace it.
         let verified = VerifiedBinary::open(&candidate, expected_sha256)?;
         probe(&verified)?;
-        if previous.as_deref() == Some(version) {
-            return Ok(());
-        }
-        AtomicStore::new(&self.root, "engine")?.save(&EnginePointer {
-            current: version.into(),
-            previous,
+        let checksum = expected_sha256.to_ascii_lowercase();
+        let pointer = if let Some(current) = current
+            .as_ref()
+            .filter(|state| state.pointer.current == version)
+        {
+            if current.checksum.as_deref() == Some(&checksum) {
+                return Ok(());
+            }
+            current.pointer.clone()
+        } else {
+            EnginePointer {
+                current: version.into(),
+                previous: previous.map(str::to_owned),
+            }
+        };
+        AtomicStore::new(&self.root, "engine")?.save(&StoredSelection {
+            pointer,
+            checksum: Some(checksum),
         })
     }
 }

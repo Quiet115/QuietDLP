@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 10:03 Bogotá. Selección de motor con SHA persistido en la misma escritura y verificación al reutilizar. Identificador abierto compartido para evitar recalcular SHA por cada tarea. Un uso activo aplaza el cambio. Bytes modificados y selección antigua sin SHA se conservan sin habilitar ejecución. 42 pruebas dirigidas y Clippy del motor correctos. Sigue conexión a cola e inspección. M2 manual pendiente, M3 único cerrado.
+
 - Control 10:01 Bogotá. Activación del gestor local conectada a `--version` en un proceso contenido. Versión distinta, binario sintético no ejecutable y candidato obsoleto dejan intacta la versión anterior. `check.ps1 -Shell` correcto: 359 Rust ordinarias, 36 nativas, 105 UI, 19 herramientas, release y PE. Todavía no se llama desde cola, arranque ni interfaz. Siguiente ficha: SHA persistido y selección verificada al reabrir. M2 sigue pendiente de retirada manual. M3 único cerrado.
 
 - Control 09:50 Bogotá. Adaptador de actualización del motor de descargas valida versión, origen exacto, tamaño y SHA publicado antes de entregar bytes en memoria. HTTPS con hosts oficiales permitidos también en redirecciones. 160 pruebas del núcleo, 34 unitarias del motor y una integración de transporte, Clippy correctos. Respuestas sintéticas sin descarga real de otra versión. Pendientes la activación contenida, uso desde la cola, agenda y galería. M2 pendiente de la retirada manual. M3 único cerrado.
