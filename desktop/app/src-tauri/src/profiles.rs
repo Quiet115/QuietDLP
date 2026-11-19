@@ -22,6 +22,7 @@ pub struct Preview {
     pub history: usize,
     pub follows: usize,
     pub history_omitted: u64,
+    pub palette_fallbacks: usize,
 }
 
 struct Prepared {
@@ -38,7 +39,7 @@ pub struct PendingImports {
 
 impl PendingImports {
     pub fn review(&self, profile: Profile, current: &Settings) -> Result<Preview, &'static str> {
-        let next = profile
+        let (next, palette_fallbacks) = profile
             .prepare_settings(current)
             .map_err(|_| "profile_import_invalid")?;
         let token = format!("profile-{}", self.id.fetch_add(1, Ordering::Relaxed));
@@ -48,6 +49,7 @@ impl PendingImports {
             history: profile.history.len(),
             follows: profile.follows.len(),
             history_omitted: profile.omitted_history,
+            palette_fallbacks,
         };
         *self
             .value
@@ -130,6 +132,31 @@ mod tests {
     use qdlp_engine::storage::{AtomicStore, write_new_profile};
     use serde_json::json;
     use std::fs;
+
+    #[test]
+    fn an_android_profile_with_an_unavailable_palette_can_import_its_other_settings() {
+        let current = Settings::default();
+        let custom = r#"[{"id":"c1731000000000","name":"Fixture","bg":-15987701,"surface":-14277082,"accent":-1,"accent2":-1}]"#;
+        let profile = Profile::check(
+            &json!({
+                "app":"QuietDLP","format":1,
+                "settings":{"palette":"wallpaper","palette_dark":"c1731000000000",
+                    "palette_light":"sky","custom_palettes":custom,"language":"es","max_parallel":5}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let pending = PendingImports::default();
+        let review = pending.review(profile, &current).unwrap();
+        assert_eq!(review.palette_fallbacks, 2);
+        let applied = pending.apply(&review.token, &current, |_| Ok(())).unwrap();
+        assert_eq!(applied.values()["palette"], "obsidian");
+        assert_eq!(applied.values()["palette_dark"], "obsidian");
+        assert_eq!(applied.values()["palette_light"], "sky");
+        assert_eq!(applied.values()["custom_palettes"], custom);
+        assert_eq!(applied.values()["language"], "es");
+        assert_eq!(applied.values()["max_parallel"], 5);
+    }
 
     #[test]
     fn a_native_selection_can_be_reviewed_and_saved_without_reopening_the_file() {

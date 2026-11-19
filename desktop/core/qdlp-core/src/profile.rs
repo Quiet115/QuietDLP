@@ -79,8 +79,29 @@ fn settings(values: &Map<String, Value>) -> Map<String, Value> {
 }
 impl Profile {
     /// Apply desktop defaults to unlisted preferences and validate the final state.
-    pub fn prepare_settings(&self, current: &Settings) -> Result<Settings, InvalidSettings> {
-        Settings::from_value(Value::Object(self.restored_settings(current.values())))
+    pub fn prepare_settings(
+        &self,
+        current: &Settings,
+    ) -> Result<(Settings, usize), InvalidSettings> {
+        let mut values = self.restored_settings(current.values());
+        let custom = values
+            .get("custom_palettes")
+            .and_then(Value::as_str)
+            .and_then(|text| crate::palettes::decode_custom(text).ok());
+        let mut fallback_count = 0;
+        for key in ["palette", "palette_dark", "palette_light"] {
+            if values.get(key).and_then(Value::as_str).is_some_and(|id| {
+                matches!(id, "system" | "wallpaper")
+                    || custom.as_ref().is_some_and(|decoded| {
+                        decoded.palettes.iter().any(|palette| palette.id == id)
+                    })
+            }) {
+                values.remove(key);
+                fallback_count += 1;
+            }
+        }
+        let settings = Settings::from_value(Value::Object(values))?;
+        Ok((settings, fallback_count))
     }
 
     /// Compare materialized desktop preferences so implicit defaults are counted correctly.

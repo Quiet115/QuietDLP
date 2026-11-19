@@ -183,6 +183,7 @@ export default {
   profileReview:'Review settings profile',
   profileReviewHelp:'Review the changes below before replacing your settings. Missing settings return to their defaults.',
   profileNoChanges:'Your current settings already match this profile.',
+  profilePaletteFallback:'QuietDLP uses a default Windows palette for any palette in this profile that the app cannot display.',
   profileGroupAdvanced:'Advanced options',
   profileChanges:'{section} · {count} to change',
   profileOtherData:'This step imports settings. The counts for history ({history}), followed pages ({follows}), and omitted entries ({omitted}) are for reference.',

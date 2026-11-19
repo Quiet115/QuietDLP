@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 18:52 Bogotá. Un perfil de Android con paletas de fondo de pantalla o personales ya puede importar sus demás ajustes. La app usa una paleta predeterminada cuando la elegida no está disponible y avisa en la vista previa. Pasaron 548 pruebas y la compilación Windows. Queda repetir este perfil en la ventana.
+
 - Control 18:44 Bogotá. Probé M5 y M6 en la ventana aislada. Espacio abrió «Importar ajustes» desde el foco del buscador. Cancelar conservó el archivo y confirmar guardó el límite de cinco descargas simultáneas. La exportación también se pudo cancelar sin crear un JSON. Pasaron 547 pruebas y la compilación quedó en su ruta habitual. Falta restaurar historial y seguidos y probar Narrator.
 
 - Control 18:37 Bogotá. Elegir un resultado de Ajustes mueve el foco al control o a la sección correspondiente. Pasaron 113 pruebas de interfaz. Quedan el recorrido por teclado en ventana y el anuncio con Narrator. `docs/evidence/M5-TEXTO-Y-ZOOM.md`.

@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 18:52 Bogotá. M6 acepta perfiles de Android con paletas que Windows aún no puede mostrar. La vista previa avisa de la sustitución y la app conserva las definiciones de paleta personal. Pasaron 548 pruebas y la compilación. Queda la prueba en ventana de este caso y la restauración conjunta.
+
 Control 18:44 Bogotá. Las 547 pruebas y la compilación Windows pasaron. El buscador enfocó «Importar ajustes» y Espacio abrió el selector. En el diálogo real, cancelar conservó los ajustes y confirmar guardó el límite de cinco descargas simultáneas. El selector de exportación canceló sin crear un archivo. Quedan la restauración conjunta y Narrator.
 
 Control 18:37 Bogotá. M5 mueve el foco al elegir un resultado de Ajustes. Pasaron 113 pruebas de interfaz. Faltan la prueba en ventana y Narrator.

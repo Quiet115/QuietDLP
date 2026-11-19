@@ -168,6 +168,8 @@ test('profile review describes changed settings and counts other content without
     const unchanged=describeSettingsProfile({...profile,groups:{}},translate);
     assert.equal(unchanged.confirm,null);
     assert.equal(unchanged.details.length,1);
+    const withFallback=describeSettingsProfile({...profile,palette_fallbacks:2},translate);
+    assert.ok(withFallback.details.includes(strings.profilePaletteFallback));
   }
 });
 test('theme follows validated system pair',()=>{assert.equal(effectivePalette({...defaults,follow_system_mode:true},true),'obsidian');assert.equal(effectivePalette({...defaults,follow_system_mode:true},false),'paper');assert.equal(effectivePalette({...defaults,follow_system_mode:true,palette_dark:'paper'},true),'obsidian');});

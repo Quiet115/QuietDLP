@@ -183,6 +183,7 @@ export default {
   profileReview:'Revisar perfil de ajustes',
   profileReviewHelp:'Revisa los cambios antes de sustituir tus ajustes. Los ajustes que falten volverán a su valor predeterminado.',
   profileNoChanges:'Tus ajustes actuales ya coinciden con este perfil.',
+  profilePaletteFallback:'QuietDLP usa una de sus paletas predeterminadas si el perfil elige una que la app aún no puede mostrar.',
   profileGroupAdvanced:'Opciones avanzadas',
   profileChanges:'{section} · {count} por cambiar',
   profileOtherData:'La importación aplica los ajustes. El historial ({history}), las páginas seguidas ({follows}) y las entradas omitidas ({omitted}) se muestran como referencia.',

@@ -25,3 +25,9 @@ Tras cerrar esa copia, `tools/check.ps1 -Shell` dejó el nuevo ejecutable en su 
 En el ensayo Windows aislado, el diálogo en español mostró un cambio en Cola y red, una entrada histórica y dos omitidas. Cancelé con Enter y el archivo de ajustes conservó el SHA-256 anterior. Volví a abrir el perfil y confirmé con Tab y Enter. La ventana anunció «Ajustes importados» y guardó el límite de cinco descargas simultáneas, antes tres. El respaldo conservó los ajustes previos. Cotejé el idioma, los dos interruptores de actualización y la ausencia de un almacén nuevo de historial o seguidos. La restauración conjunta queda pendiente.
 
 El diálogo de prueba mostró «1 entradas». Cambié ambos idiomas para mostrar los recuentos entre paréntesis, con los mismos tres valores. Pasaron las 113 pruebas de interfaz con el texto nuevo. El recorrido en ventana usó el texto anterior.
+
+## Perfil de Android con paletas que Windows aún no muestra
+
+Un perfil sintético con el valor `wallpaper` y una paleta personal reproducía el error `profile_import_invalid`. La importación reconoce esas selecciones y usa la paleta predeterminada de QuietDLP. Conserva la definición de la paleta personal en los ajustes portables. Si sustituye una selección, avisa en la vista previa.
+
+La regresión confirmó la sustitución de dos selecciones, la conservación de la paleta clara compatible y el guardado del idioma y el límite de descargas. El caso de un límite inválido sigue rechazado. Pasaron 548 pruebas, formato, Clippy, compilación e inspección PE. Queda repetir el perfil Android sintético en la ventana. Logs `spikes/evidence/m6-android-palette-red-20261119.log` y `spikes/evidence/m6-android-palette-check-20261119.log`.

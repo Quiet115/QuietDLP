@@ -236,6 +236,7 @@ export function describeSettingsProfile(preview,t){
     if(count)details.push(t('profileChanges').replace('{section}',t(label)).replace('{count}',count));
   }
   const hasChanges=details.length>0;
+  if(preview.palette_fallbacks)details.push(t('profilePaletteFallback'));
   if(preview.history||preview.follows||preview.history_omitted){
     details.push(t('profileOtherData').replace('{history}',preview.history).replace('{follows}',preview.follows).replace('{omitted}',preview.history_omitted));
   }
