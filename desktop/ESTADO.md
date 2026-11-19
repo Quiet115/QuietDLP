@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 22:21 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 22:25 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M2 22:25: Sebas confirmó desinstalar conservando datos. Preflight repetido correcto (archivos/destino/protocolo/cola intactos, cero procesos/autoinicio), pero Computer Use bloqueó abrir uninstall.exe con «product policy blocks this app». No es rechazo de aprobación automática ni falta de autorización; no se borró nada ni se intentó otra vía. Retirada manual solicitada a Sebas; verificación posterior pendiente. M2 abierto por este ensayo, M3 único cerrado (1 de 9).
 
 - Control M2 22:21: Sebas confirmó instalación; paquete fijo c3d6a98 instalado correctamente en test-data/installed-m2-20261118, sin autoabrir ni acceso de escritorio. Ejecutable/motores/cargador/licencias/SHA y registro propio verificados. Copia instalada con perfil sintético descarga un vídeo local al mismo ID tras corregir contexto del servidor; Done/100 %, fuente idéntica, diez trabajos/ocho vídeos y tres almacenes intactos. App/servidor cerrados. docs/evidence/M2-INSTALACION-REAL.md. Falta solo desinstalación con datos conservados: confirmación concreta ya pedida según política Windows; M2 abierto, M3 único cerrado (1 de 9).
 
@@ -186,11 +188,11 @@ Actualizado el 2026-11-18, 22:21 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 | Hito | Estado y criterio todavía pendiente |
 | --- | --- |
-| M1 | Parcial: IPC/identidad/parser y apertura real con descarga local, teclado y persistencia comprobados; GUI autorizada (M1-M2-VENTANA-REAL). Faltan V1/E1 forzado en app, V2 registro OS/bandeja/avisos/instalación/rendimiento completo, sesiones V5 y avisos/licencias V6. V3 recomendado con límites; firma de prueba V4 comprobada. |
-| M2 | Parcial: recorrido real de ventana con vídeo generado, progreso/historial, pausa y persistencia tras reinicio comprobados en carpeta aislada. Falta E1 de cierre forzado/reanudación sobre la app y prueba del instalador; M1-M2-VENTANA-REAL.md. |
+| M1 | Parcial: IPC/identidad/parser y apertura real con descarga local, teclado y persistencia comprobados; GUI autorizada (M1-M2-VENTANA-REAL). V1/E1 forzado/reanudación y registro OS/instalación ya ejecutados (M2-E1-CIERRE-FORZADO, M2-INSTALACION-REAL). Restan V2 invocación del protocolo/bandeja/avisos/desinstalación/rendimiento completo, sesiones V5 y avisos/licencias V6. V3 recomendado con límites; firma de prueba V4 comprobada. |
+| M2 | Parcial: recorrido real de ventana con vídeo generado, progreso/historial, pausa y persistencia tras reinicio comprobados en carpeta aislada. E1 forzado/reanudación e instalación/descarga desde paquete comprobados. Solo resta desinstalación: autorizada por Sebas, apertura bloqueada por Computer Use; retirada manual solicitada y verificación posterior pendiente (M2-INSTALACION-REAL). |
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, espacio, Papelera, cadena multimedia, galería, seguimiento y pruebas de fallo integradas. |
-| M5 | Parcial: barra de etiquetas corregida y revisada en ventana real; teclado del flujo inicial y detalles/pausa comprobados. Faltan diálogos/funciones, recorrido completo, tamaño mínimo/200 %, revisión del posible recorte de estado y 5 000 filas en la app real. |
+| M5 | Parcial: barra de etiquetas corregida y revisada en ventana real; teclado del flujo inicial y detalles/pausa comprobados. Recorte de estado corregido; zoom WebView 100→200→100, navegación/Detalles/búsqueda revisados (M5-TEXTO-Y-ZOOM). Restan recorrido completo/todos los modos, tamaño mínimo, escala Windows/Narrator y 5 000 filas en la app real. |
 | M6 | Parcial: ampliar ajustes, perfiles, actualización, comentarios, funciones/acerca de; lista del estándar completa. |
 | M7 | Abierto: QA real, caos, paridad 100 %, Narrator/200 % y medidas de rendimiento. |
 | M8 | Abierto: revisión de seguridad y requisitos, avisos/licencias finales y documentación de producto. |
@@ -208,7 +210,7 @@ Actualizado el 2026-11-18, 22:21 Bogotá. Rama `codex/desktop`. Objetivo: M1–M
 
 ## Siguiente trabajo ejecutable
 
-M3 cerrado. Foco único M4: seguir la lista docs/M4-CIERRE-PENDIENTES.md; persistencia y entrega idempotente de seguidos ya probadas. Próximo: sondeo acotado/cancelable y planificador, después ejecutor de galería/sesiones y cadena multimedia restante. GUI autorizada: realizar sus verificaciones pendientes. Aplazar TLS/layout/limpieza bloqueados y continuar lo independiente; no abrir fichas de otros hitos mientras M4 avance. Revisar el intercambio de Claude antes de cada bloque grande. Las dos reanudaciones solicitadas ya se ejecutaron; la segunda programación de un solo uso se retiró tras consumirse.
+M3 cerrado. Prioridad M2: instalación y E1 superados; desinstalación autorizada pero bloqueada por Computer Use, solicitada retirada manual y pendiente verificar. Mientras espera, avanzar sesiones V5 con datos sintéticos locales, aprovechando evidencia para M4. Seguir docs/M4-CIERRE-PENDIENTES.md; seguimiento ya incluye planificador/controles/calidad/selección/Nuevo/retirada. TLS/layout/limpieza duradera siguen pendientes de contrato/aprobación. Revisar mensajes de Claude antes de cada bloque grande. Las reanudaciones solicitadas ya se consumieron; no recrearlas.
 
 - Control 2026-11-18 01:07 Bogotá: catálogo local Windows conectado a nombres ingleses de subtítulos, con respaldo puro y códigos originales intactos. Ejemplo OS y regresiones correctos; sin paquetes/lock/avisos nuevos. -Shell 216 Rust ordinarias/19 nativas/69 UI/12 herramientas/release/PE. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md. Sin ventana, instalador previo y nueve hitos abiertos.
 

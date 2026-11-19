@@ -19,3 +19,7 @@ Comprobaciones ejecutadas:
 Evidencias ignoradas: m2-install-confirmed-preflight.json, m2-installed-files.json, m2-installed-pe.json, m2-installed-registry.json, m2-installed-processes.json, m2-installed-server-isolated-no-requests.json, m2-installed-server.json y m2-installed-gui-proof.json. No se repitió la suite de producto: el paquete es el mismo artefacto verificado en M2-INSTALADOR-PREPARADO, con 324 Rust ordinarias/33 nativas/105 UI/16 herramientas.
 
 Se pidió confirmación para desinstalar únicamente esta copia, conservar todos los datos y dejar desmarcada la opción de borrar datos. La política de computer-use exige confirmación al retirar archivos mediante interfaz; el permiso general del PC sigue vigente. Hasta completar esa acción y comprobar archivos/registro/datos, no se cierra M2. No es una prueba de actualización desde otra versión, firma real, entorno limpio ni publicación.
+
+## Control de desinstalación · 22:25 Bogotá
+
+Sebas confirmó retirar la copia conservando datos. Preflight repetido correcto; Computer Use rechazó abrir el ejecutable exacto uninstall.exe con «product policy blocks this app». No se ejecutó la desinstalación, no se borró nada y no se usó otra vía para eludir el bloqueo. Es una restricción de la herramienta, no una aprobación automática rechazada ni autorización pendiente. Se solicitó a Sebas abrir manualmente ese desinstalador y dejar desmarcada la opción de borrar datos; después se comprobarán archivos/registros/almacenes. Evidencia m2-uninstall-confirmed-preflight.json. M2 permanece abierto.

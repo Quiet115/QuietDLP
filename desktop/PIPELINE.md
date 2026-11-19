@@ -1,8 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 22:21 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 22:25 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+Control M2 22:25: Sebas confirmó desinstalar conservando datos. Preflight repetido correcto (archivos/destino/protocolo/cola intactos, cero procesos/autoinicio), pero Computer Use bloqueó abrir uninstall.exe con «product policy blocks this app». No es rechazo de aprobación automática ni falta de autorización; no se borró nada ni se intentó otra vía. Retirada manual solicitada a Sebas; verificación posterior pendiente. M2 abierto por este ensayo, M3 único cerrado (1 de 9).
 
 Control M2 22:21: Sebas confirmó instalación; paquete fijo c3d6a98 instalado correctamente en test-data/installed-m2-20261118, sin autoabrir ni acceso de escritorio. Ejecutable/motores/cargador/licencias/SHA y registro propio verificados. Copia instalada con perfil sintético descarga un vídeo local al mismo ID tras corregir contexto del servidor; Done/100 %, fuente idéntica, diez trabajos/ocho vídeos y tres almacenes intactos. App/servidor cerrados. docs/evidence/M2-INSTALACION-REAL.md. Falta solo desinstalación con datos conservados: confirmación concreta ya pedida según política Windows; M2 abierto, M3 único cerrado (1 de 9).
 
