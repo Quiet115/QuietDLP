@@ -12,6 +12,7 @@ pub mod network;
 pub mod probe;
 pub mod process;
 pub mod queue;
+pub mod roots;
 pub mod scratch;
 pub mod secrets;
 #[cfg(windows)]

@@ -23,14 +23,20 @@ struct Services {
     network: Mutex<Option<qdlp_engine::network::NetworkMonitor>>,
 }
 impl Application {
-    fn open(data: PathBuf, engines: PathBuf, destination: PathBuf) -> Self {
-        let services = open_services(data, engines, destination).map_err(|error| {
-            if error.kind() == std::io::ErrorKind::Unsupported {
-                "startup_data_newer"
-            } else {
-                "startup_data_unavailable"
-            }
-        });
+    fn open(
+        state_root: PathBuf,
+        work_root: PathBuf,
+        engines: PathBuf,
+        destination: PathBuf,
+    ) -> Self {
+        let services =
+            open_services(state_root, work_root, engines, destination).map_err(|error| {
+                if error.kind() == std::io::ErrorKind::Unsupported {
+                    "startup_data_newer"
+                } else {
+                    "startup_data_unavailable"
+                }
+            });
         Self { services }
     }
     fn ready(&self) -> Result<&Services, String> {
@@ -893,27 +899,32 @@ pub fn save_settings(
     *current = next;
     Ok(())
 }
-fn data_directory(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    if let Some(data) = &app.state::<crate::startup::Startup>().data {
-        return Ok(data.clone());
-    }
-    Ok(app.path().app_data_dir()?)
-}
 fn open_services(
-    data: PathBuf,
+    state_root: PathBuf,
+    work_root: PathBuf,
     engines: PathBuf,
     destination: PathBuf,
 ) -> std::io::Result<Services> {
-    let settings_store = AtomicStore::new(&data, "settings")?;
+    let roots = qdlp_engine::roots::DataRoots {
+        state_root,
+        work_root,
+    }
+    .prepare()?;
+    let settings_store = AtomicStore::new(&roots.state_root, "settings")?;
     let loaded_settings = settings_store.load::<Settings>()?;
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
     let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
-    let follows = std::sync::Arc::new(qdlp_engine::following::FollowStore::open(&data)?);
-    let sessions = std::sync::Arc::new(qdlp_engine::sessions::SessionStore::open(&data)?);
+    let follows = std::sync::Arc::new(qdlp_engine::following::FollowStore::open(
+        &roots.state_root,
+    )?);
+    let sessions = std::sync::Arc::new(qdlp_engine::sessions::SessionStore::open(
+        &roots.state_root,
+    )?);
     let engine = engines.join("yt-dlp.exe");
-    let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), data.join("probe-work"))?;
-    let queue = Queue::open_with_conversion(
-        data.join("data"),
+    let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), roots.work_dir("probes")?)?;
+    let queue = Queue::open_with_conversion_at(
+        roots.state_root,
+        roots.work_root,
         destination,
         engine,
         engines.join("ffmpeg.exe"),
@@ -943,17 +954,19 @@ fn open_services(
 }
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let locations = (|| -> Result<_, Box<dyn std::error::Error>> {
-        let data = data_directory(app)?;
+        let roots = app.state::<qdlp_engine::roots::DataRoots>().inner().clone();
         let engines = app.path().resource_dir()?.join("engines");
-        let destination = if app.state::<crate::startup::Startup>().data.is_some() {
+        let destination = if let Some(data) = &app.state::<crate::startup::Startup>().data {
             data.join("outputs")
         } else {
             app.path().video_dir()?.join("QuietDLP")
         };
-        Ok((data, engines, destination))
+        Ok((roots, engines, destination))
     })();
     let state = match locations {
-        Ok((data, engines, destination)) => Application::open(data, engines, destination),
+        Ok((roots, engines, destination)) => {
+            Application::open(roots.state_root, roots.work_root, engines, destination)
+        }
         Err(_) => Application {
             services: Err("startup_data_unavailable"),
         },
@@ -1014,6 +1027,56 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn services_use_only_injected_state_and_work_and_leave_legacy_data_untouched() {
+        let root = fixture().canonicalize().unwrap();
+        let work = root.with_file_name("work");
+        let engines = root.with_file_name("engines");
+        fs::create_dir_all(&engines).unwrap();
+        fs::write(engines.join("yt-dlp.exe"), b"not executed: offline test").unwrap();
+        let legacy = root.with_file_name("app.quietdlp.desktop");
+        fs::create_dir(&legacy).unwrap();
+        fs::write(
+            legacy.join("settings.json"),
+            b"preserve old synthetic development data",
+        )
+        .unwrap();
+        let services = open_services(
+            root.clone(),
+            work.clone(),
+            engines,
+            root.with_file_name("outputs"),
+        )
+        .unwrap();
+        services.settings_store.save(&Settings::default()).unwrap();
+        services
+            .sessions
+            .import_cookies("example.test\tFALSE\t/\tTRUE\t0\tauth\tsynthetic")
+            .unwrap();
+        services
+            .queue
+            .configure_network(true, qdlp_core::connectivity::NetworkState::Offline);
+        services
+            .queue
+            .enqueue("https://fixture.invalid/trim", Quality::default())
+            .unwrap();
+        services.queue.shutdown_checked().await.unwrap();
+        for name in ["settings.json", "sessions.json", "queue.json"] {
+            assert!(root.join(name).exists(), "missing state: {name}");
+            assert!(
+                !work.join(name).exists(),
+                "state written under work: {name}"
+            );
+        }
+        for name in ["downloads", "conversions", "probes"] {
+            assert!(work.join(name).is_dir());
+            assert!(!root.join(name).exists());
+        }
+        assert_eq!(
+            fs::read(legacy.join("settings.json")).unwrap(),
+            b"preserve old synthetic development data"
+        );
+    }
     #[test]
     fn prepared_reports_contain_only_four_allowlisted_facts_and_a_bounded_official_url() {
         for language in ["en", "es"] {
@@ -1077,8 +1140,13 @@ mod tests {
             let store = AtomicStore::new(&root, "settings").unwrap();
             store.save(&settings).unwrap();
             let before = fs::read(root.join("settings.json")).unwrap();
-            let services =
-                open_services(root.clone(), root.join("engines"), root.join("outputs")).unwrap();
+            let services = open_services(
+                root.clone(),
+                root.with_file_name("work"),
+                root.with_file_name("engines"),
+                root.with_file_name("outputs"),
+            )
+            .unwrap();
             if fail {
                 fs::create_dir(root.join("settings.bak")).unwrap();
             }
@@ -1114,9 +1182,13 @@ mod tests {
                 .unwrap();
             store.save(&settings).unwrap();
             let before = std::fs::read(root.join("settings.json")).unwrap();
-            let services =
-                super::open_services(root.clone(), root.join("engines"), root.join("outputs"))
-                    .unwrap();
+            let services = super::open_services(
+                root.clone(),
+                root.with_file_name("work"),
+                root.with_file_name("engines"),
+                root.with_file_name("outputs"),
+            )
+            .unwrap();
             if fail {
                 std::fs::create_dir(root.join("settings.bak")).unwrap();
             }
@@ -1149,8 +1221,13 @@ mod tests {
     #[test]
     fn disabled_quality_memory_returns_no_confirmation_and_creates_no_settings_file() {
         let root = fixture();
-        let services =
-            open_services(root.clone(), root.join("engines"), root.join("outputs")).unwrap();
+        let services = open_services(
+            root.clone(),
+            root.with_file_name("work"),
+            root.with_file_name("engines"),
+            root.with_file_name("outputs"),
+        )
+        .unwrap();
         assert_eq!(
             remember_quality(&services, &Quality::default()).unwrap(),
             None
@@ -1172,7 +1249,9 @@ mod tests {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&directory).unwrap();
-        directory
+        let state = directory.join("state");
+        fs::create_dir(&state).unwrap();
+        state.canonicalize().unwrap()
     }
     #[test]
     fn group_preparation_captures_sponsor_preferences_only_for_eligible_links() {
@@ -1214,7 +1293,12 @@ mod tests {
         )
         .unwrap();
         fs::write(root.join("settings.bak"), "also damaged").unwrap();
-        let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+        let app = Application::open(
+            root.clone(),
+            root.with_file_name("work"),
+            root.with_file_name("engines"),
+            root.with_file_name("outputs"),
+        );
         assert_eq!(
             app.ready().err().as_deref(),
             Some("startup_data_unavailable")
@@ -1228,17 +1312,13 @@ mod tests {
             fs::read_to_string(root.join("settings.bak")).unwrap(),
             "also damaged"
         );
-        assert!(!root.join("data/queue.json").exists());
+        assert!(!root.join("queue.json").exists());
     }
     #[test]
     fn failed_setup_preserves_future_settings_or_queue_without_defaulting_or_downgrading() {
         for queue in [false, true] {
             let root = fixture();
-            let location = if queue {
-                root.join("data")
-            } else {
-                root.clone()
-            };
+            let location = root.clone();
             fs::create_dir_all(&location).unwrap();
             let name = if queue { "queue" } else { "settings" };
             let path = location.join(format!("{name}.json"));
@@ -1246,7 +1326,12 @@ mod tests {
             let bytes = b"{\"version\":999,\"value\":\"future synthetic data\"}";
             fs::write(&path, bytes).unwrap();
             fs::write(&backup, b"{\"version\":1,\"value\":[]}").unwrap();
-            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            let app = Application::open(
+                root.clone(),
+                root.with_file_name("work"),
+                root.with_file_name("engines"),
+                root.with_file_name("outputs"),
+            );
             assert_eq!(app.ready().err().as_deref(), Some("startup_data_newer"));
             assert!(app.queue().is_none());
             assert_eq!(fs::read(path).unwrap(), bytes);
@@ -1263,7 +1348,12 @@ mod tests {
                 store.save(&Settings::default()).unwrap();
                 fs::write(root.join("settings.json"), b"damaged").unwrap();
             }
-            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            let app = Application::open(
+                root.clone(),
+                root.with_file_name("work"),
+                root.with_file_name("engines"),
+                root.with_file_name("outputs"),
+            );
             let services = app.ready().unwrap();
             assert_eq!(services.recovered_settings, recovered);
             assert!(app.queue().is_some());
@@ -1294,7 +1384,12 @@ mod tests {
                 store.discover("synthetic-follow", &[], 1000).unwrap();
                 fs::write(root.join("follows.json"), b"damaged").unwrap();
             }
-            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            let app = Application::open(
+                root.clone(),
+                root.with_file_name("work"),
+                root.with_file_name("engines"),
+                root.with_file_name("outputs"),
+            );
             let services = app.ready().unwrap();
             assert_eq!(services.follows.recovered_from_backup(), recovered);
             let pages = services.follows.snapshot().unwrap();
@@ -1305,11 +1400,16 @@ mod tests {
         let root = fixture();
         let bytes = b"{\"version\":999,\"value\":\"future followed pages\"}";
         fs::write(root.join("follows.json"), bytes).unwrap();
-        let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+        let app = Application::open(
+            root.clone(),
+            root.with_file_name("work"),
+            root.with_file_name("engines"),
+            root.with_file_name("outputs"),
+        );
         assert_eq!(app.ready().err().as_deref(), Some("startup_data_newer"));
         assert!(app.queue().is_none());
         assert_eq!(fs::read(root.join("follows.json")).unwrap(), bytes);
-        assert!(!root.join("data/queue.json").exists());
+        assert!(!root.join("queue.json").exists());
     }
     #[test]
     fn startup_loads_only_decryptable_sessions_and_preserves_future_or_unreadable_credentials() {
@@ -1325,7 +1425,12 @@ mod tests {
                     .unwrap();
                 fs::write(root.join("sessions.json"), b"damaged synthetic primary").unwrap();
             }
-            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            let app = Application::open(
+                root.clone(),
+                root.with_file_name("work"),
+                root.with_file_name("engines"),
+                root.with_file_name("outputs"),
+            );
             let services = app.ready().unwrap();
             assert_eq!(services.sessions.recovered_from_backup(), recovered);
             assert_eq!(services.sessions.metadata().unwrap(), original);
@@ -1340,7 +1445,12 @@ mod tests {
             };
             fs::write(root.join("sessions.json"), primary).unwrap();
             fs::write(root.join("sessions.bak"), b"damaged synthetic backup").unwrap();
-            let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+            let app = Application::open(
+                root.clone(),
+                root.with_file_name("work"),
+                root.with_file_name("engines"),
+                root.with_file_name("outputs"),
+            );
             assert_eq!(
                 app.ready().err().as_deref(),
                 Some(if future {
@@ -1355,7 +1465,7 @@ mod tests {
                 fs::read(root.join("sessions.bak")).unwrap(),
                 b"damaged synthetic backup"
             );
-            assert!(!root.join("data/queue.json").exists());
+            assert!(!root.join("queue.json").exists());
         }
     }
     #[test]
@@ -1363,7 +1473,12 @@ mod tests {
         let root = fixture();
         fs::write(root.join("follows.json"), b"damaged primary").unwrap();
         fs::write(root.join("follows.bak"), b"damaged backup").unwrap();
-        let app = Application::open(root.clone(), root.join("engines"), root.join("outputs"));
+        let app = Application::open(
+            root.clone(),
+            root.with_file_name("work"),
+            root.with_file_name("engines"),
+            root.with_file_name("outputs"),
+        );
         assert_eq!(
             app.ready().err().as_deref(),
             Some("startup_data_unavailable")
@@ -1378,6 +1493,6 @@ mod tests {
             fs::read(root.join("follows.bak")).unwrap(),
             b"damaged backup"
         );
-        assert!(!root.join("data/queue.json").exists());
+        assert!(!root.join("queue.json").exists());
     }
 }

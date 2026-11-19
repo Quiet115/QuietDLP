@@ -15,9 +15,19 @@ fn main() {
     let startup =
         startup::Startup::parse(std::env::args_os().skip(1), &context.config().identifier)
             .expect("Invalid QuietDLP startup arguments");
-    startup.configure(&mut context);
+    let roots = if let Some(data) = &startup.data {
+        qdlp_engine::roots::DataRoots::isolated(data)
+    } else {
+        qdlp_engine::roots::DataRoots::production()
+    }
+    .and_then(qdlp_engine::roots::DataRoots::prepare)
+    .expect("Unable to prepare QuietDLP data directories");
+    startup
+        .configure(&mut context, &roots)
+        .expect("Invalid QuietDLP WebView location");
     let incoming = startup::LaunchState::new(startup.links.clone());
     tauri::Builder::default()
+        .manage(roots)
         .manage(startup)
         .manage(incoming)
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {

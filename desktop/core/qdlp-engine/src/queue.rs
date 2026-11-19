@@ -151,8 +151,39 @@ impl Drop for StopBatch<'_> {
 pub struct Queue(Arc<Inner>);
 static NEXT: AtomicU64 = AtomicU64::new(1);
 impl Queue {
+    /// Compatibility layout for standalone fixtures. The app uses explicit state/work roots.
     pub fn open(
         data: PathBuf,
+        destination: PathBuf,
+        engine: PathBuf,
+        parallel: usize,
+    ) -> io::Result<Self> {
+        Self::open_directories(
+            data.clone(),
+            data.join("work"),
+            destination,
+            engine,
+            parallel,
+        )
+    }
+    pub fn open_at(
+        state_root: PathBuf,
+        work_root: PathBuf,
+        destination: PathBuf,
+        engine: PathBuf,
+        parallel: usize,
+    ) -> io::Result<Self> {
+        let roots = crate::roots::DataRoots {
+            state_root,
+            work_root,
+        }
+        .prepare()?;
+        let stage = roots.work_dir("downloads")?;
+        Self::open_directories(roots.state_root, stage, destination, engine, parallel)
+    }
+    fn open_directories(
+        data: PathBuf,
+        stage: PathBuf,
         destination: PathBuf,
         engine: PathBuf,
         parallel: usize,
@@ -163,7 +194,6 @@ impl Queue {
         let loaded = store.load::<Vec<Download>>()?;
         let recovered = loaded.as_ref().is_some_and(|v| v.recovered);
         let mut items = loaded.map(|v| v.value).unwrap_or_default();
-        let stage = data.join("work");
         fs::create_dir_all(&stage)?;
         let canonical_stage = stage.canonicalize()?;
         let mut cleanup_pending = false;
@@ -277,6 +307,7 @@ impl Queue {
             shutdown: tokio::sync::Mutex::new(()),
         })))
     }
+    /// Compatibility layout for standalone fixtures; no production-root discovery.
     pub fn open_with_conversion(
         data: PathBuf,
         destination: PathBuf,
@@ -291,6 +322,38 @@ impl Queue {
             ffmpeg,
             ffprobe,
             data.join("conversion-work"),
+            destination,
+            inner.slots.clone(),
+        )?);
+        Ok(queue)
+    }
+    pub fn open_with_conversion_at(
+        state_root: PathBuf,
+        work_root: PathBuf,
+        destination: PathBuf,
+        engine: PathBuf,
+        ffmpeg: PathBuf,
+        ffprobe: PathBuf,
+        parallel: usize,
+    ) -> io::Result<Self> {
+        let roots = crate::roots::DataRoots {
+            state_root,
+            work_root,
+        }
+        .prepare()?;
+        let conversion_work = roots.work_dir("conversions")?;
+        let mut queue = Self::open_at(
+            roots.state_root,
+            roots.work_root,
+            destination.clone(),
+            engine,
+            parallel,
+        )?;
+        let inner = Arc::get_mut(&mut queue.0).expect("new queue has one owner");
+        inner.conversions = Some(ConversionService::open(
+            ffmpeg,
+            ffprobe,
+            conversion_work,
             destination,
             inner.slots.clone(),
         )?);

@@ -5,6 +5,7 @@ use std::{
     sync::Mutex,
 };
 fn prepare_data(path: PathBuf, production: &str) -> io::Result<PathBuf> {
+    qdlp_engine::roots::DataRoots::isolated(&path)?;
     std::fs::create_dir_all(&path)?;
     let path = path.canonicalize()?;
     let marker = path.join("quietdlp-fixture.json");
@@ -20,7 +21,7 @@ fn prepare_data(path: PathBuf, production: &str) -> io::Result<PathBuf> {
             let value: serde_json::Value = serde_json::from_slice(&bytes)
                 .map_err(|_| io::Error::other("invalid_isolated_data"))?;
             if value["app"] != "QuietDLP-test"
-                || value["format"].as_u64() != Some(1)
+                || value["format"].as_u64() != Some(2)
                 || value["identifier"] != production
             {
                 return Err(io::Error::other("invalid_isolated_data"));
@@ -35,7 +36,7 @@ fn prepare_data(path: PathBuf, production: &str) -> io::Result<PathBuf> {
                 .create_new(true)
                 .open(marker)?;
             file.write_all(
-                serde_json::json!({"app":"QuietDLP-test","format":1,"identifier":production})
+                serde_json::json!({"app":"QuietDLP-test","format":2,"identifier":production})
                     .to_string()
                     .as_bytes(),
             )?;
@@ -119,13 +120,19 @@ impl Startup {
             links: qdlp_core::launch::incoming_links(links),
         })
     }
-    pub fn configure<R: tauri::Runtime>(&self, context: &mut tauri::Context<R>) {
+    pub fn configure<R: tauri::Runtime>(
+        &self,
+        context: &mut tauri::Context<R>,
+        roots: &qdlp_engine::roots::DataRoots,
+    ) -> io::Result<()> {
         context.config_mut().identifier = self.identifier.clone();
-        if let Some(data) = &self.data {
-            for window in &mut context.config_mut().app.windows {
-                window.data_directory = Some(data.join("webview").join(&window.label));
+        for window in &mut context.config_mut().app.windows {
+            if !qdlp_core::follow::safe_id(&window.label) {
+                return Err(io::Error::other("invalid_webview_location"));
             }
+            window.data_directory = Some(roots.work_dir(&format!("webview/{}", window.label))?);
         }
+        Ok(())
     }
 }
 pub struct LaunchState(Mutex<qdlp_core::launch::LaunchInbox>);
@@ -166,6 +173,49 @@ impl LaunchState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn production_namespace_uses_injected_work_for_webviews_without_identifier_data_directory() {
+        let root = directory();
+        let roots = qdlp_engine::roots::DataRoots::from_known_folders(
+            &root.join("Roaming"),
+            &root.join("Local"),
+        )
+        .unwrap()
+        .prepare()
+        .unwrap();
+        let startup = Startup::parse(Vec::<OsString>::new(), "app.quietdlp.desktop").unwrap();
+        let mut context: tauri::Context<tauri::test::MockRuntime> =
+            tauri::test::mock_context(tauri::test::noop_assets());
+        context.config_mut().app.windows.push(Default::default());
+        startup.configure(&mut context, &roots).unwrap();
+        assert_eq!(context.config().identifier, "app.quietdlp.desktop");
+        assert_eq!(
+            context.config().app.windows[0]
+                .data_directory
+                .as_ref()
+                .unwrap(),
+            &roots.work_root.join("webview/main")
+        );
+        assert!(!root.join("app.quietdlp.desktop").exists());
+    }
+    #[test]
+    fn old_fixture_layout_is_rejected_without_creating_new_roots_or_migrating_it() {
+        let data = directory();
+        let marker = data.join("quietdlp-fixture.json");
+        let bytes = br#"{"app":"QuietDLP-test","format":1,"identifier":"app.quietdlp.desktop"}"#;
+        std::fs::write(&marker, bytes).unwrap();
+        std::fs::write(data.join("settings.json"), b"preserve old synthetic layout").unwrap();
+        assert!(
+            Startup::parse(
+                ["--data-dir".into(), data.as_os_str().to_owned()],
+                "app.quietdlp.desktop"
+            )
+            .is_err()
+        );
+        assert_eq!(std::fs::read(marker).unwrap(), bytes);
+        assert!(!data.join("state").exists());
+        assert!(!data.join("work").exists());
+    }
     fn directory() -> std::path::PathBuf {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../test-data");
@@ -180,7 +230,7 @@ mod tests {
             NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
         std::fs::create_dir(&path).unwrap();
-        path
+        path.canonicalize().unwrap()
     }
     #[test]
     fn protocol_entry_accepts_one_link_without_interpreting_console_options() {
@@ -240,14 +290,18 @@ mod tests {
         .unwrap();
         assert_ne!(startup.identifier, "app.quietdlp.desktop");
         assert_eq!(startup.links.as_ref().unwrap(), &["https://example.test/a"]);
-        startup.configure(&mut context);
+        let roots = qdlp_engine::roots::DataRoots::isolated(&data)
+            .unwrap()
+            .prepare()
+            .unwrap();
+        startup.configure(&mut context, &roots).unwrap();
         assert_eq!(context.config().identifier, startup.identifier);
         assert!(
             context.config().app.windows[0]
                 .data_directory
                 .as_ref()
                 .unwrap()
-                .starts_with(data.canonicalize().unwrap())
+                .starts_with(roots.work_root.join("webview"))
         );
         let equals = Startup::parse(
             [format!("--data-dir={}", data.display()).into()],
