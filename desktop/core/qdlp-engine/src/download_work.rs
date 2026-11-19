@@ -1,5 +1,5 @@
 //! Ownership evidence for a single completed media file in private download work.
-use crate::storage::{self, FileIdentity, OwnedOutput};
+use crate::storage::{self, FileIdentity, OwnedOutput, is_reparse, valid_directory};
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::Path};
 
@@ -96,20 +96,6 @@ impl DownloadWork {
     }
 }
 
-fn is_reparse(metadata: &fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        metadata.file_attributes() & 0x400 != 0
-    }
-    #[cfg(not(windows))]
-    metadata.file_type().is_symlink()
-}
-
-pub(crate) fn valid_directory(path: &Path, metadata: &fs::Metadata) -> io::Result<bool> {
-    Ok(metadata.is_dir() && !is_reparse(metadata) && path.canonicalize()? == path)
-}
-
 impl PrivateCopy {
     fn remove(
         &self,
@@ -162,8 +148,8 @@ impl PrivateCopy {
         }
         #[cfg(windows)]
         {
-            let _stage = lock_dir(stage)?;
-            let work_guard = lock_dir(&work)?;
+            let _stage = storage::lock_directory(stage)?;
+            let work_guard = storage::lock_directory(&work)?;
             if !storage::handle_identity(&work_guard)?
                 .is_some_and(|current| directory.same_file(&current))
             {
@@ -178,21 +164,6 @@ impl PrivateCopy {
             Err(weak())
         }
     }
-}
-
-#[cfg(windows)]
-fn lock_dir(path: &Path) -> io::Result<fs::File> {
-    use std::os::windows::fs::OpenOptionsExt;
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .share_mode(3)
-        .custom_flags(0x0200_0000 | 0x0020_0000)
-        .open(path)?;
-    let metadata = file.metadata()?;
-    if !valid_directory(path, &metadata)? {
-        return Err(invalid());
-    }
-    Ok(file)
 }
 
 #[cfg(windows)]

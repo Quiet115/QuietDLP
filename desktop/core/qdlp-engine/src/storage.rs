@@ -8,7 +8,7 @@ use std::{
 };
 
 static TEMP_ID: AtomicU64 = AtomicU64::new(1);
-fn temporary(root: &Path, name: &str) -> PathBuf {
+pub(crate) fn temporary(root: &Path, name: &str) -> PathBuf {
     root.join(format!(
         ".{name}-{}-{}.new",
         std::process::id(),
@@ -307,6 +307,38 @@ pub struct Publication {
 }
 pub fn hash_file(path: &Path) -> io::Result<(String, u64)> {
     hash_reader(verification_file(path)?)
+}
+pub(crate) fn is_reparse(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    metadata.file_type().is_symlink()
+}
+pub(crate) fn valid_directory(path: &Path, metadata: &fs::Metadata) -> io::Result<bool> {
+    Ok(metadata.is_dir() && !is_reparse(metadata) && path.canonicalize()? == path)
+}
+/// Keep a canonical directory open without granting replacement on Windows.
+pub(crate) fn lock_directory(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options
+            .share_mode(3)
+            .custom_flags(0x0200_0000 | 0x0020_0000);
+    }
+    let file = options.open(path)?;
+    if !valid_directory(path, &file.metadata()?)? {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "directory changed",
+        ));
+    }
+    Ok(file)
 }
 pub(crate) fn verification_file(path: &Path) -> io::Result<File> {
     if fs::symlink_metadata(path)?.file_type().is_symlink() {

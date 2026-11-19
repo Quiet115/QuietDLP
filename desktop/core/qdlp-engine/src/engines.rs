@@ -58,6 +58,41 @@ pub struct EngineManager {
 pub struct EngineLease {
     active: Arc<Mutex<usize>>,
 }
+
+fn valid_version(version: &str) -> bool {
+    version.len() <= 64
+        && version.split('.').all(qdlp_core::follow::safe_id)
+        && version
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && version
+            .as_bytes()
+            .last()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && qdlp_core::names::windows_name(version) == version
+}
+
+fn stage_candidate(directory: &Path, candidate: &Path, bytes: &[u8]) -> io::Result<()> {
+    // A process interrupted while writing leaves only an unselected .new file.
+    for _ in 0..1000 {
+        let pending = crate::storage::temporary(directory, "engine-download");
+        let mut file = match OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&pending)
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        };
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        return crate::storage::move_new(&pending, candidate);
+    }
+    Err(io::Error::other("engine staging names exhausted"))
+}
 impl Drop for EngineLease {
     fn drop(&mut self) {
         if let Ok(mut n) = self.active.lock() {
@@ -84,9 +119,22 @@ impl EngineManager {
         })
     }
     pub fn pointer(&self) -> io::Result<Option<EnginePointer>> {
-        Ok(AtomicStore::new(&self.root, "engine")?
-            .load()?
-            .map(|v| v.value))
+        let pointer = AtomicStore::new(&self.root, "engine")?
+            .load::<EnginePointer>()?
+            .map(|v| v.value);
+        if let Some(pointer) = &pointer
+            && (!valid_version(&pointer.current)
+                || pointer
+                    .previous
+                    .as_deref()
+                    .is_some_and(|previous| !valid_version(previous)))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid engine version",
+            ));
+        }
+        Ok(pointer)
     }
     pub fn install(
         &self,
@@ -95,7 +143,7 @@ impl EngineManager {
         expected_sha256: &str,
         probe: impl FnOnce(&Path) -> io::Result<()>,
     ) -> io::Result<()> {
-        if !qdlp_core::follow::safe_id(version) {
+        if !valid_version(version) {
             return Err(io::Error::other("invalid engine version"));
         }
         let active = self
@@ -106,18 +154,30 @@ impl EngineManager {
             return Err(io::Error::other("engine in use; update deferred"));
         }
         verify_sha256(bytes, expected_sha256)?;
+        let _root_guard = crate::storage::lock_directory(&self.root)?;
+        let previous = self.pointer()?.map(|pointer| pointer.current);
         let directory = self.root.join(version);
-        fs::create_dir(&directory)?;
+        match fs::create_dir(&directory) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+        let _version_guard = crate::storage::lock_directory(&directory)?;
         let candidate = directory.join("engine.exe");
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&candidate)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        drop(file);
-        probe(&candidate)?;
-        let previous = self.pointer()?.map(|p| p.current);
+        match fs::symlink_metadata(&candidate) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                stage_candidate(&directory, &candidate, bytes)?;
+            }
+            Ok(_) => {}
+            Err(error) => return Err(error),
+        }
+        // A candidate left before the pointer commit may be reused only after
+        // independent verification of its actual bytes. Never replace it.
+        let verified = VerifiedBinary::open(&candidate, expected_sha256)?;
+        probe(verified.path())?;
+        if previous.as_deref() == Some(version) {
+            return Ok(());
+        }
         AtomicStore::new(&self.root, "engine")?.save(&EnginePointer {
             current: version.into(),
             previous,
@@ -171,6 +231,96 @@ mod tests {
         assert!(m.install("v2", bytes, &hash, |_| Ok(())).is_err());
         drop(lease);
         m.install("v2", bytes, &hash, |_| Ok(())).unwrap();
+        assert_eq!(
+            m.pointer().unwrap().unwrap(),
+            EnginePointer {
+                current: "v2".into(),
+                previous: Some("v1".into())
+            }
+        );
+    }
+
+    #[test]
+    fn dotted_release_versions_install_without_accepting_windows_path_aliases() {
+        let m = manager();
+        let bytes = b"synthetic engine";
+        let hash = format!("{:x}", Sha256::digest(bytes));
+        for invalid in ["../elsewhere", ".hidden", "v2..3", "v2.", "NUL.bin", "AUX"] {
+            assert!(
+                m.install(invalid, bytes, &hash, |_| panic!(
+                    "invalid version was probed"
+                ))
+                .is_err()
+            );
+        }
+        assert_eq!(m.pointer().unwrap(), None);
+        m.install("2026.10.26", bytes, &hash, |path| {
+            assert_eq!(fs::read(path)?, bytes);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(m.pointer().unwrap().unwrap().current, "2026.10.26");
+    }
+
+    #[test]
+    fn interrupted_staging_is_retryable_but_foreign_final_bytes_are_preserved() {
+        let m = manager();
+        let after = b"new synthetic engine";
+        let hash = format!("{:x}", Sha256::digest(after));
+        let interrupted = m.root.join("v2");
+        fs::create_dir(&interrupted).unwrap();
+        let partial = interrupted.join(".engine-download-interrupted.new");
+        fs::write(&partial, b"partial").unwrap();
+        let foreign = m.root.join("v3");
+        fs::create_dir(&foreign).unwrap();
+        fs::write(foreign.join("engine.exe"), b"different synthetic bytes").unwrap();
+        assert!(
+            m.install("v3", after, &hash, |_| panic!(
+                "unverified candidate was probed"
+            ))
+            .is_err()
+        );
+        assert_eq!(m.pointer().unwrap(), None);
+        m.install("v2", after, &hash, |path| {
+            assert_eq!(fs::read(path)?, after);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(m.pointer().unwrap().unwrap().current, "v2");
+        assert_eq!(fs::read(partial).unwrap(), b"partial");
+        assert_eq!(
+            fs::read(foreign.join("engine.exe")).unwrap(),
+            b"different synthetic bytes"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_failed_pointer_commit_can_retry_the_same_verified_version_without_overwriting_it() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let m = manager();
+        let before = b"old synthetic engine";
+        let after = b"new synthetic engine";
+        let old_hash = format!("{:x}", Sha256::digest(before));
+        let new_hash = format!("{:x}", Sha256::digest(after));
+        m.install("v1", before, &old_hash, |_| Ok(())).unwrap();
+        let lock = OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(m.root.join("engine.json"))
+            .unwrap();
+        assert!(m.install("v2", after, &new_hash, |_| Ok(())).is_err());
+        assert_eq!(m.pointer().unwrap().unwrap().current, "v1");
+        drop(lock);
+        let known = m.root.join("v2/engine.exe");
+        let identity = crate::storage::identity(&known).unwrap().unwrap();
+        m.install("v2", after, &new_hash, |path| {
+            assert_eq!(fs::read(path)?, after);
+            Ok(())
+        })
+        .unwrap();
+        assert!(identity.same_file(&crate::storage::identity(&known).unwrap().unwrap()));
+        assert_eq!(fs::read(m.root.join("v1/engine.exe")).unwrap(), before);
         assert_eq!(
             m.pointer().unwrap().unwrap(),
             EnginePointer {

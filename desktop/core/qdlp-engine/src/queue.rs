@@ -260,7 +260,7 @@ impl Queue {
             }
             let work = canonical_stage.join(&item.id);
             match fs::symlink_metadata(&work) {
-                Ok(metadata) if crate::download_work::valid_directory(&work, &metadata)? => {
+                Ok(metadata) if crate::storage::valid_directory(&work, &metadata)? => {
                     let cache = work.join(".engine-temp");
                     match fs::symlink_metadata(&cache) {
                         Ok(_) => match crate::scratch::ScratchPool::open(cache) {
