@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 18:44 Bogotá. Las 547 pruebas y la compilación Windows pasaron. El buscador enfocó «Importar ajustes» y Espacio abrió el selector. En el diálogo real, cancelar conservó los ajustes y confirmar guardó el límite de cinco descargas simultáneas. El selector de exportación canceló sin crear un archivo. Quedan la restauración conjunta y Narrator.
+
 Control 18:37 Bogotá. M5 mueve el foco al elegir un resultado de Ajustes. Pasaron 113 pruebas de interfaz. Faltan la prueba en ventana y Narrator.
 
 Control 18:31 Bogotá. M7 comprobó cinco descargas concurrentes con un servidor local y el motor real. Terminaron con los SHA esperados y reaparecieron al abrir el historial. La ejecución duró 12,31 s. Queda el ensayo de rendimiento con la ventana activa. Evidencia `docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md`.

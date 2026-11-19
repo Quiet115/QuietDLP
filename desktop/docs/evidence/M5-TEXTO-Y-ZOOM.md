@@ -27,4 +27,6 @@ El instalador fijo para el ensayo M2, fuente c3d6a98/SHA 4bcce51d…25261ba, per
 
 ## Foco del buscador de Ajustes
 
-2026-11-19. Al elegir un resultado, el buscador abre el apartado, enfoca el ajuste y lo desplaza a la vista. «Importar ajustes» apunta a su propio botón. Sesiones y Reglas por sitio enfocan sus secciones, con nombres que toma el lector de pantalla de sus encabezados. El siguiente Tab entra en los controles de la sección. Las 113 pruebas de interfaz pasaron, incluidas las que comprueban los destinos y los nombres de las secciones. Queda probar la secuencia de teclas en la ventana y escuchar el anuncio con Narrator. Log `spikes/evidence/m5-settings-focus-20261119.log`.
+2026-11-19. Al elegir un resultado, el buscador abre el apartado y enfoca el ajuste. Sesiones y Reglas por sitio enfocan sus secciones y toman sus nombres accesibles de los encabezados. Pasaron 113 pruebas de interfaz, incluidas las que comprueban los destinos y los nombres de esas secciones. Log `spikes/evidence/m5-settings-focus-20261119.log`.
+
+En la ventana aislada, elegí el resultado «Importar ajustes» con el ratón y vi el foco en su botón. Espacio abrió el selector. Tras confirmar la importación, Mayús+Tab movió el foco a «Exportar ajustes». Probé también que buscar «perfil» muestra la etiqueta del apartado una sola vez por resultado. Quedan la activación del resultado usando solo el teclado, el recorrido de Sesiones y Reglas por sitio y la prueba con Narrator.

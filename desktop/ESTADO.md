@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 18:44 Bogotá. Probé M5 y M6 en la ventana aislada. Espacio abrió «Importar ajustes» desde el foco del buscador. Cancelar conservó el archivo y confirmar guardó el límite de cinco descargas simultáneas. La exportación también se pudo cancelar sin crear un JSON. Pasaron 547 pruebas y la compilación quedó en su ruta habitual. Falta restaurar historial y seguidos y probar Narrator.
+
 - Control 18:37 Bogotá. Elegir un resultado de Ajustes mueve el foco al control o a la sección correspondiente. Pasaron 113 pruebas de interfaz. Quedan el recorrido por teclado en ventana y el anuncio con Narrator. `docs/evidence/M5-TEXTO-Y-ZOOM.md`.
 
 - Control 18:31 Bogotá. Cinco descargas alcanzaron el servidor local antes de que respondiera a la primera. La cola terminó los cinco trabajos y los recuperó al reabrir el historial. Las cinco salidas tuvieron el mismo SHA-256 que la fuente. El ensayo completo tardó 12,31 s. Queda repetir la prueba con la ventana activa para medir CPU, memoria y respuesta. `docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md`.
@@ -259,7 +261,7 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
 | M5 | Parcial: barra de etiquetas corregida y revisada en ventana real; teclado del flujo inicial y detalles/pausa comprobados. Recorte de estado corregido; zoom WebView 100→200→100, navegación/Detalles/búsqueda revisados (M5-TEXTO-Y-ZOOM). Restan recorrido completo/todos los modos, tamaño mínimo, escala Windows/Narrator y 5 000 filas en la app real. |
-| M6 | Exportación comprobada en la ventana de Windows. Importación de ajustes con vista previa y confirmación probada de forma automatizada. Quedan la importación en ventana, la restauración conjunta, la actualización y la comprobación del estándar de apps. |
+| M6 | Exportación, cancelación e importación de ajustes comprobadas en Windows. Quedan restaurar historial y seguidos, actualizar la app y comprobar el estándar de apps. |
 | M7 | Abierto: QA real, caos, paridad 100 %, Narrator/200 % y medidas de rendimiento. |
 | M8 | Abierto: revisión de seguridad y requisitos, avisos/licencias finales y documentación de producto. |
 | M9 | Abierto: script reproducible, instalar/actualizar/desinstalar aislado y ensayo de firma/publicación sin publicar. |

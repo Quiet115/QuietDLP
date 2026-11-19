@@ -185,7 +185,7 @@ export default {
   profileNoChanges:'Your current settings already match this profile.',
   profileGroupAdvanced:'Advanced options',
   profileChanges:'{section} · {count} to change',
-  profileOtherData:'This step leaves History and Following as they are. The file has {history} history entries, {follows} followed pages and {omitted} omitted history entries.',
+  profileOtherData:'This step imports settings. The counts for history ({history}), followed pages ({follows}), and omitted entries ({omitted}) are for reference.',
   profile_import_invalid:'This file does not contain a valid settings profile for QuietDLP.',
   profile_import_newer:'This settings profile requires a newer version of QuietDLP.',
   profile_import_too_large:'Choose a settings profile that is 8 MB or smaller.',

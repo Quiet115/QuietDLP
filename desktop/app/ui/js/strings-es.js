@@ -185,7 +185,7 @@ export default {
   profileNoChanges:'Tus ajustes actuales ya coinciden con este perfil.',
   profileGroupAdvanced:'Opciones avanzadas',
   profileChanges:'{section} · {count} por cambiar',
-  profileOtherData:'Tu historial y tus páginas seguidas se conservan. El archivo contiene {history} entradas del historial y {follows} páginas seguidas, y registra {omitted} entradas omitidas.',
+  profileOtherData:'La importación aplica los ajustes. El historial ({history}), las páginas seguidas ({follows}) y las entradas omitidas ({omitted}) se muestran como referencia.',
   profile_import_invalid:'Este archivo no contiene un perfil de ajustes válido para QuietDLP.',
   profile_import_newer:'Este perfil de ajustes requiere una versión más reciente de QuietDLP.',
   profile_import_too_large:'Elige un perfil de ajustes de 8 MB o menos.',

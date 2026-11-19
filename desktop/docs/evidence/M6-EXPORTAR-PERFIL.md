@@ -10,7 +10,7 @@ La prueba de almacenamiento reabrió el JSON y cotejó el idioma, el límite de 
 
 La copia aislada en español guardó `test-data/local-consent-gui-20261119/profile-export-proof-20261119.json` y anunció «Perfil de ajustes guardado». El archivo usa el formato 1, identifica Windows y contiene 25 claves admitidas. Cotejé el idioma y la comprobación automática del motor con los datos de prueba. Su SHA-256 es `c2a9e64b5a8d81449aeb8719ff8279c0952e71f71e78425433d359767c2f675e`.
 
-Pasaron 541 pruebas, formato, Clippy, compilación release e inspección PE. Corregí después la etiqueta duplicada en el buscador y pasaron las pruebas de interfaz. Quedan la comprobación de esa etiqueta en Windows y la cancelación desde el selector real.
+Pasaron 541 pruebas, formato, Clippy, compilación release e inspección PE. Corregí después la etiqueta duplicada en el buscador. Comprobé la etiqueta en Windows y cancelé un segundo guardado. La carpeta de ensayo conservó los dos JSON que ya tenía.
 
 ## Importar ajustes
 
@@ -18,4 +18,10 @@ Pasaron 541 pruebas, formato, Clippy, compilación release e inspección PE. Cor
 
 Las pruebas con almacenes aislados comprobaron que la vista previa deja el disco intacto y que la app aplica el contenido revisado aunque luego se sustituya el archivo. Cancelar descarta los cambios y un ajuste modificado durante la revisión obliga a abrir el perfil otra vez. Un fallo de escritura conserva los ajustes anteriores. También probé el archivo dañado, el UTF-8 inválido, la versión futura, el archivo ausente y el límite de tamaño. La búsqueda y los recuentos del diálogo pasaron en ambos idiomas.
 
-Pasaron 546 pruebas automatizadas, formato y Clippy. El binario compilado pasó la inspección PE como x64 con manifiesto `asInvoker` y rutas largas. Windows denegó a Cargo la sustitución de `target/release/quietdlp-desktop.exe` mientras seguía abierta la copia anterior. El ejecutable de compilación tiene 21828608 bytes y SHA-256 `55c53725ba92b7ca795b11134ac30da59c5d817b658f2911c90859305feef092`. Queda probar la importación en la ventana de Windows. Log `spikes/evidence/m6-settings-profile-import-final.log`.
+Pasaron 546 pruebas automatizadas, formato y Clippy. Windows denegó a Cargo la sustitución de `target/release/quietdlp-desktop.exe` mientras seguía abierta la copia anterior. La compilación inicial pasó la inspección PE desde su carpeta de compilación. Log `spikes/evidence/m6-settings-profile-import-final.log`.
+
+Tras cerrar esa copia, `tools/check.ps1 -Shell` dejó el nuevo ejecutable en su ruta habitual. Pasaron 547 pruebas, formato, Clippy y la inspección PE. El ejecutable del recorrido tiene SHA-256 `4fec3532c1bb553f62cc026018ea229ee794552dad7937711c6ff8022b436bc4`. Log `spikes/evidence/m5-m6-follow-up-20261119.log`.
+
+En el ensayo Windows aislado, el diálogo en español mostró un cambio en Cola y red, una entrada histórica y dos omitidas. Cancelé con Enter y el archivo de ajustes conservó el SHA-256 anterior. Volví a abrir el perfil y confirmé con Tab y Enter. La ventana anunció «Ajustes importados» y guardó el límite de cinco descargas simultáneas, antes tres. El respaldo conservó los ajustes previos. Cotejé el idioma, los dos interruptores de actualización y la ausencia de un almacén nuevo de historial o seguidos. La restauración conjunta queda pendiente.
+
+El diálogo de prueba mostró «1 entradas». Cambié ambos idiomas para mostrar los recuentos entre paréntesis, con los mismos tres valores. Pasaron las 113 pruebas de interfaz con el texto nuevo. El recorrido en ventana usó el texto anterior.
