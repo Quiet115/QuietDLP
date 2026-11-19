@@ -152,6 +152,7 @@ export const palettes={
   sky:{dark:false,bg:'#F0F5FF',surface:'#FFFFFF',accent:'#2A5FE0',text:'#14181F',onAccent:'#FFFFFF'},
 };
 export const REGISTRY=[
+  {id:'session_import',page:'sessions',title:'importCookies',kind:'sessionImport',keywords:'cookies session import login account sesiones importar cuenta acceso'},
   {id:'sponsor_mode',page:'downloads',title:'sponsorMode',help:'sponsorHelp',kind:'sponsorMode',advanced:true,keywords:'SponsorBlock sponsor remove mark segments patrocinio publicidad segmentos capitulos'},
   {id:'sponsor_cats',page:'downloads',title:'sponsorCategories',help:'sponsorCategoriesHelp',kind:'sponsorCategories',advanced:true,keywords:'SponsorBlock categories segments categorias segmentos intro outro'},
   {id:'name_template',page:'downloads',title:'globalFilename',help:'globalFilenameHelp',kind:'filename',advanced:true,keywords:'file names filename pattern template nombres archivos plantilla'},

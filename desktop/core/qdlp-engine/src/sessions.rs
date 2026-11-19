@@ -78,6 +78,22 @@ pub struct SessionInfo {
     pub cookie_count: usize,
     pub domains: Vec<String>,
 }
+/// A read-only preview owns exactly the credentials that confirmation will save.
+pub struct CookieImport(Book);
+impl CookieImport {
+    pub fn parse(text: &str) -> io::Result<Self> {
+        let imported = secrets::parse_cookies(text).map_err(|_| invalid())?;
+        if imported.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "session_empty"));
+        }
+        let book = Book { imported };
+        book.validate()?;
+        Ok(Self(book))
+    }
+    pub fn metadata(&self) -> SessionInfo {
+        self.0.info()
+    }
+}
 pub struct SessionStore {
     store: AtomicStore,
     book: Mutex<Book>,
@@ -109,21 +125,19 @@ impl SessionStore {
     }
     /// Replaces only the explicitly imported jar. It never opens a browser profile.
     pub fn import_cookies(&self, text: &str) -> io::Result<SessionInfo> {
-        let imported = secrets::parse_cookies(text).map_err(|_| invalid())?;
-        if imported.is_empty() {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "session_empty"));
-        }
-        let next = Book { imported };
-        next.validate()?;
+        self.commit_import(&CookieImport::parse(text)?)
+    }
+    pub fn commit_import(&self, prepared: &CookieImport) -> io::Result<SessionInfo> {
+        let next = &prepared.0;
         let mut current = self
             .book
             .lock()
             .map_err(|_| io::Error::other("session_lock_failed"))?;
-        if *current != next {
+        if *current != *next {
             self.store
                 .save(&Protected(next.clone()))
                 .map_err(|e| mapped(e, "session_save_failed"))?;
-            *current = next;
+            *current = next.clone();
         }
         Ok(current.info())
     }

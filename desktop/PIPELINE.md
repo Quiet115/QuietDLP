@@ -1,6 +1,6 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 16:50 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 19:15 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
@@ -24,6 +24,8 @@ Control M4 16:50: almacén de cookies importadas con DPAPI/AtomicStore, validaci
 - Pila (D1–D7 de `docs/DESIGN.md`): Tauri 2 + Rust, interfaz HTML sin framework, motores como programas aparte.
 
 ## Progreso
+
+Control M4 19:15: importación de cookies.txt desde selector nativo, vista previa de recuento/dominios y confirmación de reemplazo; token de un uso, cancelar/reemplazar/abandonar revocan, fallo conserva revisión para reintentar. -Shell 310 Rust/30 nativas/87 UI/16 herramientas/release/PE correcto, repetido tras foco visible. GUI real EN por teclado: preview sin escritura, Enter cancela, Tab+Enter confirma; ES y reapertura recuperan colección sintética, fuente/historial/vídeo intactos y principal cifrado sin valores en claro. docs/evidence/M4-IMPORTACION-SESIONES.md. M3 único cerrado (1 de 9), M4 principal; motor aún no consume sesiones. Siguiente ficha: operaciones y controles de seguimiento. Permiso de PC vigente y reanudación única de 20:31:58 conservada.
 
 Control M4 16:09: cierre consolida solo Pause al detener todos los trabajadores; conserva guardados inmediatos de diarios/cancelaciones/admisiones y expone fallo/reintento. -Shell 296 Rust/25 nativas/78 UI/16 herramientas/release/PE correctos. Prueba de 1.001 con reapertura duradera, 1,21 s observado en suite (antes 106–165 s), sin promesa de tiempo de GUI. docs/evidence/M4-CIERRE-COLA-EN-TANDA.md. Sigue pendiente aviso/reintento al salir en pantalla y el resto de M4; siguiente operaciones de seguimiento/carreras. M3 único cerrado; permiso y reanudación de 20:31:58 vigentes.
 

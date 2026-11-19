@@ -6,6 +6,7 @@ mod commands;
 mod following;
 mod integrity;
 mod local;
+mod sessions;
 mod startup;
 use tauri::{Emitter, Manager};
 fn main() {
@@ -32,6 +33,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
             commands::retry_shutdown,
+            commands::pick_session_import,
+            commands::confirm_session_import,
+            commands::clear_session_import,
             commands::save_site_rule,
             commands::remove_site_rule,
             commands::prepare_filename,

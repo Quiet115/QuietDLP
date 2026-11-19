@@ -11,7 +11,8 @@ pub struct Application {
 struct Services {
     queue: Queue,
     follows: std::sync::Arc<qdlp_engine::following::FollowStore>,
-    sessions: qdlp_engine::sessions::SessionStore,
+    sessions: std::sync::Arc<qdlp_engine::sessions::SessionStore>,
+    cookie_imports: std::sync::Arc<crate::sessions::PendingImports>,
     follow_worker: std::sync::Arc<crate::following::Worker>,
     probes: qdlp_engine::probe::ProbeService,
     settings: Mutex<Settings>,
@@ -47,6 +48,56 @@ impl Application {
 }
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
+}
+#[tauri::command]
+pub async fn pick_session_import(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<Option<crate::sessions::ImportPreview>, String> {
+    crate::access::require_main(&window)?;
+    let pending = state.ready()?.cookie_imports.clone();
+    let (send, receive) = tokio::sync::oneshot::channel();
+    let picking = pending.begin_pick()?;
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("cookies.txt", &["txt"])
+        .pick_file(move |file| {
+            let _ = send.send(file);
+        });
+    let Some(file) = receive.await.map_err(|_| "session_file_unavailable")? else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|_| "session_file_unavailable")?;
+    let prepared =
+        tauri::async_runtime::spawn_blocking(move || crate::sessions::read_selected(&path))
+            .await
+            .map_err(|_| "session_file_unavailable".to_owned())??;
+    picking.review(prepared).map(Some)
+}
+#[tauri::command]
+pub async fn confirm_session_import(
+    window: tauri::WebviewWindow,
+    token: String,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::sessions::SessionInfo, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let pending = state.cookie_imports.clone();
+    let sessions = state.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || pending.commit(&token, &sessions))
+        .await
+        .map_err(|_| "session_unavailable".to_owned())?
+}
+#[tauri::command]
+pub fn clear_session_import(
+    window: tauri::WebviewWindow,
+    token: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    state.ready()?.cookie_imports.clear(&token)
 }
 #[tauri::command]
 pub fn retry_shutdown(
@@ -598,7 +649,7 @@ fn open_services(
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
     let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
     let follows = std::sync::Arc::new(qdlp_engine::following::FollowStore::open(&data)?);
-    let sessions = qdlp_engine::sessions::SessionStore::open(&data)?;
+    let sessions = std::sync::Arc::new(qdlp_engine::sessions::SessionStore::open(&data)?);
     let engine = engines.join("yt-dlp.exe");
     let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), data.join("probe-work"))?;
     let queue = Queue::open_with_conversion(
@@ -619,6 +670,7 @@ fn open_services(
         queue,
         follows,
         sessions,
+        cookie_imports: std::sync::Arc::new(crate::sessions::PendingImports::default()),
         follow_worker,
         probes,
         settings: Mutex::new(settings),

@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSessions} from '../../ui/js/sessions.js';
+import {languages,settingsRegistry,searchSettings} from '../../ui/js/model.js';
+class Node{
+  constructor(tag,attrs={},children=[]){this.tag=tag;this.attributes=attrs;this.children=children;this.textContent=attrs.text??'';this.disabled=Boolean(attrs.disabled);}
+  append(...nodes){this.children.push(...nodes);}
+  focus(){this.focused=true;}
+}
+const all=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(child=>all(child,tag))];
+const preview={token:'session-test',info:{cookie_count:2,domains:['example.invalid']}};
+function fixture(request,language='en'){
+  let controller,current,info={cookie_count:0,domains:[]};const calls=[];
+  const render=()=>{current=new Node('div');controller.render(current);};
+  controller=createSessions({el:(...args)=>new Node(...args),button:(text,click,attrs={})=>Object.assign(new Node('button',{text,...attrs}),{click}),t:key=>languages[language][key],request:async(command,args)=>{calls.push({command,args});return request(command,args);},getInfo:()=>info,onImported:value=>info=value,requestRender:render});
+  render();
+  return{controller,calls,render,get info(){return info;},get current(){return current;},click:key=>all(current,'button').find(node=>node.textContent===languages[language][key]).click()};
+}
+test('choosing previews only; explicit confirmation saves and consumes that exact token',async()=>{
+  for(const language of ['en','es']){
+    const f=fixture(async command=>({value:command==='pick_session_import'?preview:preview.info}),language);
+    await f.click('chooseCookies');
+    assert.deepEqual(f.calls.map(call=>call.command),['pick_session_import']);
+    assert.equal(f.info.cookie_count,0);
+    assert.ok(all(f.current,'button').find(node=>node.textContent===languages[language].cancelCookieImport).focused);
+    await f.click('saveCookieImport');
+    assert.deepEqual(f.calls[1],{command:'confirm_session_import',args:{token:'session-test'}});
+    assert.equal(f.info.cookie_count,2);
+    assert.equal(all(f.current,'button').some(node=>node.textContent===languages[language].saveCookieImport),false);
+  }
+});
+test('cancelling the dialog or the review preserves the current collection',async()=>{
+  const f=fixture(async command=>({value:command==='pick_session_import'?preview:null}));
+  await f.click('chooseCookies');await f.click('cancelCookieImport');
+  assert.deepEqual(f.calls.map(call=>call.command),['pick_session_import','clear_session_import']);
+  assert.deepEqual(f.calls[1].args,{token:'session-test'});
+  assert.equal(f.info.cookie_count,0);
+  const empty=fixture(async()=>({value:null}));await empty.click('chooseCookies');
+  assert.equal(empty.calls.length,1);assert.equal(empty.info.cookie_count,0);
+  assert.equal(all(empty.current,'button').length,1);
+});
+test('a failed save retains its preview for retry and never shows raw errors',async()=>{
+  let attempts=0;
+  const f=fixture(async command=>command==='pick_session_import'?{value:preview}:++attempts===1?{error:'session_save_failed'}:{value:preview.info});
+  await f.click('chooseCookies');await f.click('saveCookieImport');
+  assert.equal(f.info.cookie_count,0);
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.session_save_failed));
+  await f.click('saveCookieImport');assert.equal(f.info.cookie_count,2);
+  const bad=fixture(async()=>{throw Error('synthetic private path and value');});
+  await bad.click('chooseCookies');assert.equal(JSON.stringify(bad.current).includes('private'),false);
+  assert.ok(all(bad.current,'p').some(node=>node.textContent===languages.en.unknownError));
+});
+test('double submissions and detached controls cannot confirm a stale review',async()=>{
+  let resolve;const f=fixture(async command=>command==='pick_session_import'?{value:preview}:new Promise(done=>resolve=done));
+  await f.click('chooseCookies');
+  const confirm=all(f.current,'button').find(node=>node.textContent===languages.en.saveCookieImport);
+  const saving=confirm.click();await confirm.click();
+  assert.equal(f.calls.filter(call=>call.command==='confirm_session_import').length,1);
+  resolve({value:preview.info});await saving;await confirm.click();
+  assert.equal(f.calls.filter(call=>call.command==='confirm_session_import').length,1);
+});
+test('leaving during selection revokes the late preview without displaying or saving it',async()=>{
+  let resolve;const f=fixture(command=>command==='pick_session_import'?new Promise(done=>resolve=done):{value:null});
+  const choosing=f.click('chooseCookies');await Promise.resolve();f.controller.hide();f.render();
+  resolve({value:preview});await choosing;
+  assert.deepEqual(f.calls.map(call=>call.command),['pick_session_import','clear_session_import']);
+  assert.equal(all(f.current,'button').length,1);assert.equal(f.info.cookie_count,0);
+});
+test('session import is discoverable in either mode and limits domain rows with a visible remainder',async()=>{
+  for(const advanced of [false,true]){
+    assert.equal(settingsRegistry(advanced).find(item=>item.id==='session_import').page,'sessions');
+    assert.ok(searchSettings('cookies',advanced).some(item=>item.id==='session_import'));
+  }
+  const domains=Array.from({length:25},(_,index)=>`domain${index}.invalid`);
+  const f=fixture(async()=>({value:{token:'many',info:{cookie_count:25,domains}}}));await f.click('chooseCookies');
+  assert.equal(all(f.current,'li').length,20);
+  assert.ok(all(f.current,'p').some(node=>node.textContent==='5 more domains'));
+  for(const language of Object.values(languages))for(const key of ['featureCookieImport','cookieImportHelp','cookieImportReplace','session_invalid_data','session_too_large'])assert.equal(typeof language[key],'string');
+});

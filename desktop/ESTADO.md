@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 16:50 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 19:15 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 19:15: importación de cookies.txt desde selector nativo, vista previa de recuento/dominios y confirmación de reemplazo; token de un uso, cancelar/reemplazar/abandonar revocan, fallo conserva revisión para reintentar. -Shell 310 Rust/30 nativas/87 UI/16 herramientas/release/PE correcto, repetido tras foco visible. GUI real EN por teclado: preview sin escritura, Enter cancela, Tab+Enter confirma; ES y reapertura recuperan colección sintética, fuente/historial/vídeo intactos y principal cifrado sin valores en claro. docs/evidence/M4-IMPORTACION-SESIONES.md. M3 único cerrado (1 de 9), M4 principal; motor aún no consume sesiones. Siguiente ficha: operaciones y controles de seguimiento. Permiso de PC vigente y reanudación única de 20:31:58 conservada.
 
 - Control M4 16:50: SessionStore cifra principal/backup/temporales con DPAPI, metadata sin nombres/valores y selección por ámbito original. Importación vacía/inválida/grande/fallida no reemplaza datos; no-op sin escritura, corrupción recupera backup, futuro y datos ilegibles se preservan. Parser corregido tras rojo: booleano desconocido no puede degradar secure a falso. Integrado al arranque antes de cola, snapshot solo recuento/dominios y aviso de recuperación. Seis pruebas de almacén y una nativa nuevas; -Shell 309 Rust/26 nativas/81 UI/16 herramientas/release/PE correcto. docs/evidence/M4-ALMACEN-SESIONES.md. Sin UI/selector/uso por motores/sesión real; siguiente: importar mediante selector nativo con vista previa y confirmación. M4 sigue abierto.
 

@@ -6,6 +6,21 @@ mod common;
 const FIRST: &str = "# Netscape HTTP Cookie File\n.example.test\tTRUE\t/private\tTRUE\t0\tmarker\tsynthetic-private-value\nother.test\tFALSE\t/\tFALSE\t200\tmarker\tsynthetic-other-value\n";
 
 #[test]
+fn preparing_an_import_is_read_only_and_commits_the_exact_reviewed_contents() {
+    let root = common::directory("session-prepare");
+    let store = SessionStore::open(&root).unwrap();
+    let mut text = FIRST.to_owned();
+    let prepared = qdlp_engine::sessions::CookieImport::parse(&text).unwrap();
+    text.clear();
+    let info = prepared.metadata();
+    assert_eq!(info.cookie_count, 2);
+    assert_eq!(store.metadata().unwrap().cookie_count, 0);
+    assert!(!root.join("sessions.json").exists());
+    assert_eq!(store.commit_import(&prepared).unwrap(), info);
+    assert_eq!(SessionStore::open(&root).unwrap().metadata().unwrap(), info);
+}
+
+#[test]
 fn imported_sessions_reopen_with_their_original_scope_and_only_ciphertext_on_disk() {
     let root = common::directory("session-roundtrip");
     let store = SessionStore::open(&root).unwrap();
