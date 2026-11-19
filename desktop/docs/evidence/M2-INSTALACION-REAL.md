@@ -33,3 +33,7 @@ Ejecutado: carpeta instalada/uninstall.exe ausentes, acceso de Inicio y protocol
 El fixture externo de datos aislados sigue exactamente intacto: misma huella del archivo de cola con diez trabajos, ocho vídeos con hashes idénticos y ajustes/sesiones/seguimiento sin cambios. Esto no valida la opción de desinstalar conservando datos, porque esa opción no fue la elegida. Evidencias m2-after-user-uninstall-data-selected.json y m2-after-user-uninstall-registry.json.
 
 Sebas pidió repetir la instalación y avisarle para desinstalar él dejando desmarcada la opción de borrar datos. El preflight de repetición no llegó a ejecutarse: la revisión automática falló por límite de uso, sin determinar que la acción fuera insegura. No se eludió la revisión ni se reinstaló por otra vía. Se avisará cuando haya una copia preparada; por ahora M2 sigue abierto y no hay una acción manual de desinstalación lista.
+
+## Copia reinstalada para el segundo ensayo · 2026-11-19
+
+Sebas completó la reinstalación autorizada. Se identificó en ejecución la copia de `test-data/installed-m2-20261118` y se cotejaron sus archivos con el paquete fijo. El fixture externo conservaba los SHA de diez trabajos, ocho vídeos y los tres almacenes. Se le avisó que ya puede retirar esa copia dejando desmarcada la opción de borrar datos. En la última comprobación de las 11:25, `uninstall.exe` y la ventana de esa copia seguían presentes. Pendientes la retirada manual, el cotejo posterior y la revisión de Claude.
