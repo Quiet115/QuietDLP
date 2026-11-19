@@ -469,6 +469,10 @@ pub fn snapshot(
         Ok(services) => services,
         Err(key) => return Ok(serde_json::json!({"startupError":key})),
     };
+    snapshot_payload(state)
+}
+
+fn snapshot_payload(state: &Services) -> Result<serde_json::Value, String> {
     let queue = state.queue.snapshot();
     let settings = state.settings.lock().map_err(failure)?.clone();
     let site_rules = settings.site_rules();
@@ -1600,6 +1604,67 @@ mod tests {
             assert!(app.queue().is_some());
             assert!(services.queue.items().is_empty());
         }
+    }
+    #[test]
+    #[ignore = "explicit large-history measurement; includes local filesystem performance"]
+    fn five_thousand_history_rows_reach_the_application_snapshot() {
+        let root = fixture();
+        let rows = (1..=5000)
+            .map(|index| {
+                serde_json::json!({
+                    "id":format!("qa-{index:04}"),
+                    "url":format!("https://fixture.invalid/qa-{index:04}"),
+                    "title":format!("Vídeo sintético {index:04}"),
+                    "quality":Quality::default(),
+                    "state":"done",
+                    "progress":100.0,
+                    "message":null,
+                    "output":null
+                })
+            })
+            .collect::<Vec<_>>();
+        AtomicStore::new(&root, "queue")
+            .unwrap()
+            .save(&rows)
+            .unwrap();
+        let before = fs::read(root.join("queue.json")).unwrap();
+        let start = std::time::Instant::now();
+        let app = Application::open(
+            root.clone(),
+            root.with_file_name("work"),
+            root.with_file_name("engines"),
+            root.with_file_name("outputs"),
+        );
+        let services = app.ready().unwrap();
+        let services_ready = start.elapsed();
+        let snapshot = snapshot_payload(services).unwrap();
+        let payload_ready = start.elapsed();
+        let payload = serde_json::to_vec(&snapshot).unwrap();
+        let json_ready = start.elapsed();
+        let result = snapshot["items"].as_array().unwrap();
+        assert_eq!(result.len(), rows.len());
+        for (actual, expected) in result.iter().zip(rows.iter()) {
+            for field in [
+                "id", "url", "title", "quality", "state", "progress", "output",
+            ] {
+                assert_eq!(actual[field], expected[field], "{field}");
+            }
+        }
+        assert_eq!(snapshot["recoveredBackup"], false);
+        assert_eq!(fs::read(root.join("queue.json")).unwrap(), before);
+        fs::write(root.join("history-snapshot.json"), &payload).unwrap();
+        eprintln!(
+            "history snapshot: rows={}, services_ms={:.3}, payload_ms={:.3}, json_ms={:.3}, bytes={}",
+            result.len(),
+            services_ready.as_secs_f64() * 1000.0,
+            payload_ready.as_secs_f64() * 1000.0,
+            json_ready.as_secs_f64() * 1000.0,
+            payload.len()
+        );
+        eprintln!(
+            "history snapshot path: {}",
+            root.join("history-snapshot.json").display()
+        );
     }
     #[test]
     fn startup_loads_followed_pages_recovers_their_backup_and_rejects_future_data() {
