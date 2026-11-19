@@ -4,6 +4,10 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 05:41 Bogotá. Validación completa de B1–B4 correcta: 339 Rust ordinarias, 36 nativas, 105 UI y 19 herramientas, formato, Clippy, compilación e inspección PE con timestamp cero (`m4-b1-b4-check.log`). Sigue el aviso del plugin de actualización aún sin integrar. A1 reproduce en regresión explícita que la copia privada permanece, incluso con historial guardado y salida verificada tras reabrir (`m4-a1-red.log`). Prueba deliberadamente roja, marcada ignored durante la implementación. Retirar esa marca al quedar verde. La implementación de limpieza está pendiente.
+
+- Control 05:40 Bogotá. La reanudación única de las 05:30 se ejecutó en este chat y se retiró tras su único disparo. Quedaba 1 % semanal en la última consulta, con uso ordinario permitido. Reinicio intacto. Correcciones B1 a B4 guardadas por separado. A1 tiene línea base sintética comprobada y puntos de integración preparados en la lista de cierre M4. M2 requiere la participación de Sebas y queda aplazado durante la madrugada.
+
 - Control M4 2026-11-19: la importación rechaza dominios de cookies de una sola etiqueta, etiquetas vacías y cuatro sufijos públicos comprobados. Las sesiones antiguas se abren con sus bytes intactos y los ámbitos rechazados quedan excluidos de la selección. Dos regresiones rojas, 30 pruebas dirigidas correctas (`m4-b4-*`). La lista es parcial. Se requiere una política de ámbito completa al conectar el motor. Sigue la limpieza segura de copias de descarga tras publicación e historial guardado. M3 único cerrado (1 de 9).
 
 - Control M4 2026-11-19: si falla GetFileInformationByHandle, no se fabrica una identidad con ceros. Regresión Windows con NUL roja antes y verde después. 34 pruebas dirigidas correctas, incluida identidad fuerte de archivo real (`m4-b3-final.log`).
