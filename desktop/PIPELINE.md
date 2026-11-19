@@ -1,8 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-18, 21:35 Bogotá (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-18, 21:39 Bogotá (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+Control M2 21:39: E1 real completado en release e9c49cf/9bda608a: cierre forzado del padre aislado durante descarga, cero de diez procesos capturados supervivientes, parcial 1.766.644 bytes, reapertura del mismo ID en pausa y aviso visible, reanudación HTTP 206 desde ese byte, Done/SHA idéntico. Nueve trabajos/siete salidas; seis vídeos previos y bytes de ajustes/seguimiento/sesiones intactos; app/servidor detenidos. Sin cambio de producto; -Shell anterior del mismo release 324 Rust/33 nativas/105 UI/16 herramientas correcto. docs/evidence/M2-E1-CIERRE-FORZADO.md y docs/M2-CIERRE-PENDIENTES.md. M2 abierto: resta instalar/desinstalar paquete de prueba actual. Prioridad M2; evidencia también cubre criterios concretos M1/V1/M4/M7. M3 único cerrado (1 de 9).
 
 Control M4 21:35: Nuevo en fila/Detalles, navegación por páginas con novedades y marcado global de aceptadas, incluidas páginas retiradas; guardado atómico, fallo/no-op y consultas agrupadas por eventos. -Shell 324 Rust/33 nativas/105 UI/16 herramientas/release/PE correctos. Corregido arnés Tokio de carrera de retirada: una admisión ganadora forzada y 23 carreras; se conserva primer fallo. GUI ES: una entrada Done con Nuevo, marcado global lo retira sin cambiar 498 pendientes/contador cinco; ocho trabajos, seis vídeos/SHA y sesiones intactos. docs/evidence/M4-NUEVO-HISTORIAL.md. M3 único cerrado (1 de 9), M4 abierto. Orden acordado: siguiente M2 E1 forzado real, luego instalación/desinstalación; agrupar evidencia por criterio de M1/M2/M4/M7, sin declarar hitos completos.
 
