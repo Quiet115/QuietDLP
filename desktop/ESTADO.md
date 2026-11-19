@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 16:00 Bogotá. Instalador M9 reconstruido para la revisión `eb72d37`, con 108956011 bytes y SHA-256 `ede583e5a108b3f9f8387728be8276a7925c0588065a105034eedb0f0b69edc9`. Pasaron 539 pruebas, la verificación de nueve entradas de avisos en la receta final y el ensayo de firma y cuatro rechazos con clave de prueba. La receta compilada conserva datos al desinstalar. Quedan el ciclo real de instalación, actualización y desinstalación y la reproducción en entorno limpio. `docs/evidence/M9-RECONSTRUCCION-20261119.md`. M2 conserva su paquete fijo y espera la retirada manual. M3 único cerrado.
+
 - Control 15:46 Bogotá. «Mostrar en el Explorador» abrió la carpeta aislada y dejó seleccionado el vídeo correcto. Se rechazaron en pruebas el archivo ausente y el sustituto de bytes idénticos. Batería completa de 538 pruebas correcta tras corregir un fallo intermitente del arnés. Evidencia `docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md`. Quedan abrir el archivo, Papelera, las rutas largas y de red en el Explorador y el pegado real de una ruta copiada. M4 sigue abierto.
 
 - Control 12:56 Bogotá. El aviso oficial de WebView2 1.0.3800.47 está guardado por huella y se incluye en la receta de recursos del instalador. La prueba del recurso y las 538 pruebas de la batería completa pasaron. Quedan el cotejo de la DLL con el SDK y comprobar el recurso dentro del paquete final. Evidencia `docs/evidence/M8-AVISOS-WINDOWS.md`. M1 y M8 siguen abiertos.
