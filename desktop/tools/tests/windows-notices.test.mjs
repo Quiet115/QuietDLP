@@ -43,3 +43,20 @@ test('the installer includes the reviewed notice for the pinned WebView2 loader'
   assert.equal(hash(fs.readFileSync(path.resolve(native,source))),
     '324083bf015092054be9d5851dafa1b79cbfab3331ff983476d502839515d8bb');
 });
+
+test('the installer includes the reviewed notices for the pinned media engines',()=>{
+  const native=path.resolve(import.meta.dirname,'../../app/src-tauri');
+  const config=JSON.parse(fs.readFileSync(path.join(native,'tauri.conf.json'),'utf8'));
+  const notices={
+    'ffmpeg-9.0.2-essentials-LICENSE.txt':'8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903',
+    'gallery-dl-1.32.20-LICENSE.txt':'8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643',
+    'quickjs-ng-0.18.0-MIT.txt':'96f73f9d2a16c21a36b418f06073be26e7d6d5e7c1bc99756b21a4f2c74ef171',
+    'yt-dlp-2026.10.26-Unlicense.txt':'7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c',
+    'yt-dlp-2026.10.26-THIRD-PARTY-LICENSES.txt':'472aefe951c7db35e1657c1d13fd337140511ed6f2b329205105ad441c5a02b7',
+  };
+  for(const [name,expected] of Object.entries(notices)){
+    const source=`../../docs/licenses/${name}`;
+    assert.equal(config.bundle.resources[source],`licenses/${name}`,name);
+    assert.equal(hash(fs.readFileSync(path.resolve(native,source))),expected,name);
+  }
+});

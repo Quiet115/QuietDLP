@@ -21,6 +21,11 @@
       "../../AVISOS-RUST-WINDOWS.md": "licenses/RUST-WINDOWS.md",
       "../../docs/evidence/windows-license-files.json": "licenses/RUST-WINDOWS-SOURCES.json",
       "../../docs/licenses/webview2-sdk-1.0.3800.47.txt": "licenses/WebView2-Loader-SDK-1.0.3800.47.txt",
+      "../../docs/licenses/ffmpeg-9.0.2-essentials-LICENSE.txt": "licenses/ffmpeg-9.0.2-essentials-LICENSE.txt",
+      "../../docs/licenses/gallery-dl-1.32.20-LICENSE.txt": "licenses/gallery-dl-1.32.20-LICENSE.txt",
+      "../../docs/licenses/quickjs-ng-0.18.0-MIT.txt": "licenses/quickjs-ng-0.18.0-MIT.txt",
+      "../../docs/licenses/yt-dlp-2026.10.26-Unlicense.txt": "licenses/yt-dlp-2026.10.26-Unlicense.txt",
+      "../../docs/licenses/yt-dlp-2026.10.26-THIRD-PARTY-LICENSES.txt": "licenses/yt-dlp-2026.10.26-THIRD-PARTY-LICENSES.txt",
       "../../../LICENSE": "licenses/QuietDLP-GPL-3.0.txt"
     },
     "windows": { "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true }, "nsis": { "installMode": "currentUser", "languages": ["English", "Spanish"], "displayLanguageSelector": false, "installerHooks":"windows/reproducible.nsh" } }
