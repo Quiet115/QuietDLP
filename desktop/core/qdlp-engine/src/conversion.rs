@@ -310,10 +310,9 @@ impl ConversionService {
             Duration::from_secs(60),
         )
         .await;
-        snapshot
-            .directory
-            .finish()
-            .map_err(|_| io::Error::other("probe_cleanup_failed"))?;
+        // Scratch keeps its ownership record and pending flag if cleanup fails.
+        // A cleanup warning must not replace the inspection's actual result.
+        let _ = snapshot.directory.finish();
         result
     }
     pub async fn convert(
@@ -347,10 +346,9 @@ impl ConversionService {
         let result = self
             .convert_snapshot(&snapshot, target, &mut progress, before_move)
             .await;
-        snapshot
-            .directory
-            .finish()
-            .map_err(|_| io::Error::other("probe_cleanup_failed"))?;
+        // Publication has already happened on success; retain that result even
+        // when an antivirus holds a private file. Scratch records pending cleanup.
+        let _ = snapshot.directory.finish();
         result
     }
     async fn convert_snapshot(

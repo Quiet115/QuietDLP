@@ -33,6 +33,51 @@ async fn finished(queue: &Queue, id: &str) {
     .await
     .unwrap();
 }
+#[cfg(windows)]
+#[tokio::test]
+async fn conversion_reports_pending_private_cleanup_as_a_warning_while_remaining_done() {
+    use qdlp_engine::scratch::ScratchPool;
+    use std::{fs::OpenOptions, os::windows::fs::OpenOptionsExt};
+    let root = common::directory("conversion-queue-cleanup-warning");
+    let pool = ScratchPool::open(root.join("data/conversion-work")).unwrap();
+    let scratch = pool.create().unwrap();
+    let private = scratch.path().join("input.media");
+    std::fs::write(&private, b"synthetic leftover").unwrap();
+    let held = OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&private)
+        .unwrap();
+    assert!(scratch.finish().is_err());
+    drop(pool);
+    let active = queue(&root);
+    assert!(active.cleanup_pending());
+    let source = root.join("Synthetic.mp4");
+    std::fs::write(
+        &source,
+        include_bytes!("../../../spec/vectors/local-media.json"),
+    )
+    .unwrap();
+    let id = active
+        .enqueue_conversion(
+            SelectedInput::from_native_selection(&source).unwrap(),
+            "a-mp3-192",
+        )
+        .unwrap();
+    finished(&active, &id).await;
+    let row = active.items().remove(0);
+    assert_eq!(row.state, State::Done);
+    assert_eq!(row.message.as_deref(), Some("probe_cleanup_failed"));
+    assert!(row.output.as_ref().unwrap().strong_matches().unwrap());
+    active.shutdown().await;
+    drop(held);
+    drop(active);
+    let reopened = queue(&root);
+    assert!(!reopened.cleanup_pending());
+    assert!(!private.exists());
+    assert_eq!(reopened.items()[0].state, State::Done);
+    assert_eq!(std::fs::read_dir(root.join("outputs")).unwrap().count(), 1);
+}
 #[tokio::test]
 async fn local_conversion_is_queued_journaled_and_reopened_without_a_read_grant() {
     let root = common::directory("conversion-queue");

@@ -22,6 +22,51 @@ fn service(root: &Path) -> ConversionService {
     )
     .unwrap()
 }
+#[cfg(windows)]
+#[tokio::test]
+async fn published_conversion_stays_successful_when_private_input_cleanup_is_blocked() {
+    use std::{fs::OpenOptions, os::windows::fs::OpenOptionsExt};
+    let root = common::directory("conversion-cleanup-blocked");
+    let path = source(&root);
+    let original = std::fs::read(&path).unwrap();
+    let selected = SelectedInput::from_native_selection(&path).unwrap();
+    let active = service(&root);
+    let mut held = None;
+    let mut journal = None;
+    let result = active
+        .convert(
+            &selected,
+            "a-mp3-192",
+            |_| {},
+            |publication| {
+                let private = std::fs::read_dir(root.join("work"))?
+                    .flatten()
+                    .map(|entry| entry.path().join("input.media"))
+                    .find(|path| path.is_file())
+                    .unwrap();
+                held = Some(OpenOptions::new().read(true).share_mode(1).open(private)?);
+                journal = Some(publication.clone());
+                Ok(())
+            },
+        )
+        .await;
+    assert!(
+        result.is_ok(),
+        "published conversion became an error: {result:?}"
+    );
+    let output = result.unwrap();
+    assert_eq!(output.path, journal.unwrap().output.path);
+    assert!(output.strong_matches().unwrap());
+    assert!(active.cleanup_pending());
+    assert_eq!(std::fs::read_dir(root.join("outputs")).unwrap().count(), 1);
+    assert_eq!(std::fs::read(&path).unwrap(), original);
+    drop(held);
+    drop(active);
+    let reopened = service(&root);
+    assert!(!reopened.cleanup_pending());
+    assert_eq!(std::fs::read_dir(root.join("work")).unwrap().count(), 0);
+    assert!(output.strong_matches().unwrap());
+}
 #[tokio::test]
 async fn changed_or_replaced_selected_input_is_rejected_before_processing() {
     let root = common::directory("local-input");

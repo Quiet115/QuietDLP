@@ -1498,7 +1498,10 @@ impl Queue {
                     .into_owned();
                 item.state = State::Done;
                 item.progress = 100.0;
-                item.message = output.warning_key().map(str::to_owned);
+                item.message = output
+                    .warning_key()
+                    .or_else(|| service.cleanup_pending().then_some("probe_cleanup_failed"))
+                    .map(str::to_owned);
                 item.output = Some(output);
                 item.pending_publication = None;
             },
