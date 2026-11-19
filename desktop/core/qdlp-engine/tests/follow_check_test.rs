@@ -29,6 +29,48 @@ fn probes(root: &Path) -> ProbeService {
     .unwrap()
 }
 #[tokio::test]
+async fn starting_a_follow_records_the_initial_baseline_without_queueing_existing_entries() {
+    let root = common::directory("follow-registration");
+    let store = FollowStore::open(&root.join("state")).unwrap();
+    let registered = store
+        .subscribe_with_probe(
+            page("https://fixture.invalid/one-entry"),
+            1000,
+            &probes(&root),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(registered.seen_count, 1);
+    assert!(registered.page.pending.is_empty());
+    assert_eq!(registered.page.last_check, 1000);
+    assert_eq!(registered.page.counter, 0);
+    assert!(!registered.page.auto);
+    let checked = store
+        .check_with_probe("page-1", 2000, &probes(&root), None)
+        .await
+        .unwrap();
+    assert!(checked.page.pending.is_empty());
+    assert_eq!(
+        FollowStore::open(&root.join("state"))
+            .unwrap()
+            .get("page-1")
+            .unwrap(),
+        checked
+    );
+    let mut duplicate = page("https://fixture.invalid/one-entry");
+    duplicate.id = "another-id".into();
+    assert_eq!(
+        store
+            .subscribe_with_probe(duplicate, 3000, &probes(&root), None)
+            .await
+            .unwrap_err()
+            .to_string(),
+        "follow_already_exists"
+    );
+    assert_eq!(store.snapshot().unwrap().len(), 1);
+}
+#[tokio::test]
 async fn checking_a_page_commits_discovery_without_acknowledging_or_downloading_it() {
     let root = common::directory("follow-check");
     let store = FollowStore::open(&root.join("state")).unwrap();
@@ -61,6 +103,46 @@ async fn checking_a_page_commits_discovery_without_acknowledging_or_downloading_
         .unwrap();
     assert_eq!(again.page.pending.len(), 1);
     assert_eq!(again.seen_count, 0);
+}
+#[tokio::test]
+async fn failed_or_truncated_registration_never_creates_a_partial_subscription() {
+    for (source, key) in [
+        ("fail", "errNetwork"),
+        ("playlist", "follow_source_limit"),
+        ("not-a-list", "probe_invalid_data"),
+    ] {
+        let root = common::directory("follow-registration-failure");
+        let store = FollowStore::open(&root.join("state")).unwrap();
+        let result = store
+            .subscribe_with_probe(
+                page(&format!("https://fixture.invalid/{source}")),
+                1000,
+                &probes(&root),
+                None,
+            )
+            .await;
+        assert_eq!(result.unwrap_err().to_string(), key, "{source}");
+        assert!(store.snapshot().unwrap().is_empty());
+        assert!(!root.join("state/follows.json").exists());
+    }
+    let root = common::directory("follow-registration-disk-failure");
+    let state = root.join("state");
+    let store = FollowStore::open(&state).unwrap();
+    store
+        .add(page("https://example.invalid/existing"), &[])
+        .unwrap();
+    let before = std::fs::read(state.join("follows.json")).unwrap();
+    std::fs::create_dir(state.join("follows.bak")).unwrap();
+    let mut next = page("https://fixture.invalid/one-entry");
+    next.id = "new-page".into();
+    assert!(
+        store
+            .subscribe_with_probe(next, 1000, &probes(&root), None)
+            .await
+            .is_err()
+    );
+    assert_eq!(store.snapshot().unwrap().len(), 1);
+    assert_eq!(std::fs::read(state.join("follows.json")).unwrap(), before);
 }
 
 #[tokio::test]

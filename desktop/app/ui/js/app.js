@@ -8,6 +8,7 @@ import {startupFailure} from './model.js';
 import {createJobDetails} from './job-details.js';
 import {createShutdown} from './shutdown.js';
 import {createSessions} from './sessions.js';
+import {createFollowing} from './following.js';
 import {audioOptionsView} from './model.js';
 import {audioOptionsForMode,simpleAudioId,videoHeightForChoices} from './model.js';
 import {trimRequest} from './model.js';
@@ -52,6 +53,10 @@ const sessionEditor=createSessions({el,button:(...args)=>button(...args),t,
   request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke(command,args)};}catch(error){return {error:String(error)};}},
   getInfo:()=>sessionInfo,onImported:info=>sessionInfo=info,
   requestRender:()=>{if(page==='settings'&&settingsPage==='sessions'&&!query&&!shutdown.active())render();},
+});
+const followingView=createFollowing({el,button:(...args)=>button(...args),label,select,t,getModes:()=>modeMenu,getLanguage:()=>settings.language,
+  request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke(command,args)};}catch(error){return {error:String(error)};}},
+  requestRender:()=>{if(page==='following'&&!shutdown.active()){const top=document.querySelector('main')?.scrollTop??0;render();const main=document.querySelector('main');if(main)main.scrollTop=top;}},
 });
 const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getItem:id=>items.find(item=>item.id===id),
   runAction:(key,item)=>{if(key==='reselectLocalFile'){jobDetails.close();return conversion.choose(item);}if(key==='hide_history_entry'||key==='show_history_entry')return action('set_history_hidden',{id:item.id,hidden:key==='hide_history_entry'}).then(snapshot=>{if(snapshot){receiveSnapshot(snapshot);status.textContent=t(key==='hide_history_entry'?'historyEntryHidden':'historyEntryRestored');}return snapshot;});return action(key,{id:item.id});},
@@ -190,6 +195,7 @@ async function clearCurrentLink(){if(submitting||incomingAcknowledgements)return
 async function inspectLink(){if(probeBusy||!link.trim())return;const requested=link.trim();probeBusy=true;render();const result=await action('probe_link',{url:requested,playlist:false});probeBusy=false;if(result&&link.trim()===requested){inspection={url:requested,info:result};}render();if(document.activeElement===document.body)document.querySelector('#inspect-link')?.focus();}
 function renderApp(){feedback.hide();groups.hide();downloadsView?.observer.disconnect();downloadsView=null;historySearchView=null;filenamePreview?.cancel();filenamePreview=null;theme();root.replaceChildren();
   if(page!=='settings'||settingsPage!=='sessions'||query||shutdown.active())sessionEditor.hide();
+  if(page!=='following'||shutdown.active())followingView.hide();
   if(shutdown.active()){shutdown.render(root);return;}
   if(!settings.advanced){audioId=simpleAudioId(chosenAudio());trimEnabled=false;filenameEnabled=false;}
   if(startupError){
@@ -230,7 +236,7 @@ function renderApp(){feedback.hide();groups.hide();downloadsView?.observer.disco
   if(page==='settings'){renderSettings(main);return;}
   if(page==='groups'){groups.render(main);return;}
   if(page==='convert'){conversion.render(main);return;}
-  if(page==='following'){main.append(empty('followingEmpty','followingHelp'));return;}
+  if(page==='following'){followingView.render(main);return;}
   renderDownloads(main);
 }
 function renderDownloads(main){
@@ -290,7 +296,7 @@ async function download(){
 function renderSettings(main){const results=el('div');const search=el('input',{class:'search',type:'search',placeholder:t('searchSettings'),'aria-label':t('searchSettings'),value:query,oninput:event=>{query=event.target.value;renderSettingsResults(results);}});const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];main.append(search,el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{settingsPage=key;query='';render();},{role:'tab','aria-selected':String(settingsPage===key)}))),results);renderSettingsResults(results);}
 function renderSettingsResults(target){filenamePreview?.cancel();filenamePreview=null;if(settingsPage!=='sessions'||query)sessionEditor.hide();target.replaceChildren();const registry=settingsRegistry(settings.advanced);if(!query&&settingsPage==='sessions')sessionEditor.render(target);if(query){const found=searchSettings(query,settings.advanced);if(!found.length)target.append(el('p',{text:t('noResults')}));for(const item of found)target.append(button(t(item.title)+' · '+t(item.page),()=>{settingsPage=item.page;query='';render();const control=document.querySelector('#setting-'+item.id);control?.scrollIntoView({block:'center'});control?.classList.add('highlight');setTimeout(()=>control?.classList.remove('highlight'),1800);}));return;}
   for(const item of registry.filter(item=>item.page===settingsPage)){if(item.kind==='sessionImport')continue;if(item.kind==='filename'){renderFilenameSetting(target,item);continue;}if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='sponsorMode')control=select(['off','remove','mark'].map(mode=>[mode,t('sponsor_'+mode)]),settings[item.id],value=>persist(item.id,value));else if(item.kind==='sponsorCategories'){control=el('select',{multiple:'',size:8,onchange:event=>{const codes=[...event.target.selectedOptions].map(option=>option.value);if(!codes.length){status.textContent=t('sponsorCategoriesRequired');for(const option of event.target.options)option.selected=settings[item.id].split(',').includes(option.value);return;}void persist(item.id,codes.join(','));}});for(const code of sponsorCategories){const option=el('option',{value:code,text:t('sponsorCategory_'+code)});option.selected=settings[item.id].split(',').includes(code);control.append(option);}}else if(item.kind==='proxy')control=el('input',{type:'url',value:settings[item.id],maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:e=>persist(item.id,e.target.value)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
-  if(settingsPage==='features')for(const key of ['featureDownload','featureCookieImport','featureSafeExit','featureHistoryVisibility','featureSponsor','featureGlobalFilename','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy'])target.append(el('p',{text:t(key)}));
+  if(settingsPage==='features')for(const key of ['featureDownload','featureFollowing','featureCookieImport','featureSafeExit','featureHistoryVisibility','featureSponsor','featureGlobalFilename','featureProxy','featureSpeedLimit','featureFeedback','featurePlaylists','featureGroups','featureSubtitles','featureChapters','featureSiteRules','featureDefaultQuality','featureHistorySearch','featureNetworkRetry','featureConnectionPolicy','featureDuplicates','featureRememberQuality','featureFilename','featureMusic','featureCover','featureTrim','featureAudioQuality','featureConversion','featureIncoming','featurePrivacy'])target.append(el('p',{text:t(key)}));
   else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')feedback.render(target);
   else if(!registry.some(item=>item.page===settingsPage))target.append(el('p',{text:t('unimplemented')}));

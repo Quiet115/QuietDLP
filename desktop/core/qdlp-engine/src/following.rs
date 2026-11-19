@@ -313,6 +313,68 @@ impl FollowStore {
             Ok(record.snapshot())
         })
     }
+    /// Establish a baseline before subscribing; existing entries are never pending.
+    pub async fn subscribe_with_probe(
+        &self,
+        mut page: FollowedPage,
+        checked_at: i64,
+        probes: &crate::probe::ProbeService,
+        proxy: Option<&str>,
+    ) -> io::Result<FollowSnapshot> {
+        if checked_at < 0 || !valid_link(&page.url) || !qdlp_core::follow::safe_id(&page.id) {
+            return Err(invalid());
+        }
+        if page.engine != qdlp_core::follow::FollowEngine::YtDlp {
+            return Err(io::Error::other("follow_photo_engine_required"));
+        }
+        let duplicate = |record: &Record| record.page.id == page.id || record.page.url == page.url;
+        if self
+            .book
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?
+            .records
+            .iter()
+            .any(duplicate)
+        {
+            return Err(io::Error::other("follow_already_exists"));
+        }
+        let list = probes
+            .inspect_with_proxy(&page.url, crate::probe::ProbeMode::Follow, proxy)
+            .await?
+            .playlist
+            .ok_or_else(|| io::Error::other("probe_invalid_data"))?;
+        if list.overflow {
+            return Err(io::Error::other("follow_source_limit"));
+        }
+        if list.entries.is_empty() {
+            return Err(io::Error::other("follow_source_empty"));
+        }
+        page.title = qdlp_core::follow::clean_title(&list.title);
+        page.thumbnail = list
+            .entries
+            .iter()
+            .find_map(|entry| entry.thumbnail.clone());
+        page.last_check = checked_at;
+        page.last_error = None;
+        page.counter = 0;
+        page.pending.clear();
+        page.days = clamp_days(page.days);
+        let record = Record {
+            page,
+            seen: list.entries.into_iter().map(|entry| entry.url).collect(),
+        };
+        record.validate()?;
+        self.change(|book| {
+            if book.records.iter().any(|current| {
+                current.page.id == record.page.id || current.page.url == record.page.url
+            }) {
+                return Err(io::Error::other("follow_already_exists"));
+            }
+            let snapshot = record.snapshot();
+            book.records.push(record);
+            Ok(snapshot)
+        })
+    }
     /// A probe only discovers pending work. Queue admission remains a separate commit.
     pub async fn check_with_probe(
         &self,

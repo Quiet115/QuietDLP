@@ -3,6 +3,7 @@ mod access;
 #[cfg(test)]
 mod assets;
 mod commands;
+mod follow_controls;
 mod following;
 mod integrity;
 mod local;
@@ -32,6 +33,12 @@ fn main() {
         .setup(commands::setup)
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
+            commands::followed_pages,
+            commands::follow_page,
+            commands::check_followed_page,
+            commands::set_follow_automatic,
+            commands::set_follow_interval,
+            commands::release_follow_pending,
             commands::retry_shutdown,
             commands::pick_session_import,
             commands::confirm_session_import,

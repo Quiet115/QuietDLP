@@ -1,8 +1,10 @@
 # QuietDLP Windows — estado comprobado
 
-Actualizado el 2026-11-18, 19:15 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-18, 19:42 Bogotá. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control M4 19:42: seguimiento conectado a alta con referencia inicial, listado resumido, revisión, automático/intervalo y entrega a cola. -Shell 312 Rust/33 nativas/92 UI/16 herramientas/release/PE correctos. GUI real ES: dos entradas iniciales no descargadas, tercera manual y cuarta automática terminan Done/SHA, revisión repetida sin duplicados e intervalo 0,5 persistido. Caso 505 entradas deja 501 pendientes con aviso visible; cierre/reapertura conserva 501, contador, bytes de almacenes y archivos. Ajuste de posición de lectura repetido en release a87ca429...f95fbe; app/servidor cerrados. docs/evidence/M4-CONTROLES-SEGUIMIENTO.md. M3 único cerrado (1 de 9), M4 principal; faltan calidad editable/retirada/selección/Nuevo, Gallery y otras fichas.
 
 - Control M4 19:15: importación de cookies.txt desde selector nativo, vista previa de recuento/dominios y confirmación de reemplazo; token de un uso, cancelar/reemplazar/abandonar revocan, fallo conserva revisión para reintentar. -Shell 310 Rust/30 nativas/87 UI/16 herramientas/release/PE correcto, repetido tras foco visible. GUI real EN por teclado: preview sin escritura, Enter cancela, Tab+Enter confirma; ES y reapertura recuperan colección sintética, fuente/historial/vídeo intactos y principal cifrado sin valores en claro. docs/evidence/M4-IMPORTACION-SESIONES.md. M3 único cerrado (1 de 9), M4 principal; motor aún no consume sesiones. Siguiente ficha: operaciones y controles de seguimiento. Permiso de PC vigente y reanudación única de 20:31:58 conservada.
 

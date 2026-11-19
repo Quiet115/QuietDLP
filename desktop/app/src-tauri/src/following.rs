@@ -204,6 +204,30 @@ impl Worker {
         let report = self.reports.borrow();
         serde_json::json!({"running":self.running.load(Ordering::Acquire),"error":*self.error.borrow(),"shutdown":self.shutdown_status(),"checked":report.checked,"accepted":report.accepted,"blocked":report.blocked,"failures":report.failures.iter().map(|failure|serde_json::json!({"pageId":failure.page_id,"key":failure.key})).collect::<Vec<_>>()})
     }
+    pub fn network_wait(&self, settings: &Settings) -> Option<&'static str> {
+        self.network
+            .borrow()
+            .waiting_key(settings.values()["win_metered"] == true)
+    }
+    pub async fn while_open<T>(
+        &self,
+        work: impl std::future::Future<Output = Result<T, String>>,
+    ) -> Result<T, String> {
+        if self.closing.load(Ordering::Acquire)
+            || self
+                .lifecycle
+                .lock()
+                .map_err(|_| "follow_service_failed")?
+                .stopped
+        {
+            return Err("follow_service_stopped".into());
+        }
+        let mut stop = self.stop.subscribe();
+        tokio::select! {biased;
+            _=wait_for_stop(&mut stop)=>Err("follow_service_stopped".into()),
+            result=work=>result,
+        }
+    }
     pub fn shutdown_status(&self) -> serde_json::Value {
         let error = *self.shutdown_error.borrow();
         let phase = if self.closed() {
@@ -300,6 +324,35 @@ mod tests {
         .unwrap();
         queue.configure_network(true, NetworkState::Offline);
         (root, store, probes, queue)
+    }
+    #[tokio::test]
+    async fn stopping_cancels_inflight_follow_actions_and_rejects_later_actions() {
+        let (_, store, probes, queue) = fixture();
+        let worker = Worker::new(store, probes, queue, Settings::default());
+        assert_eq!(worker.while_open(async { Ok(7) }).await.unwrap(), 7);
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let work = worker.while_open(async {
+            let _ = send.send(());
+            std::future::pending::<Result<(), String>>().await
+        });
+        let stop = async {
+            receive.await.unwrap();
+            worker.shutdown().await.unwrap();
+        };
+        let (result, ()) =
+            tokio::time::timeout(Duration::from_secs(5), async { tokio::join!(work, stop) })
+                .await
+                .unwrap();
+        assert_eq!(result.unwrap_err(), "follow_service_stopped");
+        assert_eq!(
+            worker.while_open(async { Ok(1) }).await.unwrap_err(),
+            "follow_service_stopped"
+        );
+        worker.update_network(NetworkState::Offline);
+        assert_eq!(
+            worker.network_wait(&Settings::default()),
+            Some("waiting_connection")
+        );
     }
     #[tokio::test]
     async fn an_empty_native_worker_can_start_once_and_stop_without_launching_engines() {

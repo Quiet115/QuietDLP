@@ -50,6 +50,152 @@ fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 #[tauri::command]
+pub fn followed_pages(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<serde_json::Value, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let pages = crate::follow_controls::pages(&state.follows)?;
+    let settings = state.settings.lock().map_err(|_| "follow_action_failed")?;
+    Ok(
+        serde_json::json!({"pages":pages,"service":state.follow_worker.snapshot(),"network_wait":state.follow_worker.network_wait(&settings)}),
+    )
+}
+#[tauri::command]
+pub async fn follow_page(
+    window: tauri::WebviewWindow,
+    url: String,
+    mode: String,
+    days: f64,
+    state: tauri::State<'_, Application>,
+) -> Result<crate::follow_controls::PageView, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let page = crate::follow_controls::draft(&url, &mode, days)?;
+    let settings = state
+        .settings
+        .lock()
+        .map_err(|_| "follow_action_failed")?
+        .clone();
+    if let Some(key) = state.follow_worker.network_wait(&settings) {
+        return Err(key.into());
+    }
+    state
+        .follow_worker
+        .while_open(async {
+            state.integrity.ensure().await?;
+            state
+                .follows
+                .subscribe_with_probe(
+                    page,
+                    crate::follow_controls::now()?,
+                    &state.probes,
+                    settings.proxy().as_deref(),
+                )
+                .await
+                .map(crate::follow_controls::PageView::from)
+                .map_err(crate::follow_controls::safe_error)
+        })
+        .await
+}
+#[tauri::command]
+pub async fn check_followed_page(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<crate::follow_controls::PageView, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let settings = state
+        .settings
+        .lock()
+        .map_err(|_| "follow_action_failed")?
+        .clone();
+    if let Some(key) = state.follow_worker.network_wait(&settings) {
+        return Err(key.into());
+    }
+    state
+        .follow_worker
+        .while_open(async {
+            state.integrity.ensure().await?;
+            state
+                .follows
+                .check_with_probe(
+                    &id,
+                    crate::follow_controls::now()?,
+                    &state.probes,
+                    settings.proxy().as_deref(),
+                )
+                .await
+                .map(crate::follow_controls::PageView::from)
+                .map_err(crate::follow_controls::safe_error)
+        })
+        .await
+}
+#[tauri::command]
+pub async fn set_follow_automatic(
+    window: tauri::WebviewWindow,
+    id: String,
+    enabled: bool,
+    state: tauri::State<'_, Application>,
+) -> Result<crate::follow_controls::PageView, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    state
+        .follow_worker
+        .while_open(async {
+            state
+                .follows
+                .set_automatic(&id, enabled)
+                .map(crate::follow_controls::PageView::from)
+                .map_err(crate::follow_controls::safe_error)
+        })
+        .await
+}
+#[tauri::command]
+pub async fn set_follow_interval(
+    window: tauri::WebviewWindow,
+    id: String,
+    days: f64,
+    state: tauri::State<'_, Application>,
+) -> Result<crate::follow_controls::PageView, String> {
+    crate::access::require_main(&window)?;
+    if !days.is_finite() || !(0.02..=3650.0).contains(&days) {
+        return Err("invalid_follow_request".into());
+    }
+    let state = state.ready()?;
+    state
+        .follow_worker
+        .while_open(async {
+            state
+                .follows
+                .set_interval(&id, days)
+                .map(crate::follow_controls::PageView::from)
+                .map_err(crate::follow_controls::safe_error)
+        })
+        .await
+}
+#[tauri::command]
+pub async fn release_follow_pending(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<serde_json::Value, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let settings = state
+        .settings
+        .lock()
+        .map_err(|_| "follow_action_failed")?
+        .clone();
+    state.follow_worker.while_open(async{
+        state.integrity.ensure().await?;
+        let result=state.follows.deliver_pending(&id,&state.queue,&settings).map_err(crate::follow_controls::safe_error)?;
+        Ok(serde_json::json!({"accepted":result.ids.len(),"remaining":result.pending_remaining,"warning":if result.acknowledgment_pending{Some("follow_ack_pending")}else{result.queue_warning}}))
+    }).await
+}
+#[tauri::command]
 pub async fn pick_session_import(
     window: tauri::WebviewWindow,
     state: tauri::State<'_, Application>,

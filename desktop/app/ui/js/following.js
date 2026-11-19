@@ -1,0 +1,87 @@
+export function createFollowing({el,button,label,select,t,getModes,getLanguage=()=> 'en',request,requestRender,schedule=setTimeout,unschedule=clearTimeout}){
+  let visible=false,view=null,generation=0,timer=null,refreshing=false,busy=false,loaded=false,error=null,notice=null;
+  let url='',mode='best_video',days='1',data={pages:[],service:{},network_wait:null},limit=50;
+  const intervals=new Map();
+  const message=key=>{const text=t(key);return text&&text!==key?text:t('unknownError');};
+  async function call(command,args){try{return await request(command,args)??{error:'unknownError'};}catch{return {error:'unknownError'};}}
+  function later(){if(visible&&!timer)timer=schedule(()=>{timer=null;void refresh();},2000);}
+  async function refresh(){
+    if(!visible)return;
+    if(refreshing||busy){later();return;}
+    const epoch=generation;refreshing=true;
+    const result=await call('followed_pages');refreshing=false;
+    if(epoch===generation&&visible){
+      if(result.error){error=result.error;requestRender();}
+      else if(Array.isArray(result.value?.pages)){
+        const changed=JSON.stringify(data)!==JSON.stringify(result.value)||!loaded;
+        data=result.value;loaded=true;if(changed)requestRender();
+      }else{error='unknownError';requestRender();}
+    }
+    later();
+  }
+  async function run(current,command,args,success){
+    if(current!==view||busy)return;
+    busy=true;error=null;notice=null;const epoch=++generation;requestRender();
+    const result=await call(command,args);
+    if(epoch===generation){
+      if(result.error)error=result.error;
+      else{
+        notice=success;
+        if(command==='follow_page'){url='';limit=Math.max(limit,data.pages.length+1);}
+        if(command==='set_follow_interval'&&result.value)intervals.delete(args.id);
+        if(command==='release_follow_pending')notice=result.value?.warning??'followReleased';
+      }
+    }
+    busy=false;
+    if(visible&&epoch===generation){requestRender();await refresh();}
+  }
+  function hide(){if(!visible)return;visible=false;view=null;generation++;if(timer){unschedule(timer);timer=null;}error=null;notice=null;}
+  function render(target){
+    const first=!visible;visible=true;const current={};view=current;
+    const modes=getModes().filter(option=>option.quality&&option.quality.kind!=='photo');
+    if(!modes.some(option=>option.id===mode))mode=modes[0]?.id??'best_video';
+    const source=el('input',{id:'follow-url',type:'url',value:url,maxlength:8192,disabled:busy,autocomplete:'off',spellcheck:'false',oninput:event=>{url=event.target.value;add.disabled=busy||!url.trim();}});
+    const choices=select(modes.map(option=>[option.id,t(option.labelKey)]),mode,value=>mode=value);choices.disabled=busy;
+    const interval=el('input',{id:'follow-days',type:'number',min:0.02,max:3650,step:0.01,value:days,disabled:busy,oninput:event=>days=event.target.value});
+    const add=button(t(busy?'followWorking':'followAdd'),()=>{},{id:'follow-add',type:'submit',disabled:busy||!url.trim()||!modes.length});
+    const form=el('form',{class:'follow-form','aria-busy':String(busy),onsubmit:event=>{event.preventDefault();return run(current,'follow_page',{url,mode,days:Number(days)},'followAdded');}},[
+      label('followLink',source),label('followQuality',choices),label('followDays',interval),el('p',{text:t('followBaselineHelp')}),add,
+    ]);
+    const content=el('section',{class:'following-view'},[
+      el('h1',{text:t('following')}),el('p',{text:t('followingHelp')}),form,
+      el('p',{role:'alert',text:error?message(error):''}),el('p',{role:'status',text:notice?message(notice):''}),
+      button(t('followRefresh'),()=>refresh(),{id:'follow-refresh',disabled:busy||refreshing}),
+    ]);
+    if(data.network_wait)content.append(el('p',{role:'status',text:message(data.network_wait)}));
+    if(data.service?.error)content.append(el('p',{role:'alert',text:message(data.service.error)}));
+    if(!loaded)content.append(el('p',{text:t('followLoading')}));
+    else if(!data.pages.length)content.append(el('p',{text:t('followingEmpty')}));
+    for(const page of data.pages.slice(0,limit)){
+      const input=el('input',{type:'number',value:intervals.get(page.id)??String(page.days),min:0.02,max:3650,step:0.01,disabled:busy,oninput:event=>intervals.set(page.id,event.target.value)});
+      input.id='follow-days-'+page.id;
+      const automatic=el('input',{type:'checkbox',checked:page.automatic,disabled:busy,onchange:event=>run(current,'set_follow_automatic',{id:page.id,enabled:event.target.checked},'followOptionsSaved')});
+      automatic.id='follow-auto-'+page.id;
+      const automaticLabel=el('label',{},[automatic,el('span',{text:t('followAutomatic')})]);
+      const intervalLabel=el('label',{for:input.id,text:t('followDays')});
+      const options=el('form',{class:'follow-options',onsubmit:event=>{event.preventDefault();return run(current,'set_follow_interval',{id:page.id,days:Number(intervals.get(page.id)??page.days)},'followOptionsSaved');}},[
+        automaticLabel,el('div',{},[intervalLabel,input]),button(t('followSaveInterval'),()=>{},{type:'submit',disabled:busy,id:'follow-save-'+page.id}),
+      ]);
+      const check=button(t('followCheck'),()=>run(current,'check_followed_page',{id:page.id},'followChecked'),{disabled:busy,id:'follow-check-'+page.id});
+      const release=button(t('followRelease'),()=>run(current,'release_follow_pending',{id:page.id},'followReleased'),{disabled:busy||!page.pending_count,id:'follow-release-'+page.id});
+      const row=el('article',{class:'follow-page'},[
+        el('h2',{text:page.title}),el('p',{text:page.url}),
+        el('p',{text:t('followPendingCount').replace('{count}',page.pending_count)}),
+        el('p',{text:t('followAcceptedCount').replace('{count}',page.counter)}),
+        el('p',{text:page.last_check?t('followLastCheck').replace('{time}',new Date(page.last_check).toLocaleString(getLanguage())):t('followNotChecked')}),
+        ...(page.overflow?[el('p',{role:'status',text:t('followOverflow')})]:[]),
+        ...(page.last_error?[el('p',{role:'alert',text:message(page.last_error)})]:[]),
+        options,el('div',{class:'actions'},[check,release]),
+      ]);
+      content.append(row);
+    }
+    if(data.pages.length>limit)content.append(button(t('followShowMore').replace('{count}',data.pages.length-limit),()=>{limit+=50;requestRender();},{disabled:busy}));
+    target.append(content);
+    if(first)void refresh();else later();
+  }
+  return {render,hide};
+}

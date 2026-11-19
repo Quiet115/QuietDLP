@@ -14,6 +14,7 @@ fn packaged_frontend_contains_only_product_assets() {
             "/js/conversion.js",
             "/js/duplicate.js",
             "/js/feedback.js",
+            "/js/following.js",
             "/js/groups.js",
             "/js/job-details.js",
             "/js/model.js",

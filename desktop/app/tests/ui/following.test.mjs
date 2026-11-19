@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createFollowing} from '../../ui/js/following.js';
+import {languages} from '../../ui/js/model.js';
+class Node{
+  constructor(tag,attrs={},children=[]){this.tag=tag;this.attributes=attrs;this.children=children;this.textContent=attrs.text??'';this.value=attrs.value??'';this.disabled=Boolean(attrs.disabled);this.checked=Boolean(attrs.checked);}
+  append(...nodes){this.children.push(...nodes);}
+  setAttribute(key,value){this.attributes[key]=value;}
+  focus(){this.focused=true;}
+}
+const all=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(child=>all(child,tag))];
+const page={id:'native-page',url:'https://example.invalid/list',title:'Synthetic page',quality:{kind:'video',height:720},automatic:false,days:1,last_check:1000,last_error:null,counter:4,pending_count:0,overflow:false};
+function fixture(request,language='en'){
+  let controller,current;const calls=[],timers=[];
+  const render=()=>{current=new Node('main');controller.render(current);};
+  controller=createFollowing({el:(...args)=>new Node(...args),button:(text,click,attrs={})=>Object.assign(new Node('button',{text,...attrs}),{click}),label:(key,control)=>new Node('label',{text:languages[language][key]},[control]),select:(values,value,onchange)=>new Node('select',{value,onchange:event=>onchange(event.target.value)}),t:key=>languages[language][key],getModes:()=>[{id:'video_720',labelKey:'mode_video_720',quality:page.quality}],request:async(command,args)=>{calls.push({command,args});return request(command,args);},requestRender:render,schedule:fn=>{timers.push(fn);return timers.length;},unschedule:()=>{}});
+  return{controller,calls,timers,render,get current(){return current;},click:key=>all(current,'button').find(button=>button.textContent===languages[language][key]).click()};
+}
+const settle=async()=>{for(let i=0;i<6;i++)await Promise.resolve();};
+test('following starts a manual subscription only after explicit form submission and reloads its saved view',async()=>{
+  for(const language of ['en','es']){
+    let saved=false;
+    const f=fixture(async command=>command==='followed_pages'?{value:{pages:saved?[page]:[],service:{},network_wait:null}}:(saved=true,{value:page}),language);
+    f.render();await settle();
+    assert.deepEqual(f.calls.map(call=>call.command),['followed_pages']);
+    const url=all(f.current,'input').find(node=>node.attributes.type==='url');url.attributes.oninput({target:{value:page.url}});
+    const form=all(f.current,'form')[0];await form.attributes.onsubmit({preventDefault(){}});await settle();
+    assert.deepEqual(f.calls[1],{command:'follow_page',args:{url:page.url,mode:'video_720',days:1}});
+    assert.ok(all(f.current,'h2').some(node=>node.textContent===page.title));
+    assert.equal(all(f.current,'input').find(node=>node.attributes.type==='url').value,'');
+    f.controller.hide();
+  }
+});
+test('large pending collections show their exact count and warning and release uses only the native page id',async()=>{
+  let current={...page,pending_count:501,overflow:true};
+  const f=fixture(async command=>command==='followed_pages'?{value:{pages:[current],service:{},network_wait:'waiting_connection'}}:(current={...current,pending_count:1,overflow:false,counter:504},{value:{accepted:500,remaining:1,warning:'follow_ack_pending'}}));
+  f.render();await settle();
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followPendingCount.replace('{count}',501)));
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followOverflow));
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.waiting_connection));
+  await f.click('followRelease');
+  assert.deepEqual(f.calls[1],{command:'release_follow_pending',args:{id:'native-page'}});
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.follow_ack_pending));
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followPendingCount.replace('{count}',1)));
+  f.controller.hide();
+});
+test('failed option saves preserve saved automatic state and interval draft for retry',async()=>{
+  const f=fixture(async command=>command==='followed_pages'?{value:{pages:[page],service:{}}}:{error:'follow_action_failed'});
+  f.render();await settle();
+  const input=all(f.current,'input').find(node=>node.id==='follow-days-native-page');input.attributes.oninput({target:{value:'0.5'}});
+  await all(f.current,'form')[1].attributes.onsubmit({preventDefault(){}});
+  assert.deepEqual(f.calls[1],{command:'set_follow_interval',args:{id:'native-page',days:0.5}});
+  assert.equal(all(f.current,'input').find(node=>node.id==='follow-days-native-page').value,'0.5');
+  const automatic=all(f.current,'input').find(node=>node.attributes.type==='checkbox');
+  await automatic.attributes.onchange({target:{checked:true}});
+  assert.deepEqual(f.calls.at(-2),{command:'set_follow_automatic',args:{id:'native-page',enabled:true}});
+  assert.equal(all(f.current,'input').find(node=>node.attributes.type==='checkbox').checked,false);
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.follow_action_failed));f.controller.hide();
+});
+test('a pending action rejects double submissions and detached controls and hides late responses',async()=>{
+  let resolve;
+  const f=fixture(command=>command==='followed_pages'?{value:{pages:[page],service:{}}}:new Promise(done=>resolve=done));
+  f.render();await settle();
+  const old=all(f.current,'button').find(node=>node.textContent===languages.en.followCheck);
+  const checking=old.click();await old.click();
+  assert.equal(f.calls.filter(call=>call.command==='check_followed_page').length,1);
+  f.controller.hide();resolve({error:'synthetic private path'});await checking;
+  await old.click();assert.equal(f.calls.filter(call=>call.command==='check_followed_page').length,1);
+  assert.equal(JSON.stringify(f.current).includes('synthetic private'),false);
+});
+test('only one visible-view timer polls and a hidden view cannot poll or show stale data',async()=>{
+  let resolve;
+  const f=fixture(()=>new Promise(done=>resolve=done));
+  f.render();await Promise.resolve();f.controller.hide();
+  resolve({value:{pages:[page],service:{}}});await settle();
+  assert.equal(f.timers.length,0);
+  assert.equal(all(f.current,'article').length,0);
+  const many=fixture(async()=>({value:{pages:Array.from({length:51},(_,index)=>({...page,id:'page-'+index})),service:{}}}));
+  many.render();await settle();assert.equal(many.timers.length,1);assert.equal(all(many.current,'article').length,50);
+  await all(many.current,'button').find(node=>node.textContent===languages.en.followShowMore.replace('{count}',1)).click();
+  assert.equal(all(many.current,'article').length,51);assert.equal(many.timers.length,1);many.controller.hide();
+});
