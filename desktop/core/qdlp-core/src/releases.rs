@@ -28,7 +28,8 @@ pub fn latest_desktop(releases: &[Value]) -> Option<Value> {
         .filter(|r| {
             r["tag_name"]
                 .as_str()
-                .is_some_and(|tag| tag.starts_with("desktop-v"))
+                .and_then(|tag| tag.strip_prefix("desktop-v"))
+                .is_some_and(candidate::stable_version)
                 && !r["draft"].as_bool().unwrap_or(true)
                 && !r["prerelease"].as_bool().unwrap_or(true)
         })
@@ -73,6 +74,7 @@ mod tests {
             json!({"tag_name":"desktop-v0.2.0","draft":false,"prerelease":false,"published_at":"2026-11-15"}),
             json!({"tag_name":"desktop-v0.3.0","draft":false,"prerelease":true,"published_at":"2026-11-16"}),
             json!({"tag_name":"desktop-v99.0.0","draft":true,"prerelease":false,"published_at":"2026-11-18"}),
+            json!({"tag_name":"desktop-v1.0.0-rc.1","draft":false,"prerelease":false,"published_at":"2026-11-19"}),
         ];
         assert_eq!(
             latest_desktop(&releases).unwrap()["tag_name"],

@@ -1,6 +1,7 @@
 import {createSiteRules} from './site-rules.js';
 import {createGroups} from './groups.js';
 import {createFeedback} from './feedback.js';
+import {createAppUpdate} from './app-update.js';
 import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
@@ -37,6 +38,10 @@ const rowModels=new WeakMap();
 const root=document.querySelector('#app'),status=document.querySelector('#status');
 const announcements=document.createElement('div');announcements.className='sr-only';announcements.setAttribute('role','status');announcements.setAttribute('aria-live','polite');announcements.setAttribute('aria-atomic','true');document.body.append(announcements);
 const t=key=>(languages[settings.language]??languages.en)[key]??languages.en[key]??key;
+const appUpdate=createAppUpdate({el,t,check:()=>invoke('check_app_update'),
+  requestRender:()=>{if(page==='settings'&&settingsPage==='updates'&&!query&&!shutdown.active())render();},
+  announce:text=>{if(page==='settings'&&settingsPage==='updates'&&!query&&!shutdown.active())announcements.textContent=text;},
+});
 function updateFollowNavigation(){
   const nav=document.querySelector('#nav-following');if(!nav)return;
   const caption=followPagesWithNew===null?t('followNavUnavailable'):followPagesWithNew>0?t('followNavCount').replace('{count}',followPagesWithNew):t('following');
@@ -541,7 +546,10 @@ function renderSettingsResults(target){
     }
     for(const item of items)renderSetting(section,item);
   }
-  if(settingsPage==='updates')target.append(el('p',{id:'engine-update-status',role:'status',text:engineUpdateMessage(engineUpdate,t)}));
+  if(settingsPage==='updates'){
+    target.append(el('p',{id:'engine-update-status',role:'status',text:engineUpdateMessage(engineUpdate,t)}));
+    appUpdate.render(target);
+  }
   else if(settingsPage==='features'){
     const entries=FEATURES.map(([title,description])=>el('li',{},[
       el('h2',{text:t(title)}),

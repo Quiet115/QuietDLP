@@ -76,7 +76,7 @@ fn notes(value: Option<&Value>) -> Result<Option<&str>, CandidateError> {
     }
     Ok(Some(text))
 }
-fn stable_version(version: &str) -> bool {
+pub(super) fn stable_version(version: &str) -> bool {
     let parts: Vec<_> = version.split('.').collect();
     version.len() <= 32
         && parts.len() == 3

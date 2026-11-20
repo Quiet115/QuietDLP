@@ -1,4 +1,6 @@
 //! Process and persistence adapters; never depend on the UI shell.
+#[cfg(windows)]
+pub mod app_update;
 mod capture;
 pub mod conversion;
 pub mod diagnostics;

@@ -20,6 +20,7 @@ struct Services {
     profile_imports: crate::profiles::PendingImports,
     desktop_work: tokio::sync::watch::Sender<crate::desktop_work::Preferences>,
     recovered_settings: bool,
+    app_update_gate: tokio::sync::Mutex<()>,
     local: crate::local::Selections,
     integrity: std::sync::Arc<crate::integrity::Bundle>,
     managed_engine: std::sync::Arc<qdlp_engine::engines::EngineManager>,
@@ -624,6 +625,53 @@ pub struct FeedbackReport {
     body: String,
     url: String,
     windows_version_available: bool,
+}
+
+#[derive(serde::Serialize)]
+pub struct AppUpdateInfo {
+    version: String,
+    notes: Vec<qdlp_core::notes::NoteBlock>,
+}
+
+#[tauri::command]
+pub async fn check_app_update(
+    window: tauri::WebviewWindow,
+    startup: tauri::State<'_, crate::startup::Startup>,
+    state: tauri::State<'_, Application>,
+) -> Result<Option<AppUpdateInfo>, String> {
+    crate::access::require_main(&window)?;
+    if startup.data.is_some() {
+        return Err("app_update_isolated".into());
+    }
+    let state = state.ready()?;
+    let _check = state
+        .app_update_gate
+        .try_lock()
+        .map_err(|_| "app_update_busy")?;
+    let avoid_metered = state.settings.lock().map_err(failure)?.values()["win_metered"] == true;
+    let network = tokio::task::spawn_blocking(qdlp_engine::network::current_state)
+        .await
+        .map_err(|_| "app_update_failed")?;
+    if let Some(reason) = network.waiting_key(avoid_metered) {
+        return Err(reason.into());
+    }
+    let candidate = qdlp_engine::app_update::check_desktop_update(env!("CARGO_PKG_VERSION"))
+        .await
+        .map_err(|_| "app_update_failed")?;
+    let Some(candidate) = candidate else {
+        return Ok(None);
+    };
+    let info = tokio::task::spawn_blocking(move || {
+        let notes =
+            qdlp_core::notes::parse_notes(&candidate.notes).map_err(|_| "app_update_failed")?;
+        Ok::<_, &'static str>(AppUpdateInfo {
+            version: candidate.version,
+            notes,
+        })
+    })
+    .await
+    .map_err(|_| "app_update_failed")??;
+    Ok(Some(info))
 }
 fn feedback_report(
     kind: &str,
@@ -1230,6 +1278,7 @@ fn open_services(
         profile_imports: crate::profiles::PendingImports::default(),
         desktop_work,
         recovered_settings,
+        app_update_gate: tokio::sync::Mutex::new(()),
         local: crate::local::Selections::default(),
         integrity: std::sync::Arc::new(crate::integrity::Bundle::new(engines)),
         managed_engine,

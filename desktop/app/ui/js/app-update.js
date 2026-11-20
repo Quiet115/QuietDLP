@@ -1,0 +1,80 @@
+const networkErrors=new Set(['waiting_connection','waiting_unmetered','network_cost_unknown','network_status_unknown']);
+const checkErrors=new Set([...networkErrors,'app_update_isolated','app_update_busy']);
+
+function renderNotes(el,blocks){
+  const nodes=[];
+  let list=null;
+  const renderSpan=span=>{
+    if(span.style==='bold_italic')return el('strong',{},[el('em',{text:span.text})]);
+    const tag=span.style==='bold'?'strong':span.style==='italic'?'em':span.style==='code'?'code':'span';
+    return el(tag,{text:span.text});
+  };
+  for(const block of blocks){
+    if(block.type==='item'){
+      if(!list){
+        list=el('ul',{class:'release-note-list',role:'list'});
+        nodes.push(list);
+      }
+      const depth=Math.min(3,Math.max(0,block.depth));
+      list.append(el('li',{'data-depth':depth},[
+        el('span',{class:'release-note-marker',text:block.marker}),
+        el('span',{},block.spans.map(renderSpan)),
+      ]));
+      continue;
+    }
+    list=null;
+    if(block.type==='heading'){
+      const level=Math.min(5,Math.max(3,block.level+2));
+      nodes.push(el('h'+level,{},block.spans.map(renderSpan)));
+    }else if(block.type==='paragraph'){
+      nodes.push(el('p',{},block.spans.map(renderSpan)));
+    }else if(block.type==='code'){
+      nodes.push(el('pre',{},[el('code',{text:block.text})]));
+    }else if(block.type==='rule'){
+      nodes.push(el('hr'));
+    }
+  }
+  return nodes;
+}
+
+export function createAppUpdate({el,t,check,requestRender,announce=()=>{}}){
+  let busy=false,result,error=null,renderCount=0;
+  const statusText=()=>{
+    if(busy)return t('appUpdateChecking');
+    if(error)return t(error);
+    if(result===null)return t('appUpdateCurrent');
+    return result?t('appUpdateFound').replace('{version}',result.version):'';
+  };
+  function announceState(){
+    requestRender();
+    announce(statusText());
+  }
+  function render(target){
+    const view=++renderCount;
+    const checkButton=el('button',{id:'check-app-update',type:'button',text:t('appUpdateCheckNow'),'aria-disabled':String(busy),onclick:async()=>{
+      if(busy||view!==renderCount||target.isConnected===false)return;
+      busy=true;
+      result=undefined;
+      error=null;
+      announceState();
+      try{
+        result=await check();
+      }catch(reason){
+        error=checkErrors.has(reason)?reason:'app_update_failed';
+      }finally{
+        busy=false;
+        announceState();
+      }
+    }});
+    const section=el('section',{class:'app-update','aria-labelledby':'desktop-update-title'},[
+      el('h2',{id:'desktop-update-title',text:t('appUpdateTitle')}),
+      checkButton,
+      el('p',{text:statusText()}),
+    ]);
+    if(result?.notes.length){
+      section.append(el('div',{class:'release-notes'},renderNotes(el,result.notes)));
+    }
+    target.append(section);
+  }
+  return {render};
+}

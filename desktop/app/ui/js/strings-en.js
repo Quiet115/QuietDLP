@@ -1,4 +1,12 @@
 export default {
+  appUpdateTitle:'QuietDLP for Windows',
+  appUpdateCheckNow:'Check for app updates',
+  appUpdateChecking:'Checking for updates…',
+  appUpdateCurrent:'No new Windows version is available.',
+  appUpdateFound:'Windows version {version} is available.',
+  app_update_failed:'Could not check for app updates. Try again later.',
+  app_update_busy:'An update check is already running.',
+  app_update_isolated:'This test instance does not check GitHub for updates.',
   feedbackOpenBrowser:'Open in browser',
   feedbackOpened:'Windows received the request to open the report.',
   feedback_report_changed:'The diagnostic information changed. Prepare the report again before opening it.',
