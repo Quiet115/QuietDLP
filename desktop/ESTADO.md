@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 11:50 Bogotá. M9 pasó 574 pruebas, pero la recompilación encontró un archivo ocupado y el empaquetador NSIS devolvió el error 623. Restablecí el ejecutable de Cargo cotejado y el instalador anterior. Volvieron a pasar la firma de prueba sin red y la simulación de publicación. [Reconstrucción](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+
 - Control 11:42 Bogotá. M6 importó, aplicó, reabrió, exportó y restauró paletas personales en dos carpetas de datos de prueba. La revisión apareció en español e inglés. Pasaron 574 pruebas, Clippy, release e inspección PE. Queda el editor y la prueba de instalación limpia. [Perfil y paletas](docs/evidence/M6-EXPORTAR-PERFIL.md).
 
 - Control 11:28 Bogotá. M7 actualizó la matriz con la búsqueda de Ajustes verificada en ambos idiomas. De 22 funciones obligatorias de Android aplicables, una está verificada, 16 son parciales y cinco están pendientes de incorporar a la app. [Paridad](docs/evidence/M7-PARIDAD.md).
