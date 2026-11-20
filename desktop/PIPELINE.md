@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 11:56 Bogotá. M8 actualizó la documentación de producto y el borrador bilingüe con evidencia del ejecutable de desarrollo. El cotejo estático confirmó la comprobación de entrada de los 45 comandos nativos registrados. Falta el cotejo con la candidata instalada. [Requisitos base](docs/REQUISITOS-BASE.md).
+
 Control 11:50 Bogotá. M9 verificó dependencias, compilación previa y 574 pruebas. Windows bloqueó la recompilación de recursos y la nueva ejecución de NSIS. Restauré por SHA-256 el release verificado y el paquete previo. La prueba de firma del paquete anterior pasó sin red. [Reconstrucción](docs/evidence/M9-RECONSTRUCCION-20261119.md).
 
 Control 11:42 Bogotá. M6 verificó las paletas personales importadas, su selección para claro y oscuro, la reapertura y el recorrido de perfil en español e inglés. Pasaron 574 pruebas. [Perfil y paletas](docs/evidence/M6-EXPORTAR-PERFIL.md).

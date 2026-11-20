@@ -17,7 +17,7 @@ Mantén al día Ajustes → Funciones cuando cambie una función visible. Cada e
 - Varios enlaces y selección de listas con un máximo de 1.000 elementos. La cola resume el estado del grupo. Desde Detalles puedes pausarlo, reanudar sus tareas pausadas o cancelar las que siguen pendientes.
 - Recorte por tiempos, nombres personalizados, etiquetas musicales y portada. Subtítulos disponibles dentro de MP4/MKV y capítulos dentro del vídeo. Subtítulos y capítulos quedan desactivados al recortar porque usan los tiempos del vídeo completo.
 - Conversión de un archivo elegido mediante el selector de Windows, conservando el original. Tras cerrar la aplicación hace falta seleccionarlo otra vez para reanudar una conversión.
-- Preferencias, búsqueda de ajustes, seis paletas y recursos EN/ES. El inglés es el idioma inicial.
+- Preferencias, búsqueda de ajustes, seis paletas incluidas y paletas personales importadas. QuietDLP se abre en inglés la primera vez y permite cambiar a español.
 - Perfil de ajustes portable en JSON de hasta 8 MB. La importación muestra una vista previa y requiere confirmación. El historial y las páginas seguidas quedan pendientes de conexión al perfil.
 - Las páginas seguidas permiten revisar novedades y elegir cuáles descargar. Las pruebas de seguimiento usaron un servidor local.
 - Puedes revisar e importar un `cookies.txt` en un almacén cifrado de Windows. La entrega de esas sesiones al motor sigue pendiente.
@@ -44,7 +44,7 @@ Quedan galerías y fotos de perfil, presentaciones, claves de sitios, subtítulo
 
 La app separa las carpetas de datos y de trabajo. Retira una copia privada registrada cuando verifica la identidad de ambos archivos y confirma que su SHA-256 coincide. Si la verificación o la retirada falla, conserva la copia y muestra un aviso. [Pruebas de limpieza](docs/evidence/M4-LIMPIEZA-COPIAS-PRIVADAS.md).
 
-Se probaron algunos recorridos por teclado y el zoom al 200 % de WebView2. Quedan el recorrido completo con teclado y Narrator, la escala de Windows, 5.000 filas en la ventana y el ciclo completo del instalador. El diseño apunta a Windows 10 21H2 o posterior y Windows 11. Queda comprobar la descarga de WebView2 en un equipo donde falte.
+Se probaron varios recorridos con teclado y el zoom de la aplicación al 200 %. En Historial se comprobaron el recuento de 5.000 entradas, el desplazamiento hasta el final y la apertura de Detalles. Quedan el recorrido completo con teclado y Narrator, la escala de Windows y el ciclo completo del instalador. El diseño apunta a Windows 10 21H2 o posterior y Windows 11. Queda comprobar la descarga de WebView2 en un equipo donde falte. [Prueba de historial](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
 
 ## Comprobación y compilación
 
@@ -67,7 +67,7 @@ La ruta es un parámetro: el CLI no está instalado por este script. La verifica
 
 Los cinco motores deben estar preparados en las ubicaciones de fixtures de [spec/engines.json](spec/engines.json). `prepare-engines.ps1` comprueba sus SHA-256 antes de copiarlos como recursos y rechaza reemplazar un recurso con contenido distinto. No descarga binarios por su cuenta. Los fixtures, binarios, claves de ensayo y paquetes generados se mantienen fuera de Git. No hay dependencias de frontend que instalar.
 
-El registro `dist/build.json` identifica versión, target, revisión, cambios pendientes, compilador, tamaño y SHA del instalador. El último ensayo recompiló el instalador y verificó su firma con una clave de prueba. Quedan probar el ciclo del instalador y repetir la compilación en un entorno limpio. [Ensayo de empaquetado](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+El registro `dist/build.json` identifica versión, plataforma, revisión, cambios pendientes, compilador, tamaño y SHA-256 del instalador. En el último intento Windows bloqueó NSIS. Se conservó el instalador anterior y se volvió a verificar su firma de prueba sin red. Quedan preparar el instalador con los cambios recientes y probar el ciclo completo en un entorno limpio. [Ensayo de empaquetado](docs/evidence/M9-RECONSTRUCCION-20261119.md).
 
 Más detalle: [compilación y manifiesto](docs/BUILD.md), [destinos de red y privacidad](docs/RED.md), [licencias](LICENCIAS.md), [avisos de Rust Windows](AVISOS-RUST-WINDOWS.md) y [criterios por hito](docs/PLAN-HITOS.md).
 

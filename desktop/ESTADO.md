@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 11:56 Bogotá. M8 cotejó el README, las notas bilingües y los requisitos base con las pruebas de paletas, historial e instalador. También comprobó que los 45 comandos nativos registrados comprueban origen y ventana al entrar. Falta revisar la candidata instalada. [Requisitos base](docs/REQUISITOS-BASE.md).
+
 - Control 11:50 Bogotá. M9 pasó 574 pruebas, pero la recompilación encontró un archivo ocupado y el empaquetador NSIS devolvió el error 623. Restablecí el ejecutable de Cargo cotejado y el instalador anterior. Volvieron a pasar la firma de prueba sin red y la simulación de publicación. [Reconstrucción](docs/evidence/M9-RECONSTRUCCION-20261119.md).
 
 - Control 11:42 Bogotá. M6 importó, aplicó, reabrió, exportó y restauró paletas personales en dos carpetas de datos de prueba. La revisión apareció en español e inglés. Pasaron 574 pruebas, Clippy, release e inspección PE. Queda el editor y la prueba de instalación limpia. [Perfil y paletas](docs/evidence/M6-EXPORTAR-PERFIL.md).
@@ -319,8 +321,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, el buscador de Ajustes, el historial de 5.000 filas y el tamaño mínimo con zoom al 200 %. Quedan los recorridos completos de ambos modos, Narrator, alto contraste y escalado de Windows. |
 | M6 | Parcial. Perfil de ajustes y paletas personales importadas probados en ventana, incluido el recorrido de ida y vuelta. Quedan el editor, restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
 | M7 | Parcial. Cinco descargas concurrentes con el motor real y recorrido de 5.000 filas en ventana. Quedan la prueba de concurrencia con la ventana activa, las medidas de rendimiento, caos, paridad y Narrator. |
-| M8 | Parcial. Requisitos base cotejados y revisión inicial de comandos Tauri. Quedan la revisión final de seguridad, el cotejo de los avisos con la candidata y las notas de versión. |
-| M9 | Abierto: script reproducible, instalar/actualizar/desinstalar aislado y ensayo de firma/publicación sin publicar. |
+| M8 | Parcial. Requisitos base, notas bilingües y entrada de los 45 comandos Tauri cotejados. Quedan la revisión final de seguridad y la comprobación de avisos y notas contra la candidata instalada. |
+| M9 | Parcial. El instalador anterior conserva su SHA-256 y su firma de prueba. La simulación de publicación refleja los hitos abiertos. Windows bloqueó NSIS al empaquetar el ejecutable nuevo. Quedan el nuevo instalador y su ciclo de instalación, actualización y retirada. |
 
 ## Límites comprobados
 
