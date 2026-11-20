@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 11:28 Bogotá. M7 actualizó la matriz con la búsqueda de Ajustes verificada en ambos idiomas. De 22 funciones obligatorias de Android aplicables, una está verificada, 16 son parciales y cinco están pendientes de incorporar a la app. [Paridad](docs/evidence/M7-PARIDAD.md).
+
 - Control 11:20 Bogotá. V5 verificó la lectura nativa de una cookie escrita por una página sintética HTTPS, en un WebView2 con perfil nuevo. El lector dejó fuera otra ruta y otro origen. Queda probar el ámbito de la entrega al motor. [Sesiones de prueba](docs/evidence/V5-COOKIES-LOCALES.md).
 
 - Control 11:16 Bogotá. La bandeja opcional funciona con confirmación local. El release final comprobó que Windows aceptara el icono antes de ocultar la ventana. En el entorno de pruebas se mostró el aviso de icono no disponible y el cierre conservó los datos. También verifiqué la entrega de la URI Unicode a la instancia abierta y el foco de Ajustes al guardar. Pasaron 571 pruebas antes del ajuste final y luego las regresiones nativas y de interfaz. [Bandeja y protocolo](docs/evidence/M1-M5-BANDEJA.md).
