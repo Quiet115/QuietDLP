@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 23:08 Bogotá. Compilé en segundo plano el ejecutable con el progreso en la barra de tareas y la prevención de suspensión. Pasó la inspección PE. Cargo reutilizó sus archivos intermedios y dejó el ejecutable en `target/verification-20261119/release`. Queda la prueba en el escritorio. `docs/M1-CIERRE-PENDIENTES.md`.
+
 - Control de espacio 19:20 Bogotá. Retiré 866 carpetas de compilaciones y cachés antiguas de `target/debug`. El espacio libre pasó de 23,81 a 54,02 GiB durante la limpieza. Cotejé los SHA-256 de los dos instaladores de ensayo, el ejecutable release y la cola de 5.000 entradas. La próxima compilación usará una sola carpeta de trabajo. Evidencia `spikes/evidence/cleanup-debug-build-20261119.json`.
 
 - Control 19:18 Bogotá. M1 incorpora una petición de mantener el equipo activo durante las descargas. Viene activada en Cola y red. La prueba simuló su adquisición, su fallo y su retirada. Pasaron 553 pruebas. Quedan la compilación release y el ensayo del indicador y de la petición real en Windows. `docs/M1-CIERRE-PENDIENTES.md`.
