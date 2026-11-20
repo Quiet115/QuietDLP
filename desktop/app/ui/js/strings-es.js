@@ -1,4 +1,11 @@
 export default {
+  settingsQualityGroup:'Preferencias de calidad',
+  settingsMediaFilesGroup:'Nombres y portadas',
+  settingsSponsorGroup:'SponsorBlock',
+  settingsConnectionGroup:'Conexión',
+  settingsQueueGroup:'Cola de descargas',
+  settingsColoursGroup:'Tema y colores',
+  settingsDesktopGroup:'Integración con Windows',
   featureZoom:'Amplía o reduce toda la interfaz con Ctrl y + o -. Ctrl+0 restaura su tamaño original.',
   followNew:'Nuevo',followMarkAllSeen:'Marcar todas las descargas seguidas como vistas',followMarkAllHelp:'Marca las entradas aceptadas de todas las páginas, incluidas las que ya no sigues. Las pendientes siguen siendo nuevas; se conservan archivos y contadores de descargas.',followNavCount:'Siguiendo · {count}',followNewPagesCount:'Páginas seguidas con novedades: {count}',followNavUnavailable:'Siguiendo · ?',followCountUnavailable:'No se pudo leer cuántas páginas seguidas tienen novedades. Abre Siguiendo para reintentar.',
   followRemove:'Dejar de seguir',followRemoveTitle:'¿Dejar de seguir «{title}»?',followRemoveHelp:'Se descarta la lista pendiente de esta página ({count} entradas) y se detienen sus revisiones y admisiones automáticas. Los trabajos ya aceptados en la cola conservan sus opciones y continúan; se conservan los archivos descargados y el historial. Volver a seguir la página establece un punto de partida nuevo.',followRemoveConfirm:'Confirmar dejar de seguir',followRemoved:'Ya no sigues esta página. Se conservaron los trabajos aceptados y los archivos.',follow_id_retired:'Esta identidad de seguimiento fue retirada. Actualiza y vuelve a añadir la página.',

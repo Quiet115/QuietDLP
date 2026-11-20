@@ -1,7 +1,7 @@
 import {createSiteRules} from './site-rules.js';
 import {createGroups} from './groups.js';
 import {createFeedback} from './feedback.js';
-import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,describeSettingsProfile,FEATURES} from './model.js';
+import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
 import {createConversion} from './conversion.js';
@@ -409,12 +409,19 @@ function renderSettings(main){
     },
   });
   const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];
-  main.append(search,el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{
+  const tabList=el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{
     settingsPage=key;
     query='';
     render();
-  },{role:'tab','aria-selected':String(settingsPage===key)}))),results);
+  },{role:'tab','aria-selected':String(settingsPage===key)})));
+  main.append(search,tabList,results);
   renderSettingsResults(results);
+  const selected=tabList.querySelector('[aria-selected=true]');
+  if(selected){
+    const visibleRight=tabList.getBoundingClientRect().left+tabList.clientWidth;
+    const overflow=selected.getBoundingClientRect().right-visibleRight;
+    if(overflow>0)tabList.scrollLeft+=overflow+8;
+  }
 }
 function openSettingResult({id,page:destination}){
   settingsPage=destination;
@@ -426,6 +433,52 @@ function openSettingResult({id,page:destination}){
   control.scrollIntoView({block:'center',inline:'nearest'});
   control.classList.add('highlight');
   setTimeout(()=>control.classList.remove('highlight'),1800);
+}
+function renderSetting(target,item){
+  if(item.kind==='sessionImport'||item.kind==='profileImport')return;
+  if(item.kind==='profileExport'){renderSettingsProfile(target,item);return;}
+  if(item.kind==='filename'){renderFilenameSetting(target,item);return;}
+  if(item.kind==='siteRules'){rulesEditor.render(target);return;}
+  const value=settings[item.id];
+  const save=next=>persist(item.id,next);
+  let control;
+  if(item.kind==='boolean'){
+    control=el('input',{type:'checkbox',checked:value,onchange:event=>save(event.target.checked)});
+  }else if(item.kind==='sponsorMode'){
+    control=select(['off','remove','mark'].map(mode=>[mode,t('sponsor_'+mode)]),value,save);
+  }else if(item.kind==='sponsorCategories'){
+    control=el('select',{multiple:'',size:8,onchange:event=>{
+      const codes=[...event.target.selectedOptions].map(option=>option.value);
+      if(!codes.length){
+        status.textContent=t('sponsorCategoriesRequired');
+        const saved=settings[item.id].split(',');
+        for(const option of event.target.options)option.selected=saved.includes(option.value);
+        return;
+      }
+      void save(codes.join(','));
+    }});
+    const selected=value.split(',');
+    for(const code of sponsorCategories){
+      const option=el('option',{value:code,text:t('sponsorCategory_'+code)});
+      option.selected=selected.includes(code);
+      control.append(option);
+    }
+  }else if(item.kind==='proxy'){
+    control=el('input',{type:'url',value,maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:event=>save(event.target.value)});
+  }else if(item.kind==='number'){
+    control=el('input',{type:'number',min:item.min,max:item.max,value,onchange:event=>save(Number(event.target.value))});
+  }else{
+    const options=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)])
+      :item.kind==='language'?[['en','English'],['es','Español']]
+      :Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true)
+        .map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);
+    control=select(options,value,save);
+  }
+  control.id='setting-'+item.id;
+  if(item.help)control.setAttribute('aria-describedby',control.id+'-help');
+  const copy=el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)})]);
+  if(item.help)copy.append(el('p',{id:control.id+'-help',text:t(item.help)}));
+  target.append(el('div',{class:'setting'},[copy,control]));
 }
 function renderSettingsResults(target){
   filenamePreview?.cancel();
@@ -444,7 +497,18 @@ function renderSettingsResults(target){
     }
     return;
   }
-  for(const item of registry.filter(item=>item.page===settingsPage)){if(item.kind==='sessionImport'||item.kind==='profileImport')continue;if(item.kind==='profileExport'){renderSettingsProfile(target,item);continue;}if(item.kind==='filename'){renderFilenameSetting(target,item);continue;}if(item.kind==='siteRules'){rulesEditor.render(target);continue;}let control;if(item.kind==='boolean')control=el('input',{type:'checkbox',checked:settings[item.id],onchange:e=>persist(item.id,e.target.checked)});else if(item.kind==='sponsorMode')control=select(['off','remove','mark'].map(mode=>[mode,t('sponsor_'+mode)]),settings[item.id],value=>persist(item.id,value));else if(item.kind==='sponsorCategories'){control=el('select',{multiple:'',size:8,onchange:event=>{const codes=[...event.target.selectedOptions].map(option=>option.value);if(!codes.length){status.textContent=t('sponsorCategoriesRequired');for(const option of event.target.options)option.selected=settings[item.id].split(',').includes(option.value);return;}void persist(item.id,codes.join(','));}});for(const code of sponsorCategories){const option=el('option',{value:code,text:t('sponsorCategory_'+code)});option.selected=settings[item.id].split(',').includes(code);control.append(option);}}else if(item.kind==='proxy')control=el('input',{type:'url',value:settings[item.id],maxlength:2048,autocomplete:'off',spellcheck:'false',onchange:e=>persist(item.id,e.target.value)});else if(item.kind==='number')control=el('input',{type:'number',min:item.min,max:item.max,value:settings[item.id],onchange:e=>persist(item.id,Number(e.target.value))});else{const values=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)]):item.kind==='language'?[['en','English'],['es','Español']]:Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true).map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);control=select(values,settings[item.id],value=>persist(item.id,value));}control.id='setting-'+item.id;if(item.help)control.setAttribute('aria-describedby',control.id+'-help');target.append(el('div',{class:'setting'},[el('div',{class:'setting-copy'},[el('label',{for:control.id,text:t(item.title)}),...(item.help?[el('p',{id:control.id+'-help',text:t(item.help)})]:[])]),control]));}
+  const groups=settingsGroups(registry,settingsPage);
+  for(const [title,items] of groups){
+    let section=target;
+    if(title){
+      const headingId='settings-group-'+title;
+      section=el('section',{class:'settings-group','aria-labelledby':headingId},[
+        el('h2',{id:headingId,text:t(title)}),
+      ]);
+      target.append(section);
+    }
+    for(const item of items)renderSetting(section,item);
+  }
   if(settingsPage==='updates')target.append(el('p',{id:'engine-update-status',role:'status',text:engineUpdateMessage(engineUpdate,t)}));
   else if(settingsPage==='features'){
     const entries=FEATURES.map(([title,description])=>el('li',{},[
@@ -455,7 +519,7 @@ function renderSettingsResults(target){
   }
   else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')feedback.render(target);
-  else if(!registry.some(item=>item.page===settingsPage))target.append(el('p',{text:t('unimplemented')}));
+  else if(!groups.size)target.append(el('p',{text:t('unimplemented')}));
 }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 document.addEventListener('dragover',event=>event.preventDefault());document.addEventListener('drop',event=>{event.preventDefault();editLink(event.dataTransfer.getData('text/uri-list')||event.dataTransfer.getData('text/plain'));render();});

@@ -202,25 +202,25 @@ export const REGISTRY=[
   {id:'session_import',page:'sessions',title:'importCookies',kind:'sessionImport',keywords:'cookies session import login account sesiones importar cuenta acceso'},
   {id:'profile_export',page:'backup',title:'backup',kind:'profileExport',keywords:'export exportar save guardar preferences preferencias json copia'},
   {id:'profile_import',page:'backup',title:'profileImportSettings',kind:'profileImport',keywords:'import importar restore restaurar json'},
-  {id:'sponsor_mode',page:'downloads',title:'sponsorMode',help:'sponsorHelp',kind:'sponsorMode',advanced:true,keywords:'SponsorBlock sponsor remove mark segments patrocinio publicidad segmentos capitulos'},
-  {id:'sponsor_cats',page:'downloads',title:'sponsorCategories',help:'sponsorCategoriesHelp',kind:'sponsorCategories',advanced:true,keywords:'SponsorBlock categories segments categorias segmentos intro outro'},
-  {id:'name_template',page:'downloads',title:'globalFilename',help:'globalFilenameHelp',kind:'filename',advanced:true,keywords:'file names filename pattern template nombres archivos plantilla'},
-  {id:'win_proxy',page:'network',title:'proxyAddress',help:'proxyHelp',kind:'proxy',keywords:'proxy network server red servidor conexion'},
-  {id:'win_speed_kib',page:'network',title:'speedLimit',help:'speedLimitHelp',kind:'number',min:0,max:1048576,keywords:'speed limit bandwidth rate velocidad limite ancho banda transferencia'},
-  {id:'music_names',page:'downloads',title:'musicNamesDefault',help:'musicDefaultsHelp',kind:'boolean',keywords:'music artist tags naming musica artista etiquetas nombre'},
-  {id:'cover_audio',page:'downloads',title:'coverAudioDefault',help:'coverDefaultsHelp',kind:'boolean',keywords:'audio cover artwork music portada musica caratula'},
-  {id:'cover_video',page:'downloads',title:'coverVideoDefault',help:'coverDefaultsHelp',kind:'boolean',keywords:'video cover thumbnail portada miniatura'},
+  {id:'sponsor_mode',page:'downloads',group:'settingsSponsorGroup',title:'sponsorMode',help:'sponsorHelp',kind:'sponsorMode',advanced:true,keywords:'SponsorBlock sponsor remove mark segments patrocinio publicidad segmentos capitulos'},
+  {id:'sponsor_cats',page:'downloads',group:'settingsSponsorGroup',title:'sponsorCategories',help:'sponsorCategoriesHelp',kind:'sponsorCategories',advanced:true,keywords:'SponsorBlock categories segments categorias segmentos intro outro'},
+  {id:'name_template',page:'downloads',group:'settingsMediaFilesGroup',title:'globalFilename',help:'globalFilenameHelp',kind:'filename',advanced:true,keywords:'file names filename pattern template nombres archivos plantilla'},
+  {id:'win_proxy',page:'network',group:'settingsConnectionGroup',title:'proxyAddress',help:'proxyHelp',kind:'proxy',keywords:'proxy network server red servidor conexion'},
+  {id:'win_speed_kib',page:'network',group:'settingsConnectionGroup',title:'speedLimit',help:'speedLimitHelp',kind:'number',min:0,max:1048576,keywords:'speed limit bandwidth rate velocidad limite ancho banda transferencia'},
+  {id:'music_names',page:'downloads',group:'settingsMediaFilesGroup',title:'musicNamesDefault',help:'musicDefaultsHelp',kind:'boolean',keywords:'music artist tags naming musica artista etiquetas nombre'},
+  {id:'cover_audio',page:'downloads',group:'settingsMediaFilesGroup',title:'coverAudioDefault',help:'coverDefaultsHelp',kind:'boolean',keywords:'audio cover artwork music portada musica caratula'},
+  {id:'cover_video',page:'downloads',group:'settingsMediaFilesGroup',title:'coverVideoDefault',help:'coverDefaultsHelp',kind:'boolean',keywords:'video cover thumbnail portada miniatura'},
   {id:'site_rules',page:'sites',title:'siteRules',kind:'siteRules',keywords:'site domain rules quality sitio dominio reglas calidad'},
-  {id:'mode',page:'downloads',title:'defaultDownload',help:'defaultDownloadHelp',kind:'downloadMode',keywords:'default quality mode predeterminada calidad video audio'},
-  {id:'remember_last',page:'downloads',title:'rememberLast',help:'rememberLastHelp',kind:'boolean',keywords:'remember last quality recordar ultima calidad predeterminada'},
-  {id:'max_parallel',page:'network',title:'maxParallel',kind:'number',min:1,max:8,keywords:'parallel simultaneous simultaneas cola'},
-  {id:'win_metered',page:'network',title:'metered',help:'meteredHelp',kind:'boolean',keywords:'wifi data datos tarifa network'},
-  {id:'win_keep_awake',page:'network',title:'keepAwake',help:'keepAwakeHelp',kind:'boolean',keywords:'sleep awake power suspensión suspender energia descarga'},
-  {id:'palette',page:'appearance',title:'palette',kind:'palette',keywords:'theme colors tema colores'},
-  {id:'follow_system_mode',page:'appearance',title:'followSystem',kind:'boolean',keywords:'dark light oscuro claro sistema'},
-  {id:'win_taskbar_progress',page:'appearance',title:'taskbarProgress',help:'taskbarProgressHelp',kind:'boolean',keywords:'taskbar windows progress barra tareas progreso'},
-  {id:'palette_dark',page:'appearance',title:'darkPalette',kind:'darkPalette',keywords:'dark oscuro noche'},
-  {id:'palette_light',page:'appearance',title:'lightPalette',kind:'lightPalette',keywords:'light claro dia'},
+  {id:'mode',page:'downloads',group:'settingsQualityGroup',title:'defaultDownload',help:'defaultDownloadHelp',kind:'downloadMode',keywords:'default quality mode predeterminada calidad video audio'},
+  {id:'remember_last',page:'downloads',group:'settingsQualityGroup',title:'rememberLast',help:'rememberLastHelp',kind:'boolean',keywords:'remember last quality recordar ultima calidad predeterminada'},
+  {id:'max_parallel',page:'network',group:'settingsQueueGroup',title:'maxParallel',kind:'number',min:1,max:8,keywords:'parallel simultaneous simultaneas cola'},
+  {id:'win_metered',page:'network',group:'settingsConnectionGroup',title:'metered',help:'meteredHelp',kind:'boolean',keywords:'wifi data datos tarifa network'},
+  {id:'win_keep_awake',page:'network',group:'settingsQueueGroup',title:'keepAwake',help:'keepAwakeHelp',kind:'boolean',keywords:'sleep awake power suspensión suspender energia descarga'},
+  {id:'palette',page:'appearance',group:'settingsColoursGroup',title:'palette',kind:'palette',keywords:'theme colors tema colores'},
+  {id:'follow_system_mode',page:'appearance',group:'settingsColoursGroup',title:'followSystem',kind:'boolean',keywords:'dark light oscuro claro sistema'},
+  {id:'win_taskbar_progress',page:'appearance',group:'settingsDesktopGroup',title:'taskbarProgress',help:'taskbarProgressHelp',kind:'boolean',keywords:'taskbar windows progress barra tareas progreso'},
+  {id:'palette_dark',page:'appearance',group:'settingsColoursGroup',title:'darkPalette',kind:'darkPalette',keywords:'dark oscuro noche'},
+  {id:'palette_light',page:'appearance',group:'settingsColoursGroup',title:'lightPalette',kind:'lightPalette',keywords:'light claro dia'},
   {id:'language',page:'language',title:'language',kind:'language',keywords:'english spanish ingles espanol'},
   {id:'app_update_check',page:'updates',title:'notifyUpdates',kind:'boolean',keywords:'avisos update actualizar'},
   {id:'auto_update',page:'updates',title:'engineAutoUpdate',help:'engineAutoUpdateHelp',kind:'boolean',keywords:'motor engine descarga download actualizar update'},
@@ -229,6 +229,15 @@ export const sponsorCategories=['sponsor','selfpromo','interaction','intro','out
 export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').replace(/\p{Mn}/gu,'');
 export function searchEntries(query,entries){const words=normalize(query).trim().split(/\s+/).filter(Boolean);if(!words.length)return [];return entries.map(entry=>{const title=normalize(entry.titles.join(' ')),all=title+' '+normalize(entry.keywords.join(' '));return {entry,matches:words.every(word=>all.includes(word)),score:words.every(word=>title.includes(word))?0:1};}).filter(item=>item.matches).sort((a,b)=>a.score-b.score).map(item=>item.entry);}
 export function settingsRegistry(advanced=false){return REGISTRY.filter(item=>!item.advanced||advanced===true);}
+export function settingsGroups(registry,page){
+  const groups=new Map();
+  for(const item of registry){
+    if(item.page!==page)continue;
+    if(!groups.has(item.group))groups.set(item.group,[]);
+    groups.get(item.group).push(item);
+  }
+  return groups;
+}
 export function searchSettings(query,advanced=false){const registry=settingsRegistry(advanced);const entries=registry.map(item=>({id:item.id,titles:[en[item.title],es[item.title],en[item.page],es[item.page]],keywords:[item.keywords]}));return searchEntries(query,entries).map(entry=>registry.find(item=>item.id===entry.id));}
 export const FEATURES=[
   ['downloads','featureDownload'],

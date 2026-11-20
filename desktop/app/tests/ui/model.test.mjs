@@ -133,7 +133,7 @@ test('terminal and pause announcements are emitted once per transition',()=>{con
 test('inspected heights are bounded unique and descending',()=>{assert.deepEqual(availableVideoHeights({media:{heights:[720,1080,720,0,-1,Infinity,'2160',999999]}}),[1080,720]);assert.deepEqual(availableVideoHeights(null),[]);});
 test('editing the link cannot reuse an old inspection result',()=>{const inspected={url:'https://example.test/one',info:{media:{title:'One'}}};assert.equal(currentInspection(inspected,' https://example.test/one '),inspected.info);assert.equal(currentInspection(inspected,'https://example.test/two'),null);assert.equal(currentInspection(null,''),null);});
 test('backend error keys are understandable in both languages',()=>{const {friendlyKeys}=JSON.parse(readFileSync(new URL('../../../spec/vectors/errors.json',import.meta.url),'utf8'));for(const key of friendlyKeys){assert.ok(languages.en[key]);assert.ok(languages.es[key]);}});
-import {languages,REGISTRY,FEATURES,defaults,searchSettings,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes,describeSettingsProfile} from '../../ui/js/model.js';
+import {languages,REGISTRY,FEATURES,defaults,searchSettings,settingsGroups,settingsRegistry,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes,describeSettingsProfile} from '../../ui/js/model.js';
 test('every visible resource key exists in both languages',()=>{assert.deepEqual(Object.keys(languages.en).sort(),Object.keys(languages.es).sort());});
 test('each feature has a unique title and a brief description in both languages',()=>{
   for(const resources of Object.values(languages)){
@@ -152,6 +152,29 @@ test('each feature has a unique title and a brief description in both languages'
 });
 test('translated messages retain the same substitution fields',()=>{const fields=text=>[...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(match=>match[1]).sort();for(const key of Object.keys(languages.en))assert.deepEqual(fields(languages.en[key]),fields(languages.es[key]),key);});
 test('one registry has unique ids, valid tabs and translated labels',()=>{assert.equal(new Set(REGISTRY.map(x=>x.id)).size,REGISTRY.length);for(const x of REGISTRY){assert.ok(languages.en[x.title]);assert.ok(languages.es[x.page]);}});
+test('settings groups keep every visible setting exactly once in each mode',()=>{
+  for(const advanced of [false,true]){
+    const registry=settingsRegistry(advanced);
+    for(const page of new Set(REGISTRY.map(item=>item.page))){
+      const groups=settingsGroups(registry,page);
+      const actual=[...groups.values()].flat().map(item=>item.id);
+      const expected=registry.filter(item=>item.page===page).map(item=>item.id);
+      assert.deepEqual(actual.sort(),expected.sort(),page);
+      for(const title of groups.keys()){
+        if(title===undefined)continue;
+        assert.ok(languages.en[title]?.trim(),title);
+        assert.ok(languages.es[title]?.trim(),title);
+      }
+      if(['downloads','network','appearance'].includes(page)){
+        assert.ok(groups.size>=2,page);
+        assert.ok(!groups.has(undefined),page);
+      }
+    }
+    const downloads=settingsGroups(registry,'downloads');
+    assert.deepEqual(downloads.get('settingsQualityGroup').map(item=>item.id),['mode','remember_last']);
+    assert.equal(downloads.has('settingsSponsorGroup'),advanced);
+  }
+});
 test('real registry searches English, Spanish and accents',()=>{assert.ok(searchSettings('IDIOMA').some(x=>x.id==='language'));assert.ok(searchSettings('simultáneas').some(x=>x.id==='max_parallel'));assert.ok(searchSettings('theme').some(x=>x.id==='palette'));assert.equal(searchSettings('unfindable-fixture').length,0);});
 test('settings profile is discoverable by its visible title in English and Spanish',()=>{
   for(const advanced of [false,true]){
