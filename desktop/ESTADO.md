@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 00:35 Bogotá. Cotejé los requisitos base de M8 con las evidencias. Revisé los 42 comandos de Tauri y comprobé que todos validan la ventana y el origen antes de actuar. Quedan la revisión final y las pruebas de la candidata que se distribuya. [Requisitos base](docs/REQUISITOS-BASE.md).
+
 - Control 00:34 Bogotá. Agrupé los controles de Descargas, Cola y red y Apariencia. Verifiqué los grupos en la ventana en inglés y corregí el desplazamiento para que la pestaña activa quede a la vista. Pasaron 117 pruebas de interfaz y la inspección del release. [Estándar de Ajustes](docs/M6-ESTANDAR-COMUN.md).
 
 - Control 00:25 Bogotá. Windows aceptó y liberó la petición temporal de mantener el equipo activo en ambos idiomas. Pasaron 41 pruebas ordinarias del motor. Quedan observar la petición y el indicador de barra de tareas durante una descarga real. [M1 · Verificaciones pendientes](docs/M1-CIERRE-PENDIENTES.md).
@@ -285,7 +287,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, zoom del 100 al 200 %, el buscador de Ajustes y el historial de 5.000 filas. Quedan los recorridos de ambos modos, tamaño mínimo, escalado de Windows y Narrator. |
 | M6 | Parcial. Exportación, cancelación e importación de ajustes y catálogo de Funciones probados en ventana. Quedan restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
 | M7 | Parcial. Cinco descargas concurrentes con el motor real y recorrido de 5.000 filas en ventana. Quedan la prueba de concurrencia con la ventana activa, las medidas de rendimiento, caos, paridad y Narrator. |
-| M8 | Abierto: revisión de seguridad y requisitos, avisos/licencias finales y documentación de producto. |
+| M8 | Parcial. Requisitos base cotejados y revisión inicial de comandos Tauri. Quedan la revisión final de seguridad, el cotejo de los avisos con la candidata y las notas de versión. |
 | M9 | Abierto: script reproducible, instalar/actualizar/desinstalar aislado y ensayo de firma/publicación sin publicar. |
 
 ## Límites comprobados
