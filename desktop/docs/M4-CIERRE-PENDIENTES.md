@@ -1,5 +1,7 @@
 # M4 · Lista de cierre del motor y la cola
 
+Control 2026-11-20 14:36 Bogotá. La ventana reanudó y pausó los cinco miembros del grupo sintético. La tarea de control conservó todos sus campos. El entorno denegó la conexión local. Queda que los cinco trabajos transfieran datos con la ventana abierta. [Acciones de grupo](evidence/M4-ACCIONES-DE-GRUPO.md).
+
 Control 2026-11-20. Pasó el ensayo de FFmpeg para una presentación de una y dos imágenes con audio sintético. Verifiqué duración, orden, márgenes, códecs y fundido. Quedan la selección, la cola y la publicación de esta función. [Presentación](evidence/M4-PRESENTACION-SINTETICA.md).
 
 Control 2026-11-20 07:45 Bogotá. La cola muestra un resumen del grupo con sus recuentos. En ventana al 100 % y al 200 % se vieron dos tareas por completar y una completada. Tab y Enter llegaron a Detalles del miembro correspondiente. Queda probar el grupo con descargas activas. [Grupos](evidence/M4-ACCIONES-DE-GRUPO.md).

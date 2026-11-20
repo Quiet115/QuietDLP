@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 14:36 Bogotá. M4/M7 verificaron reanudar y pausar cinco trabajos desde Detalles. La tarea separada quedó intacta. El entorno bloqueó la conexión local y quedan las transferencias efectivas con la ventana abierta. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
+
 Control 11:59 Bogotá. M7 midió dos períodos de CPU y memoria del ejecutable y sus seis descendientes WebView2 con un historial sintético de 5.000 entradas. La muestra tras 24 s de espera dio 1,35 % de un núcleo lógico y 214,10 MiB de memoria privada. [Rendimiento](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
 
 Control 11:56 Bogotá. M8 actualizó la documentación de producto y el borrador bilingüe con evidencia del ejecutable de desarrollo. El cotejo estático confirmó la comprobación de entrada de los 45 comandos nativos registrados. Falta el cotejo con la candidata instalada. [Requisitos base](docs/REQUISITOS-BASE.md).

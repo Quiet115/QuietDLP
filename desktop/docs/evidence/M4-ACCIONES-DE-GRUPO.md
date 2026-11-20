@@ -21,3 +21,9 @@ Pasaron 125 pruebas de interfaz. Un ensayo del modelo en Node agrupó 5.000 trab
 La batería general después de la consulta de versiones y las acciones y el resumen de grupos terminó sin fallos. Pasaron 378 pruebas de núcleo y motor, 45 de la aplicación, 125 de interfaz y 21 de herramientas. Registro `spikes/evidence/m1-m4-general-regression-20261120.log`.
 
 En un ensayo posterior, la ventana mostró «2 en curso» al admitir los dos enlaces del servidor sintético, después del aviso de dirección local. Los dos motores pasaron a esperar reintento sin transferir datos. Una conexión HTTP de diagnóstico contra un servidor del mismo proceso devolvió `EACCES`. Cerré la aplicación normalmente y detuve el servidor. Queda repetir la pausa y reanudación cuando el entorno permita transferir los archivos.
+
+## Reanudar y pausar cinco tareas con la ventana abierta
+
+20 de noviembre de 2026, 14:36 Bogotá. En el release `91046b3e…c46393e`, abrí una cola aislada con cinco trabajos de un grupo y un sexto fuera de él. Todos empezaron en pausa. En Detalles, «Reanudar las pausadas del grupo» informó de cinco solicitudes. La cola mostró «5 en curso» durante un intento y después informó de espera para reintentar.
+
+«Pausar grupo» informó de cinco solicitudes. Cotejé los seis trabajos guardados. Los cinco miembros quedaron en pausa y la tarea de control conservó todos sus campos. El servidor escuchaba en bucle invertido y recibió cero solicitudes. Una prueba TCP desde el entorno de la app a ese puerto devolvió acceso denegado. Queda medir cinco transferencias efectivas con la ventana abierta. Cerré la copia de prueba con código cero y detuve el servidor. El ensayo generó cero archivos de salida. Registro `spikes/evidence/m4-m7-active-group-20261120.json`.
