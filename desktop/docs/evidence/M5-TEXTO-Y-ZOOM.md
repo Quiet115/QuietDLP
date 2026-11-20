@@ -31,4 +31,6 @@ El instalador fijo para el ensayo M2, fuente c3d6a98/SHA 4bcce51d…25261ba, per
 
 En la ventana aislada, elegí el resultado «Importar ajustes» con el ratón y vi el foco en su botón. Espacio abrió el selector. Tras confirmar la importación, Mayús+Tab movió el foco a «Exportar ajustes». Probé también que buscar «perfil» muestra la etiqueta del apartado una sola vez por resultado. Quedan la activación del resultado usando solo el teclado, el recorrido de Sesiones y Reglas por sitio y la prueba con Narrator.
 
-Enter en el buscador abre el primer resultado y emplea la misma ruta de foco que el clic. La acción espera a que termine la composición de texto. Probé el primer resultado para «importar ajustes», «import settings» y «restaurar» en ambos modos. Pasaron las 115 pruebas de interfaz. Queda pulsar Enter en la ventana de Windows. Log `spikes/evidence/m5-settings-enter-20261119.log`.
+Enter en el buscador abre el primer resultado y emplea la misma ruta de foco que el clic. La acción espera a que termine la composición de texto. Probé el primer resultado para «importar ajustes», «import settings» y «restaurar» en ambos modos. Pasaron las 115 pruebas de interfaz. Log `spikes/evidence/m5-settings-enter-20261119.log`.
+
+En la ventana del release `3327c6b0…f9ec086`, puse «importar ajustes» en el buscador. Con el cursor en ese campo pulsé Enter y se abrió Perfil de ajustes. El anillo de foco quedó en «Importar ajustes». El selector de archivos permaneció cerrado hasta que el botón recibiera otra acción. La prueba de Narrator queda pendiente.

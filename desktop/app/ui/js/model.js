@@ -230,6 +230,44 @@ export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').rep
 export function searchEntries(query,entries){const words=normalize(query).trim().split(/\s+/).filter(Boolean);if(!words.length)return [];return entries.map(entry=>{const title=normalize(entry.titles.join(' ')),all=title+' '+normalize(entry.keywords.join(' '));return {entry,matches:words.every(word=>all.includes(word)),score:words.every(word=>title.includes(word))?0:1};}).filter(item=>item.matches).sort((a,b)=>a.score-b.score).map(item=>item.entry);}
 export function settingsRegistry(advanced=false){return REGISTRY.filter(item=>!item.advanced||advanced===true);}
 export function searchSettings(query,advanced=false){const registry=settingsRegistry(advanced);const entries=registry.map(item=>({id:item.id,titles:[en[item.title],es[item.title],en[item.page],es[item.page]],keywords:[item.keywords]}));return searchEntries(query,entries).map(entry=>registry.find(item=>item.id===entry.id));}
+export const FEATURES=[
+  ['downloads','featureDownload'],
+  ['featureZoomTitle','featureZoom'],
+  ['following','featureFollowing'],
+  ['sessions','featureCookieImport'],
+  ['featureSafeExitTitle','featureSafeExit'],
+  ['featureHistoryVisibilityTitle','featureHistoryVisibility'],
+  ['featureHistoryFilesTitle','featureHistoryPath'],
+  ['backup','featureProfiles'],
+  ['sponsorMode','featureSponsor'],
+  ['globalFilename','featureGlobalFilename'],
+  ['proxy','featureProxy'],
+  ['speedLimit','featureSpeedLimit'],
+  ['feedback','featureFeedback'],
+  ['playlist','featurePlaylists'],
+  ['groups','featureGroups'],
+  ['subtitles','featureSubtitles'],
+  ['featureChaptersTitle','featureChapters'],
+  ['siteRules','featureSiteRules'],
+  ['defaultDownload','featureDefaultQuality'],
+  ['historySearch','featureHistorySearch'],
+  ['featureNetworkRetryTitle','featureNetworkRetry'],
+  ['metered','featureConnectionPolicy'],
+  ['featureDuplicatesTitle','featureDuplicates'],
+  ['rememberLast','featureRememberQuality'],
+  ['filename','featureFilename'],
+  ['featureMusicTitle','featureMusic'],
+  ['coverImage','featureCover'],
+  ['trim','featureTrim'],
+  ['featureAudioTitle','featureAudioQuality'],
+  ['convert','featureConversion'],
+  ['featureIncomingTitle','featureIncoming'],
+  ['featurePrivacyTitle','featurePrivacy'],
+  ['engineAutoUpdate','featureEngineUpdates'],
+  ['featureLocalAddressTitle','featureLocalAddressConsent'],
+  ['taskbarProgress','featureTaskbarProgress'],
+  ['keepAwake','featureKeepAwake'],
+];
 export function describeSettingsProfile(preview,t){
   const labels={downloads:'downloads',queue:'network',sites:'sites',advanced:'profileGroupAdvanced',appearance:'appearance',language:'language',updates:'updates',about:'about'};
   const details=[];

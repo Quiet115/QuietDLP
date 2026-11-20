@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 23:25 Bogotá. En la ventana, Enter llevó el foco de la búsqueda a «Importar ajustes». Funciones mostró 36 entradas con encabezados en español y pasaron 116 pruebas de interfaz en ambos idiomas. El historial mostró 5.000 tareas, encontró la última sin tildes y llegó a ella al desplazar la lista hasta abajo. La cola y los ajustes conservan sus hashes. [Estándar de Ajustes](docs/M6-ESTANDAR-COMUN.md) · [Historial de 5.000 tareas](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
+
 - Control 23:15 Bogotá. M5 abre el primer resultado de Ajustes al pulsar Enter en el buscador. Pasaron 115 pruebas de interfaz y se comprobó el orden de resultados para importar perfiles. Queda probar el atajo en la ventana. `docs/evidence/M5-TEXTO-Y-ZOOM.md`.
 
 - Control 23:13 Bogotá. M4 abre desde Detalles una salida multimedia local verificada. La prueba con un abridor simulado rechazó archivos sustituidos y extensiones no admitidas. Pasaron 44 pruebas nativas, 115 de interfaz y la compilación Windows en la misma carpeta de verificación. Queda probar en un reproductor y conectar la Papelera. `docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md`.
@@ -276,9 +278,9 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M2 | Parcial: recorrido real, E1 forzado/reanudación e instalación/descarga desde paquete comprobados. La copia de repetición ya está instalada. Queda la retirada manual con «borrar datos» desmarcado, cotejar el fixture y revisión de Claude. |
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
-| M5 | Parcial: barra de etiquetas corregida y revisada en ventana real; teclado del flujo inicial y detalles/pausa comprobados. Recorte de estado corregido; zoom WebView 100→200→100, navegación/Detalles/búsqueda revisados (M5-TEXTO-Y-ZOOM). Restan recorrido completo/todos los modos, tamaño mínimo, escala Windows/Narrator y 5 000 filas en la app real. |
-| M6 | Exportación, cancelación e importación de ajustes comprobadas en Windows. Quedan restaurar historial y seguidos, actualizar la app y comprobar el estándar de apps. |
-| M7 | Abierto: QA real, caos, paridad 100 %, Narrator/200 % y medidas de rendimiento. |
+| M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, zoom del 100 al 200 %, el buscador de Ajustes y el historial de 5.000 filas. Quedan los recorridos de ambos modos, tamaño mínimo, escalado de Windows y Narrator. |
+| M6 | Parcial. Exportación, cancelación e importación de ajustes y catálogo de Funciones probados en ventana. Quedan restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
+| M7 | Parcial. Cinco descargas concurrentes con el motor real y recorrido de 5.000 filas en ventana. Quedan la prueba de concurrencia con la ventana activa, las medidas de rendimiento, caos, paridad y Narrator. |
 | M8 | Abierto: revisión de seguridad y requisitos, avisos/licencias finales y documentación de producto. |
 | M9 | Abierto: script reproducible, instalar/actualizar/desinstalar aislado y ensayo de firma/publicación sin publicar. |
 

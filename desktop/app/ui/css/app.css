@@ -25,6 +25,7 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 
 .confirmation-prompt{max-height:calc(100dvh - 32px);overflow:auto;line-height:1.5}.confirmation-prompt h2,.confirmation-prompt p{overflow-wrap:anywhere;white-space:pre-wrap}.confirmation-prompt .actions{flex-wrap:wrap}
 .profile-actions{flex-wrap:wrap}.profile-actions button{max-width:100%;white-space:normal}
+.feature-catalog{list-style:none;margin:0;padding:0;max-width:72ch}.feature-catalog li{padding-block:12px;border-bottom:1px solid var(--line)}.feature-catalog h2{font-size:1rem;margin:0 0 6px}.feature-catalog p{margin:0;line-height:1.5;overflow-wrap:anywhere}
 
 .history-search{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:none;max-height:24vh;overflow:auto;padding:12px 26px;border-bottom:1px solid var(--line)}.history-search label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:min(18rem,100%)}.history-search input{width:100%;min-width:0}.history-search p{margin:0;font-size:.9rem}.history-search button{flex:none}
 

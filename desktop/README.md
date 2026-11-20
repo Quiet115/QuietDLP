@@ -6,6 +6,8 @@ La versión 0.1.0 está en desarrollo. La instalación por usuario y una descarg
 
 ## Funciones conectadas
 
+Mantén al día Ajustes → Funciones cuando cambie una función visible. Cada entrada muestra un título y una descripción breve en inglés y español. [Estándar común de Ajustes](docs/M6-ESTANDAR-COMUN.md).
+
 - Oculta entradas terminadas del historial y vuelve a verlas con «Mostrar entradas ocultas». La app sigue avisando si intentas descargar de nuevo un archivo guardado.
 - SponsorBlock está desactivado por defecto. En Avanzado puedes quitar segmentos de vídeo o audio admitidos, o marcarlos como capítulos en vídeo. El motor consulta un servicio externo. Las pruebas usaron motores reales y una API local simulada.
 

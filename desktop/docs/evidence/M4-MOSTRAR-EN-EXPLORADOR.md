@@ -14,4 +14,6 @@ La prueba con un abridor simulado confirmó la ruta del MP4 registrado y el bloq
 
 Pasaron 44 pruebas nativas, Clippy y la inspección del ejecutable Windows. La compilación reutilizó `target` y escribió el release de 21.921.792 bytes en la misma carpeta de verificación. SHA-256 `3a767517850c9de1213fdfc1a266b706e7479728b29f7f5ade9084a037779b1b`. Logs `spikes/evidence/m4-history-open-20261119.log`, `spikes/evidence/m4-history-open-ui-20261119.log` y `spikes/evidence/m4-history-open-release-20261119.log`.
 
+En el release `3327c6b0…f9ec086`, pulsé «Abrir archivo» sobre el MP4 sintético de `test-data/local-consent-gui-20261119`. El botón recibió el clic. No apareció una ventana de reproducción durante la observación. La app cerró con código cero y se mantuvieron los hashes del MP4, la cola y los ajustes. La reproducción en Windows sigue sin confirmar.
+
 La primera batería encontró una prueba intermitente del ejecutable sintético. Cerrar su tubería de salida reprodujo un pánico que podía aparecer como un diagnóstico espurio. El arnés ahora trata el cierre esperado de la tubería sin emitir ese diagnóstico. El ensayo directo terminó con código cero y cero diagnósticos. Pasaron las nueve pruebas de proceso y la batería completa. El cambio del arnés está en `1ac9727`.

@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 23:25 Bogotá. En Windows comprobé Enter en el buscador de Ajustes, el catálogo de 36 funciones y el historial de 5.000 tareas. Pasaron 116 pruebas de interfaz y la inspección del release. Los resultados y los criterios pendientes de M6 están en [Estándar común de Ajustes](docs/M6-ESTANDAR-COMUN.md). M3 sigue siendo el único hito cerrado.
+
 Control 23:15 Bogotá. Enter en el buscador de Ajustes abre el primer resultado. Pasaron 115 pruebas de interfaz. Queda el recorrido en ventana y con Narrator.
 
 Control 23:13 Bogotá. M4 incorporó «Abrir archivo» en el historial. Pasaron la prueba con abridor simulado, 44 pruebas nativas, 115 de interfaz y la inspección del release Windows. Quedan el recorrido con un reproductor y la Papelera.
