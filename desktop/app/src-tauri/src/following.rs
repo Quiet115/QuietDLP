@@ -13,7 +13,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 use tokio::sync::watch;
 
 pub fn request_exit(app: tauri::AppHandle, worker: Arc<Worker>) {
@@ -30,10 +30,7 @@ pub fn request_exit(app: tauri::AppHandle, worker: Arc<Worker>) {
             app.exit(0);
         } else {
             let _ = app.emit_to("main", "exit-state-changed", worker.shutdown_status());
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_focus();
-                let _ = window.as_ref().set_focus();
-            }
+            crate::tray::show_main(&app);
         }
     });
 }
@@ -253,6 +250,11 @@ impl Worker {
     pub fn closed(&self) -> bool {
         self.closed.load(Ordering::Acquire)
     }
+    pub fn has_background_work(&self) -> bool {
+        !self.closing.load(Ordering::Acquire)
+            && !*self.stop.borrow()
+            && (self.queue.desktop_activity().0.is_some() || self.store.has_pages())
+    }
     pub fn snapshot(&self) -> serde_json::Value {
         let report = self.reports.borrow();
         serde_json::json!({"running":self.running.load(Ordering::Acquire),"error":*self.error.borrow(),"shutdown":self.shutdown_status(),"checked":report.checked,"accepted":report.accepted,"blocked":report.blocked,"failures":report.failures.iter().map(|failure|serde_json::json!({"pageId":failure.page_id,"key":failure.key})).collect::<Vec<_>>()})
@@ -346,7 +348,12 @@ async fn run_verified(
 mod tests {
     use super::*;
     use qdlp_core::{connectivity::NetworkState, settings::Settings};
-    use std::{fs, path::PathBuf, sync::Arc, time::Duration};
+    use std::{
+        fs,
+        path::PathBuf,
+        sync::Arc,
+        time::{Duration, SystemTime, UNIX_EPOCH},
+    };
     fn fixture() -> (
         PathBuf,
         Arc<qdlp_engine::following::FollowStore>,
@@ -354,14 +361,18 @@ mod tests {
         qdlp_engine::queue::Queue,
     ) {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/test-fixtures")
-            .join(format!(
-                "follow-native-{}-{}",
-                std::process::id(),
-                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            ));
-        fs::create_dir_all(&root).unwrap();
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
+        fs::create_dir_all(&base).unwrap();
+        let root = base.join(format!(
+            "follow-native-{}-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        fs::create_dir(&root).unwrap();
         let store = Arc::new(qdlp_engine::following::FollowStore::open(&root).unwrap());
         let probes = qdlp_engine::probe::ProbeService::open(
             root.join("unverified-engine.exe"),

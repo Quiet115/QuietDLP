@@ -3,7 +3,7 @@ use qdlp_core::settings::Settings;
 use qdlp_engine::{power::KeepAwakeRequest, queue::Queue};
 use std::time::Duration;
 use tauri::{
-    Emitter, WebviewWindow,
+    Emitter, Manager, WebviewWindow,
     window::{ProgressBarState, ProgressBarStatus},
 };
 use tokio::sync::{broadcast::error::RecvError, watch};
@@ -13,6 +13,7 @@ pub struct Preferences {
     progress: bool,
     keep_awake: bool,
     spanish: bool,
+    tray: bool,
 }
 
 impl Preferences {
@@ -22,6 +23,7 @@ impl Preferences {
             progress: values["win_taskbar_progress"] == true,
             keep_awake: values["win_keep_awake"] == true,
             spanish: values["language"] == "es",
+            tray: values["win_tray"] == true,
         }
     }
 }
@@ -77,10 +79,18 @@ pub async fn run(window: WebviewWindow, queue: Queue, mut settings: watch::Recei
         request: None,
     };
     let mut dirty = true;
+    let mut tray = (false, false);
     let mut interval = tokio::time::interval(Duration::from_millis(200));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         let preferences = *settings.borrow();
+        let next_tray = (preferences.tray, preferences.tray && preferences.spanish);
+        if tray != next_tray {
+            if crate::tray::synchronize(window.app_handle(), next_tray.0, next_tray.1).is_err() {
+                let _ = window.emit_to("main", "desktop-work-warning", "trayUnavailable");
+            }
+            tray = next_tray;
+        }
         let tracking = preferences.progress || preferences.keep_awake;
         tokio::select! {
             result = settings.changed() => {

@@ -55,6 +55,31 @@ impl Application {
             .ok()
             .map(|state| &state.follow_worker)
     }
+    pub fn tray_settings(&self) -> Option<Settings> {
+        self.ready()
+            .ok()?
+            .settings
+            .lock()
+            .ok()
+            .map(|settings| settings.clone())
+    }
+
+    pub fn confirm_tray_background(&self) -> Result<(), String> {
+        let state = self.ready()?;
+        let mut current = state.settings.lock().map_err(|_| "settings_save_failed")?;
+        if current.values()["win_tray"] != true {
+            return Err("trayUnavailable".into());
+        }
+        let next = current
+            .updated(&serde_json::json!({"win_tray_confirmed": true}))
+            .map_err(failure)?;
+        state
+            .settings_store
+            .save(&next)
+            .map_err(|_| "settings_save_failed")?;
+        *current = next;
+        Ok(())
+    }
 }
 fn failure(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -1216,6 +1241,9 @@ pub fn save_settings(
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     let mut current = state.settings.lock().map_err(failure)?;
+    if values.get("win_tray_confirmed").is_some() {
+        return Err("invalid_settings".into());
+    }
     let next = current.updated(&values).map_err(failure)?;
     state
         .settings_store
@@ -1646,14 +1674,19 @@ mod tests {
     use std::{
         fs,
         sync::atomic::{AtomicU64, Ordering},
+        time::{SystemTime, UNIX_EPOCH},
     };
     static NEXT: AtomicU64 = AtomicU64::new(1);
     fn fixture() -> PathBuf {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
         fs::create_dir_all(&root).unwrap();
         let directory = root.join(format!(
-            "boot-{}-{}",
+            "boot-{}-{}-{}",
             std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&directory).unwrap();

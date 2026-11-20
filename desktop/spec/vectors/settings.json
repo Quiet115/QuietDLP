@@ -6,6 +6,8 @@
     "follow_system_mode": false,
     "palette_dark": "obsidian",
     "palette_light": "paper",
+    "win_tray": false,
+    "win_tray_confirmed": false,
     "win_taskbar_progress": false,
     "win_keep_awake": true,
     "max_parallel": 3,
@@ -31,6 +33,8 @@
   "invalid": [
     {"auto_update": "false"},
     {"win_taskbar_progress": "true"},
+    {"win_tray": "true"},
+    {"win_tray_confirmed": "true"},
     {"win_keep_awake": "true"},
     null,
     [],

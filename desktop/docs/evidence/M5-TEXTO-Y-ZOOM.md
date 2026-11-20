@@ -1,5 +1,9 @@
 # M5 · Texto de estado y ampliación de interfaz
 
+## Foco al guardar un ajuste
+
+2026-11-20. El buscador llevó el foco al interruptor Bandeja de Windows. Antes del ajuste, guardarlo desplazaba la sección al principio y el control quedaba fuera de la vista. La ventana final conservó visible el interruptor enfocado después de pulsar Espacio y guardar. Pasaron las 125 pruebas de interfaz. [Recorrido de la bandeja](M1-M5-BANDEJA.md).
+
 ## Ventana mínima con ampliación al 200 %
 
 2026-11-20. Reduje la ventana con el menú nativo «Size» y el teclado. La captura pasó de 1122 × 791 a 802 × 591 px incluidos los bordes. La diferencia de 320 × 200 px corresponde a pasar del tamaño de cliente inicial 1120 × 760 al mínimo configurado 800 × 560. En esa ventana, Avanzado dejaba casi toda la lista fuera de la vista al ampliar al 200 % con sus opciones abiertas.

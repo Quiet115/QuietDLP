@@ -204,7 +204,8 @@ async function persist(key,value){const result=await action('save_settings',{val
 function render(){
   const active=document.activeElement,id=active?.id;
   const start=active?.selectionStart,end=active?.selectionEnd;
-  const controlsScroll=active?.closest('.view-controls')?.scrollTop;
+  const scrollRegion='.view-controls,main';
+  const scrollTop=active?.closest(scrollRegion)?.scrollTop;
   renderApp();
   const next=id&&document.getElementById(id);
   if(!next)return;
@@ -212,9 +213,9 @@ function render(){
   if(typeof start==='number'&&typeof next.setSelectionRange==='function'){
     try{next.setSelectionRange(start,end);}catch{}
   }
-  const controls=next.closest('.view-controls');
-  if(controls&&controlsScroll!==undefined){
-    controls.scrollTop=controlsScroll;
+  const region=next.closest(scrollRegion);
+  if(region&&scrollTop!==undefined){
+    region.scrollTop=scrollTop;
     next.scrollIntoView({block:'nearest',inline:'nearest'});
   }
 }
@@ -637,7 +638,7 @@ if(invoke){
   await window.__TAURI__.event.listen('queue-reset',event=>receiveSnapshot(event.payload));
   await window.__TAURI__.event.listen('launch-links-available',()=>void readIncoming());
   await window.__TAURI__.event.listen('desktop-work-warning',event=>{
-    if(event.payload==='keepAwakeUnavailable')status.textContent=t(event.payload);
+    if(['keepAwakeUnavailable','trayUnavailable','settings_save_failed'].includes(event.payload))status.textContent=t(event.payload);
   });
   await window.__TAURI__.event.listen('engine-update-status',event=>{
     engineUpdate=event.payload;

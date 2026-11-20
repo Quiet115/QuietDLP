@@ -240,6 +240,11 @@ impl FollowStore {
             .map(Record::snapshot)
             .collect())
     }
+
+    pub fn has_pages(&self) -> bool {
+        self.book.lock().is_ok_and(|book| !book.records.is_empty())
+    }
+
     pub fn get(&self, id: &str) -> io::Result<FollowSnapshot> {
         self.book
             .lock()

@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 11:16 Bogotá. M1/M5 añadieron la bandeja opcional y comprobaron el cierre seguro cuando Explorer no acepta el icono. La instancia abierta recibió una URI con Unicode. El foco de Ajustes se mantuvo visible tras guardar. [Bandeja y reapertura](docs/evidence/M1-M5-BANDEJA.md).
+
 Control 09:21 Bogotá. M7 repitió el recorrido de 5.000 entradas con el release actual. M8 verificó la DLL fijada y el control de entrada en las 45 acciones Tauri. M9 cotejó el instalador previo y la simulación de publicación con el estado real. [Historial](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md). [Revisión](docs/evidence/M8-AVISOS-WINDOWS.md). [Instalador](docs/evidence/M9-RECONSTRUCCION-20261119.md).
 
 Control 09:17 Bogotá. M5 conserva una fila de cola visible en modo Avanzado al 200 % y al tamaño mínimo. Probados teclado, Detalles y búsqueda de historial. M6 probó en la misma copia los cambios entre Obsidian y Paper y el seguimiento del tema oscuro. [Tamaño y zoom](docs/evidence/M5-TEXTO-Y-ZOOM.md). [Apariencia](docs/M6-ESTANDAR-COMUN.md).
