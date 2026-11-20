@@ -24,6 +24,8 @@ Repetí la planificación con el estado real de los hitos. Los ocho abiertos sig
 
 ## Intento con la revisión `af41ec8` · 2026-11-20
 
+Control posterior del 20 de noviembre. En el intento de compilar M6 volvió el error 32. Abrir para escritura `target/release/WebView2Loader.dll`, sin escribir bytes, devolvió ese mismo error. La copia equivalente en `target/verification-20261119/release` permitió abrir el identificador. En el código fijado de Tauri, esa etapa copia el cargador de WebView2 a la carpeta de salida al terminar los recursos. La prueba identifica el archivo ocupado. El error 623 de NSIS sigue pendiente por separado.
+
 `build-windows.ps1` verificó los cinco motores y los archivos de 274 dependencias. Pasaron 574 pruebas. Una recompilación posterior del ejecutable encontró un archivo de salida ocupado y terminó con el error 32 de Windows. Reutilicé el release `91046b3e…c46393e`, que ya había pasado compilación, inspección y el recorrido de paletas. Tauri CLI volvió a generar la receta, pero Windows rechazó la ejecución de `makensis.exe` con el error 623.
 
 Restauré el ejecutable completo desde la salida de Cargo que coincide con el SHA-256 probado. La inspección PE, los cinco motores y la DLL de WebView2 conservaron las huellas registradas. El instalador anterior y su firma de ensayo quedaron en su ruta, con los 108.956.011 bytes y el SHA-256 `ede583e5…69edc9`. La simulación cotejó esa copia y mantuvo los ocho hitos abiertos como bloqueo de publicación.
