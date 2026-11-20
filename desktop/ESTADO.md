@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control de espacio 19:20 Bogotá. Retiré 866 carpetas de compilaciones y cachés antiguas de `target/debug`. El espacio libre pasó de 23,81 a 54,02 GiB durante la limpieza. Cotejé los SHA-256 de los dos instaladores de ensayo, el ejecutable release y la cola de 5.000 entradas. La próxima compilación usará una sola carpeta de trabajo. Evidencia `spikes/evidence/cleanup-debug-build-20261119.json`.
+
 - Control 19:18 Bogotá. M1 incorpora una petición de mantener el equipo activo durante las descargas. Viene activada en Cola y red. La prueba simuló su adquisición, su fallo y su retirada. Pasaron 553 pruebas. Quedan la compilación release y el ensayo del indicador y de la petición real en Windows. `docs/M1-CIERRE-PENDIENTES.md`.
 
 - Control 19:06 Bogotá. M1 incorpora un ajuste para mostrar el avance de descargas y conversiones activas en la barra de tareas. Viene apagado y se guarda con el perfil. Pasaron 551 pruebas y Clippy en segundo plano. Quedan el ejecutable release, ver el indicador en Windows y conectar la prevención de suspensión. `docs/M1-CIERRE-PENDIENTES.md`.
