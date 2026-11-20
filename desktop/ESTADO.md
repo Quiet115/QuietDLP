@@ -6,6 +6,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 - Control 11:16 Bogotá. La bandeja opcional funciona con confirmación local. El release final comprobó que Windows aceptara el icono antes de ocultar la ventana. En el entorno de pruebas se mostró el aviso de icono no disponible y el cierre conservó los datos. También verifiqué la entrega de la URI Unicode a la instancia abierta y el foco de Ajustes al guardar. Pasaron 571 pruebas antes del ajuste final y luego las regresiones nativas y de interfaz. [Bandeja y protocolo](docs/evidence/M1-M5-BANDEJA.md).
 
+- Control 11:11 Bogotá. M4 produjo dos MP4 sintéticos desde el generador de presentaciones y los motores fijados. Verifiqué 4 s y 2 s, vídeo H.264, audio AAC, orden de fotos y fundido. Quedan la integración con la cola y la publicación desde la app. [Presentación](docs/evidence/M4-PRESENTACION-SINTETICA.md).
+
 - Control 09:21 Bogotá. M7 repitió Historial con 5.000 filas y Detalles de la última. La consulta de procesos de WebView2 quedó bloqueada. M8 cotejó las tres copias de la DLL y las 45 entradas de Tauri. M9 verificó el instalador previo y el bloqueo de publicación con ocho hitos abiertos. [Historial](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md). [Revisión](docs/evidence/M8-AVISOS-WINDOWS.md). [Instalador](docs/evidence/M9-RECONSTRUCCION-20261119.md).
 
 - Control 09:17 Bogotá. M5 corrige la cola comprimida al 200 % en la ventana mínima de 800 × 560. Pasaron el cambio de tipo, Tab y Enter hasta Detalles en Avanzado, y búsqueda del historial en Simple. En M6 verifiqué Obsidian, Paper y el seguimiento del tema de Windows en la copia aislada. [Tamaño y zoom](docs/evidence/M5-TEXTO-Y-ZOOM.md). [Apariencia](docs/M6-ESTANDAR-COMUN.md).
