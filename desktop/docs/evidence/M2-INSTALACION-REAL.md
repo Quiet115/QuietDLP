@@ -41,3 +41,5 @@ Sebas completó la reinstalación autorizada. Se identificó en ejecución la co
 ## Muestra de reposo para M1/V2 · 12:43 Bogotá
 
 Se identificó la copia por la ruta exacta del binario instalado y se midieron el proceso principal y seis descendientes WebView2 durante 7,943 segundos. Los siete procesos conservaron identidad y fecha de inicio durante la muestra. CPU acumulada de 0,0156 segundos. Al finalizar, la suma de los conjuntos de trabajo fue 146280448 bytes (139,50 MiB) y la de memoria privada fue 174608384 bytes (166,52 MiB). Los conjuntos de trabajo pueden contar páginas compartidas varias veces. La memoria privada corresponde a memoria comprometida privada. La lectura se hizo sobre la copia preparada y no movió ni cerró su ventana. Quedan por medir el tiempo de apertura y el rendimiento bajo carga.
+
+2026-11-20. La copia fija todavía tiene `uninstall.exe`. El almacén aislado contiene diez trabajos y los ocho MP4 tienen el mismo SHA-256 que el vídeo original de prueba. Siguen pendientes la retirada manual con conservación de datos, el cotejo posterior y la revisión de Claude.

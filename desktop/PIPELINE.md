@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 00:45 Bogotá. El ensayo M9 volvió a verificar el instalador anterior y las diez pruebas de herramientas. Cotejé la presencia de la copia fija M2, los diez trabajos y los ocho MP4 de prueba. M8 tiene un borrador bilingüe de notas para cotejar con la candidata. M3 sigue siendo el único hito cerrado.
+
 Control 00:43 Bogotá. Comentarios muestra los cuatro datos del borrador antes de ofrecer Abrir en el navegador. La nueva compilación pasó pruebas de interfaz y nativas, Clippy e inspección PE. Confirmé en ventana la vista previa y dejé pendientes el navegador y el portapapeles reales. [Comentarios](docs/evidence/M6-COMENTARIOS.md).
 
 Control 00:35 Bogotá. M8 tiene el cotejo de requisitos base y la revisión inicial de los 42 comandos Tauri. La lista enlaza las evidencias y los pendientes para la candidata. [Requisitos base](docs/REQUISITOS-BASE.md).

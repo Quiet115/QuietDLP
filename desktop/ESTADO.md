@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 00:45 Bogotá. En M9 repetí el ensayo del instalador anterior y pasaron diez pruebas de herramientas. La copia fija M2 sigue lista para la retirada manual, con diez trabajos y ocho vídeos verificados. M8 tiene un [borrador bilingüe de las notas](docs/NOTAS-WINDOWS-0.1.0.txt) pendiente de cotejo con la candidata.
+
 - Control 00:43 Bogotá. Comentarios permite abrir el borrador después de revisar sus datos. Verifiqué la vista previa en ventana y el envío al abridor simulado. Pasaron 119 pruebas de interfaz, 45 de la aplicación y 41 del motor, Clippy y la inspección del release. Quedan el navegador y portapapeles reales. [Comentarios](docs/evidence/M6-COMENTARIOS.md).
 
 - Control 00:35 Bogotá. Cotejé los requisitos base de M8 con las evidencias. Revisé los 42 comandos de Tauri y comprobé que todos validan la ventana y el origen antes de actuar. Quedan la revisión final y las pruebas de la candidata que se distribuya. [Requisitos base](docs/REQUISITOS-BASE.md).
