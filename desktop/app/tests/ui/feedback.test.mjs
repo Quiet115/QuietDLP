@@ -9,11 +9,11 @@ class Node{
 }
 const all=(node,tag)=>[...(node.tag===tag?[node]:[]),...node.children.flatMap(child=>all(child,tag))];
 const report={diagnostic:'App version: 0.1.0\nWindows: 10.0.22631.3155\nArchitecture: x86_64\nLanguage: en',body:'Synthetic empty report template',url:'https://github.com/Quiet115/QuietDLP/issues/new?labels=bug',windows_version_available:true};
-function fixture(prepare=async()=>({value:report}),copy=async()=>{}){
-  const calls=[],copied=[],views=[];let controller,language='en';
+function fixture(prepare=async()=>({value:report}),copy=async()=>{},open=async()=>{}){
+  const calls=[],copied=[],opened=[],views=[];let controller,language='en';
   const render=()=>{const target=new Node('main');views.push(target);controller.render(target);return target;};
-  controller=createFeedback({el:(...args)=>new Node(...args),button:(text,click,attributes)=>new Node('button',{text,onclick:click,...attributes}),label:(key,control)=>new Node('label',{text:languages[language][key]},[control]),t:key=>languages[language][key],getLanguage:()=>language,prepare:kind=>{calls.push(kind);return prepare(kind);},copy:text=>{copied.push(text);return copy(text);},requestRender:render});
-  return{controller,render,calls,copied,setLanguage:value=>language=value,get current(){return views.at(-1);}};
+  controller=createFeedback({el:(...args)=>new Node(...args),button:(text,click,attributes)=>new Node('button',{text,onclick:click,...attributes}),label:(key,control)=>new Node('label',{text:languages[language][key]},[control]),t:key=>languages[language][key],getLanguage:()=>language,prepare:kind=>{calls.push(kind);return prepare(kind);},copy:text=>{copied.push(text);return copy(text);},open:(kind,url)=>{opened.push([kind,url]);return open(kind,url);},requestRender:render});
+  return{controller,render,calls,copied,opened,setLanguage:value=>language=value,get current(){return views.at(-1);}};
 }
 const button=(node,key)=>all(node,'button').find(button=>button.textContent===languages.en[key]);
 const click=(node,key)=>button(node,key).handlers.click();
@@ -38,4 +38,23 @@ test('untrusted destination or failed preparation never becomes a report or clip
   for(const response of [{error:'feedback_unavailable'},{value:{...report,url:'https://unrelated.example/send'}},{value:{...report,diagnostic:'x'.repeat(10000)}}]){
     const f=fixture(async()=>response),view=f.render();await click(view,'prepareBug');assert.equal(all(f.current,'textarea').length,0);assert.deepEqual(f.copied,[]);
   }
+});
+test('opening requires an explicit click after review and uses the captured kind and link',async()=>{
+  const f=fixture(),first=f.render();
+  await click(first,'prepareSuggestion');
+  assert.deepEqual(f.opened,[]);
+  const prepared=f.current;
+  await click(prepared,'feedbackOpenBrowser');
+  assert.deepEqual(f.opened,[['suggestion',report.url]]);
+  await click(prepared,'feedbackOpenBrowser');
+  assert.equal(f.opened.length,1);
+  assert.deepEqual(f.copied,[]);
+});
+test('a browser launch failure keeps the report available for manual copy',async()=>{
+  const f=fixture(undefined,undefined,async()=>{throw 'feedback_report_changed';});
+  await click(f.render(),'prepareBug');
+  await click(f.current,'feedbackOpenBrowser');
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.feedback_report_changed));
+  await click(f.current,'copyReportLink');
+  assert.deepEqual(f.copied,[report.url]);
 });

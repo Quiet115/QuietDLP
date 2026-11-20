@@ -1,4 +1,4 @@
-//! Hand a verified filesystem entry to the Windows shell.
+//! Send verified paths and fixed destinations to the Windows shell.
 use std::{
     io,
     path::{Component, Path, Prefix},
@@ -74,6 +74,19 @@ pub(crate) fn select_file(path: &Path) -> io::Result<()> {
 
 pub(crate) fn open_media_file(path: &Path) -> io::Result<()> {
     let wide = shell_path(path)?;
+    shell_open(&wide).map_err(|_| io::Error::other("history_output_open_failed"))
+}
+
+pub(crate) fn shell_open(wide: &[u16]) -> io::Result<()> {
+    if wide
+        .strip_suffix(&[0])
+        .is_none_or(|text| text.is_empty() || text.contains(&0))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid shell text",
+        ));
+    }
     let _apartment = shell_apartment(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)?;
     let result = unsafe {
         ShellExecuteW(
@@ -86,7 +99,7 @@ pub(crate) fn open_media_file(path: &Path) -> io::Result<()> {
         )
     };
     if (result.0 as isize) <= 32 {
-        return Err(io::Error::other("history_output_open_failed"));
+        return Err(io::Error::other("Windows shell open failed"));
     }
     Ok(())
 }

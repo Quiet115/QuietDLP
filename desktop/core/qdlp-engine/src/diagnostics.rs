@@ -1,4 +1,6 @@
-//! Local OS-version read only. No model, device identifier, account, path or network query.
+//! Local OS-version data and dispatch of reviewed reports to the browser.
+use std::io;
+
 pub fn windows_version() -> Option<String> {
     #[cfg(windows)]
     {
@@ -34,5 +36,34 @@ pub fn windows_version() -> Option<String> {
     #[cfg(not(windows))]
     {
         None
+    }
+}
+
+pub fn open_feedback_issue(url: &str) -> io::Result<()> {
+    let query = url
+        .strip_prefix(qdlp_core::feedback::NEW_ISSUE_URL)
+        .and_then(|suffix| suffix.strip_prefix('?'));
+    if url.len() > 2000
+        || query.is_none_or(str::is_empty)
+        || !url
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && byte != b'#')
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid feedback link",
+        ));
+    }
+    #[cfg(windows)]
+    {
+        let wide: Vec<_> = url.encode_utf16().chain([0]).collect();
+        crate::explorer::shell_open(&wide)
+    }
+    #[cfg(not(windows))]
+    {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "browser unavailable",
+        ))
     }
 }

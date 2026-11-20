@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 00:43 Bogotá. Comentarios muestra los cuatro datos del borrador antes de ofrecer Abrir en el navegador. La nueva compilación pasó pruebas de interfaz y nativas, Clippy e inspección PE. Confirmé en ventana la vista previa y dejé pendientes el navegador y el portapapeles reales. [Comentarios](docs/evidence/M6-COMENTARIOS.md).
+
 Control 00:35 Bogotá. M8 tiene el cotejo de requisitos base y la revisión inicial de los 42 comandos Tauri. La lista enlaza las evidencias y los pendientes para la candidata. [Requisitos base](docs/REQUISITOS-BASE.md).
 
 Control 00:34 Bogotá. M6 agrupa los controles de Descargas, Cola y red y Apariencia. En Windows comprobé los grupos en inglés y que la pestaña activa conserva su visibilidad. Pasaron 117 pruebas de interfaz y la inspección del release. [Estándar de Ajustes](docs/M6-ESTANDAR-COMUN.md).

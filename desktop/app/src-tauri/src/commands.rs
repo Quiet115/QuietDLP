@@ -660,6 +660,10 @@ pub async fn prepare_feedback(
     state: tauri::State<'_, Application>,
 ) -> Result<FeedbackReport, String> {
     crate::access::require_main(&window)?;
+    prepared_feedback(kind, &state).await
+}
+
+async fn prepared_feedback(kind: String, state: &Application) -> Result<FeedbackReport, String> {
     if !["bug", "suggestion"].contains(&kind.as_str()) {
         return Err("invalid_feedback".into());
     }
@@ -677,6 +681,40 @@ pub async fn prepare_feedback(
     })
     .await
     .map_err(|_| "feedback_unavailable".to_owned())?
+}
+
+fn dispatch_reviewed_feedback(
+    report: &FeedbackReport,
+    reviewed_url: &str,
+    open: impl FnOnce(&str) -> std::io::Result<()>,
+) -> Result<(), String> {
+    if report.url != reviewed_url {
+        return Err("feedback_report_changed".into());
+    }
+    open(&report.url).map_err(|_| "feedback_open_failed".into())
+}
+
+#[tauri::command]
+pub async fn open_feedback(
+    window: tauri::WebviewWindow,
+    kind: String,
+    reviewed_url: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    if reviewed_url.len() > 2000 {
+        return Err("feedback_report_changed".into());
+    }
+    let report = prepared_feedback(kind, &state).await?;
+    tokio::task::spawn_blocking(move || {
+        dispatch_reviewed_feedback(
+            &report,
+            &reviewed_url,
+            qdlp_engine::diagnostics::open_feedback_issue,
+        )
+    })
+    .await
+    .map_err(|_| "feedback_open_failed".to_owned())?
 }
 #[tauri::command]
 pub async fn enqueue_group(
@@ -1369,6 +1407,30 @@ mod tests {
         assert!(unavailable.diagnostic.contains("Windows: Unavailable"));
         assert!(feedback_report("unknown", "en", None).is_err());
         assert!(feedback_report("bug", "unknown", None).is_err());
+    }
+    #[test]
+    fn browser_receives_only_the_report_recreated_from_local_facts() {
+        let current = feedback_report("bug", "es", Some("10.0.22631.3155".into())).unwrap();
+        let old_language = feedback_report("bug", "en", Some("10.0.22631.3155".into())).unwrap();
+        let suggestion =
+            feedback_report("suggestion", "es", Some("10.0.22631.3155".into())).unwrap();
+        for other in [old_language.url, suggestion.url] {
+            let result = dispatch_reviewed_feedback(&current, &other, |_| {
+                panic!("a changed report must not be opened")
+            });
+            assert_eq!(result, Err("feedback_report_changed".into()));
+        }
+        dispatch_reviewed_feedback(&current, &current.url, |address| {
+            assert_eq!(address, current.url);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            dispatch_reviewed_feedback(&current, &current.url, |_| {
+                Err(std::io::Error::other("browser unavailable"))
+            }),
+            Err("feedback_open_failed".into())
+        );
     }
     #[test]
     fn group_requests_apply_site_and_music_defaults_or_an_explicit_common_quality() {

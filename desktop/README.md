@@ -24,7 +24,7 @@ Mantén al día Ajustes → Funciones cuando cambie una función visible. Cada e
 - Espera de conexión y política de red medida, con reintentos de errores de conexión. Las conversiones locales pueden continuar durante esa espera.
 - Límite de transferencia por descarga nueva, guardado en KiB/s y desactivado por defecto. Cada trabajo conserva su valor al reanudar; no es un límite global de la cola ni una garantía para todos los transportes.
 - Proxy HTTP/HTTPS opcional para inspeccionar enlaces/listas y aceptar descargas o grupos nuevos, sin credenciales en la dirección. Vacío conserva la configuración de red del motor; no modifica Windows.
-- Preparación de reportes de fallo/sugerencias con revisión y copia explícita de cuatro datos de diagnóstico. La app no envía el reporte ni abre el enlace automáticamente.
+- Reportes de fallo y sugerencias con revisión de cuatro datos de diagnóstico. Puedes copiarlos, copiar el enlace o abrir el borrador en GitHub desde la app.
 
 Las evidencias indican cuáles se probaron en la ventana y cuáles con pruebas automatizadas. Los ensayos con motores reales y medios generados cubren audio, recorte, portadas, nombres, subtítulos, capítulos, conversiones, grupos y listas. [Evidencias](docs/evidence).
 

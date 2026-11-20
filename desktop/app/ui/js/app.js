@@ -48,6 +48,7 @@ const feedback=createFeedback({el,button:(...args)=>button(...args),label,t,getL
   announce:text=>status.textContent=text,
   prepare:async kind=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke('prepare_feedback',{kind})};}catch(error){const key=String(error);return {error:Object.hasOwn(languages.en,key)?key:'unknownError'};}},
   copy:async text=>{if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');await navigator.clipboard.writeText(text);},
+  open:(kind,url)=>invoke('open_feedback',{kind,reviewedUrl:url}),
   requestRender:()=>{if(page==='settings'&&settingsPage==='feedback')render();},
 });
 const localAddressPrompt=createConfirmationPrompt({el,button:(...args)=>button(...args),t,

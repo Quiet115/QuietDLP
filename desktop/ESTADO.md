@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 00:43 Bogotá. Comentarios permite abrir el borrador después de revisar sus datos. Verifiqué la vista previa en ventana y el envío al abridor simulado. Pasaron 119 pruebas de interfaz, 45 de la aplicación y 41 del motor, Clippy y la inspección del release. Quedan el navegador y portapapeles reales. [Comentarios](docs/evidence/M6-COMENTARIOS.md).
+
 - Control 00:35 Bogotá. Cotejé los requisitos base de M8 con las evidencias. Revisé los 42 comandos de Tauri y comprobé que todos validan la ventana y el origen antes de actuar. Quedan la revisión final y las pruebas de la candidata que se distribuya. [Requisitos base](docs/REQUISITOS-BASE.md).
 
 - Control 00:34 Bogotá. Agrupé los controles de Descargas, Cola y red y Apariencia. Verifiqué los grupos en la ventana en inglés y corregí el desplazamiento para que la pestaña activa quede a la vista. Pasaron 117 pruebas de interfaz y la inspección del release. [Estándar de Ajustes](docs/M6-ESTANDAR-COMUN.md).
