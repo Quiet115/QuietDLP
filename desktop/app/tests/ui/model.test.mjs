@@ -133,7 +133,7 @@ test('terminal and pause announcements are emitted once per transition',()=>{con
 test('inspected heights are bounded unique and descending',()=>{assert.deepEqual(availableVideoHeights({media:{heights:[720,1080,720,0,-1,Infinity,'2160',999999]}}),[1080,720]);assert.deepEqual(availableVideoHeights(null),[]);});
 test('editing the link cannot reuse an old inspection result',()=>{const inspected={url:'https://example.test/one',info:{media:{title:'One'}}};assert.equal(currentInspection(inspected,' https://example.test/one '),inspected.info);assert.equal(currentInspection(inspected,'https://example.test/two'),null);assert.equal(currentInspection(null,''),null);});
 test('backend error keys are understandable in both languages',()=>{const {friendlyKeys}=JSON.parse(readFileSync(new URL('../../../spec/vectors/errors.json',import.meta.url),'utf8'));for(const key of friendlyKeys){assert.ok(languages.en[key]);assert.ok(languages.es[key]);}});
-import {languages,REGISTRY,FEATURES,defaults,searchSettings,settingsGroups,settingsRegistry,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes,describeSettingsProfile} from '../../ui/js/model.js';
+import {languages,REGISTRY,FEATURES,defaults,searchSettings,settingsGroups,settingsRegistry,settingsTabDestination,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes,describeSettingsProfile} from '../../ui/js/model.js';
 test('every visible resource key exists in both languages',()=>{assert.deepEqual(Object.keys(languages.en).sort(),Object.keys(languages.es).sort());});
 test('each feature has a unique title and a brief description in both languages',()=>{
   for(const resources of Object.values(languages)){
@@ -152,6 +152,17 @@ test('each feature has a unique title and a brief description in both languages'
 });
 test('translated messages retain the same substitution fields',()=>{const fields=text=>[...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(match=>match[1]).sort();for(const key of Object.keys(languages.en))assert.deepEqual(fields(languages.en[key]),fields(languages.es[key]),key);});
 test('one registry has unique ids, valid tabs and translated labels',()=>{assert.equal(new Set(REGISTRY.map(x=>x.id)).size,REGISTRY.length);for(const x of REGISTRY){assert.ok(languages.en[x.title]);assert.ok(languages.es[x.page]);}});
+test('horizontal settings tab navigation moves, wraps and leaves unrelated keys alone',()=>{
+  const tabs=['downloads','network','appearance','about'];
+  assert.equal(settingsTabDestination(tabs,'network','ArrowRight'),'appearance');
+  assert.equal(settingsTabDestination(tabs,'network','ArrowLeft'),'downloads');
+  assert.equal(settingsTabDestination(tabs,'about','ArrowRight'),'downloads');
+  assert.equal(settingsTabDestination(tabs,'downloads','ArrowLeft'),'about');
+  assert.equal(settingsTabDestination(tabs,'appearance','Home'),'downloads');
+  assert.equal(settingsTabDestination(tabs,'network','End'),'about');
+  for(const key of ['ArrowDown','Tab','Enter','Escape'])assert.equal(settingsTabDestination(tabs,'network',key),null);
+  assert.equal(settingsTabDestination(tabs,'missing','ArrowRight'),null);
+});
 test('settings groups keep every visible setting exactly once in each mode',()=>{
   for(const advanced of [false,true]){
     const registry=settingsRegistry(advanced);

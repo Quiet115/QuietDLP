@@ -1,7 +1,7 @@
 import {createSiteRules} from './site-rules.js';
 import {createGroups} from './groups.js';
 import {createFeedback} from './feedback.js';
-import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,describeSettingsProfile,FEATURES} from './model.js';
+import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
 import {createConversion} from './conversion.js';
@@ -396,11 +396,35 @@ async function download(){
   }finally{submitting=false;render();}
 }
 function renderSettings(main){
-  const results=el('div');
+  const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];
+  const tabId=key=>'settings-tab-'+key;
+  const panelId=key=>'settings-panel-'+key;
+  const panels=tabs.map(key=>el('div',{id:panelId(key),role:'tabpanel',tabindex:0,
+    'aria-labelledby':tabId(key),...(settingsPage===key?{}:{hidden:''}),
+  }));
+  const activePanel=panels[tabs.indexOf(settingsPage)];
+  const results=el('div',{role:'region','aria-label':t('searchSettings')});
+  const refreshContent=()=>{
+    activePanel.hidden=Boolean(query);
+    results.hidden=!query;
+    if(query){
+      activePanel.replaceChildren();
+      renderSettingsResults(results);
+    }else{
+      results.replaceChildren();
+      renderSettingsResults(activePanel);
+    }
+  };
+  const activate=key=>{
+    settingsPage=key;
+    query='';
+    renderApp();
+    document.getElementById(tabId(key)).focus({preventScroll:true});
+  };
   const search=el('input',{
     id:'settings-search',class:'search',type:'search',placeholder:t('searchSettings'),
     'aria-label':t('searchSettings'),value:query,
-    oninput:event=>{query=event.target.value;renderSettingsResults(results);},
+    oninput:event=>{query=event.target.value;refreshContent();},
     onkeydown:event=>{
       if(event.key!=='Enter'||event.isComposing||event.repeat)return;
       const [first]=searchSettings(query,settings.advanced);
@@ -409,14 +433,21 @@ function renderSettings(main){
       openSettingResult(first);
     },
   });
-  const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];
-  const tabList=el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{
-    settingsPage=key;
-    query='';
-    render();
-  },{role:'tab','aria-selected':String(settingsPage===key)})));
-  main.append(search,tabList,results);
-  renderSettingsResults(results);
+  const tabList=el('div',{class:'tabs',role:'tablist','aria-label':t('settings')},tabs.map(key=>
+    button(t(key),()=>activate(key),{
+      id:tabId(key),role:'tab',tabindex:settingsPage===key?0:-1,
+      'aria-controls':panelId(key),'aria-selected':String(settingsPage===key),
+      onkeydown:event=>{
+        if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return;
+        const destination=settingsTabDestination(tabs,key,event.key);
+        if(!destination)return;
+        event.preventDefault();
+        activate(destination);
+      },
+    }),
+  ));
+  main.append(search,tabList,...panels,results);
+  refreshContent();
   const selected=tabList.querySelector('[aria-selected=true]');
   if(selected){
     const visibleRight=tabList.getBoundingClientRect().left+tabList.clientWidth;

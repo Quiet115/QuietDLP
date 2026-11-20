@@ -229,6 +229,17 @@ export const sponsorCategories=['sponsor','selfpromo','interaction','intro','out
 export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').replace(/\p{Mn}/gu,'');
 export function searchEntries(query,entries){const words=normalize(query).trim().split(/\s+/).filter(Boolean);if(!words.length)return [];return entries.map(entry=>{const title=normalize(entry.titles.join(' ')),all=title+' '+normalize(entry.keywords.join(' '));return {entry,matches:words.every(word=>all.includes(word)),score:words.every(word=>title.includes(word))?0:1};}).filter(item=>item.matches).sort((a,b)=>a.score-b.score).map(item=>item.entry);}
 export function settingsRegistry(advanced=false){return REGISTRY.filter(item=>!item.advanced||advanced===true);}
+export function settingsTabDestination(tabs,current,key){
+  const index=tabs.indexOf(current);
+  if(index===-1)return null;
+  switch(key){
+    case 'ArrowLeft':return tabs[(index+tabs.length-1)%tabs.length];
+    case 'ArrowRight':return tabs[(index+1)%tabs.length];
+    case 'Home':return tabs[0];
+    case 'End':return tabs.at(-1);
+    default:return null;
+  }
+}
 export function settingsGroups(registry,page){
   const groups=new Map();
   for(const item of registry){

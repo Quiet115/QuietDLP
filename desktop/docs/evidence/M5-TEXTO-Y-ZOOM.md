@@ -1,5 +1,15 @@
 # M5 · Texto de estado y ampliación de interfaz
 
+## Navegación por las pestañas de Ajustes
+
+2026-11-20. Tab entra por la pestaña activa y luego pasa a su contenido. Las flechas izquierda y derecha activan la pestaña contigua y enlazan los extremos. Inicio y Fin abren la primera y la última. El foco permanece en la pestaña elegida y la fila se desplaza para mostrarla. Cada panel tiene el nombre de su pestaña. Los resultados del buscador aparecen en una región aparte. [Patrón de pestañas de W3C](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/).
+
+En la ventana en inglés y modo Avanzado, Tab pasó del buscador a Downloads. Fin abrió About. Las flechas recorrieron ambos extremos. Tab pasó de About a su contenido, Mayús+Tab volvió a la pestaña e Inicio abrió Downloads. En la misma sesión, la búsqueda «import settings» y Enter enfocaron el botón de importación. Se observó el contorno de foco y el nombre del panel en el árbol de accesibilidad. Queda el recorrido con Narrator.
+
+Pasaron 120 pruebas de interfaz, compilación e inspección PE del ejecutable `075f6d5d…e4280ed`. Logs `spikes/evidence/m5-settings-tabs-ui-20261120.log` y `spikes/evidence/m5-settings-tabs-release-20261120.log`.
+
+## Texto y ampliación al 200 %
+
 Comprobado el 2026-11-18, 22:09 Bogotá. M5 sigue abierto; M3 es el único hito cerrado (1 de 9).
 
 La ventana real mostraba recorte vertical en las líneas de estado de las filas. El contenedor de título/estado/progreso ahora distribuye esos elementos en columna, con separación de 4 px e interlineado de 1,5. Conserva las filas virtualizadas de 88 px, la elipsis de títulos y el acceso al texto completo en Detalles.
