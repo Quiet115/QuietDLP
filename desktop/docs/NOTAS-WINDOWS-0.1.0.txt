@@ -1,0 +1,21 @@
+Borrador para revisar con el instalador final
+
+QuietDLP 0.1.0 para Windows
+
+Primera versión de escritorio para Windows x64. Descarga vídeo y audio desde un enlace o desde una selección de una lista. Puedes pausar y reanudar trabajos, buscar en el historial y convertir archivos locales conservando el original.
+
+El modo Simple ofrece tres niveles de calidad. En Avanzado puedes elegir resolución y formato, recortar por tiempos y ajustar subtítulos, portadas y nombres según el contenido.
+
+Ajustes incluye búsqueda en inglés y español, seis paletas y un perfil JSON para trasladar las preferencias.
+
+La versión Windows tiene su propia numeración. El instalador de Windows y el APK de Android se distribuyen por separado.
+
+QuietDLP 0.1.0 for Windows
+
+The first Windows x64 desktop version. Download video and audio from a link or selected playlist entries. Pause and resume jobs, search your history, and convert local files while keeping the original.
+
+Simple mode offers three quality levels. In Advanced mode you can choose resolution and format, trim by time, and adjust subtitles, artwork and file names where supported.
+
+Settings includes search in English and Spanish, six palettes, and a JSON profile for moving preferences to another computer.
+
+Windows has its own version numbers. The Windows installer and Android APK are distributed separately.
