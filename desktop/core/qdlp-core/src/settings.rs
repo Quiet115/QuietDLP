@@ -15,7 +15,7 @@ impl std::fmt::Display for InvalidSettings {
 }
 impl std::error::Error for InvalidSettings {}
 fn defaults() -> Map<String, Value> {
-    json!({"sponsor_mode":"off","sponsor_cats":"sponsor,selfpromo,interaction","name_template":"{title}","win_proxy":"","win_speed_kib":0,"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","win_taskbar_progress":false,"max_parallel":3,"win_metered":true,"app_update_check":true,"auto_update":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
+    json!({"sponsor_mode":"off","sponsor_cats":"sponsor,selfpromo,interaction","name_template":"{title}","win_proxy":"","win_speed_kib":0,"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","win_taskbar_progress":false,"win_keep_awake":true,"max_parallel":3,"win_metered":true,"app_update_check":true,"auto_update":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
 }
 fn valid(key: &str, value: &Value) -> bool {
     match key {
@@ -63,6 +63,7 @@ fn valid(key: &str, value: &Value) -> bool {
         "advanced"
         | "follow_system_mode"
         | "win_taskbar_progress"
+        | "win_keep_awake"
         | "win_metered"
         | "app_update_check"
         | "auto_update"

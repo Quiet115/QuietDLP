@@ -169,6 +169,14 @@ test('taskbar progress is optional and searchable in both languages',()=>{
     }
   }
 });
+test('sleep prevention is enabled by default and searchable in both languages',()=>{
+  assert.equal(defaults.win_keep_awake,true);
+  for(const query of ['sleep','suspension']){
+    const entry=searchSettings(query).find(item=>item.id==='win_keep_awake');
+    assert.equal(entry?.page,'network');
+    assert.equal(entry?.kind,'boolean');
+  }
+});
 test('profile review describes changed settings and counts other content without applying it',()=>{
   for(const strings of Object.values(languages)){
     const translate=key=>strings[key];

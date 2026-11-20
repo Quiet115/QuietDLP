@@ -7,6 +7,7 @@
     "palette_dark": "obsidian",
     "palette_light": "paper",
     "win_taskbar_progress": false,
+    "win_keep_awake": true,
     "max_parallel": 3,
     "win_metered": true,
     "app_update_check": true,
@@ -30,6 +31,7 @@
   "invalid": [
     {"auto_update": "false"},
     {"win_taskbar_progress": "true"},
+    {"win_keep_awake": "true"},
     null,
     [],
     "broken",

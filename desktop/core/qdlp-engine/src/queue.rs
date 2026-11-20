@@ -445,11 +445,14 @@ impl Queue {
         self.snapshot().items
     }
 
-    /// Read a simple per-job mean without cloning the persisted history.
-    pub fn active_progress(&self) -> Option<f64> {
-        let items = self.0.items.lock().ok()?;
+    /// Read desktop activity without cloning the persisted history.
+    pub fn desktop_activity(&self) -> (Option<f64>, bool) {
+        let Ok(items) = self.0.items.lock() else {
+            return (None, false);
+        };
         let mut total = 0.0;
         let mut active = 0;
+        let mut downloading = false;
         for item in items
             .iter()
             .filter(|item| matches!(item.state, State::Downloading | State::Processing))
@@ -457,9 +460,10 @@ impl Queue {
             if item.progress.is_finite() {
                 total += item.progress.clamp(0.0, 100.0);
             }
+            downloading |= matches!(item.job, Job::Download);
             active += 1;
         }
-        (active > 0).then(|| total / f64::from(active))
+        ((active > 0).then(|| total / f64::from(active)), downloading)
     }
 
     /// Read-only lookup for copying a completed path. Ownership-sensitive file
@@ -1939,7 +1943,7 @@ mod tests {
     #[test]
     fn taskbar_progress_averages_running_jobs_and_ignores_history_and_pauses() {
         let (queue, _) = fixture();
-        assert_eq!(queue.active_progress(), None);
+        assert_eq!(queue.desktop_activity(), (None, false));
         let states = [
             (State::Queued, 0.0),
             (State::Downloading, 20.0),
@@ -1959,12 +1963,18 @@ mod tests {
                 ..sample()
             })
             .collect();
-        assert_eq!(queue.active_progress(), Some(40.0));
+        assert_eq!(queue.desktop_activity(), (Some(40.0), true));
         let mut items = queue.0.items.lock().unwrap();
         items[1].state = State::Paused;
+        items[2].job = Job::Conversion {
+            target: "mp3".into(),
+        };
+        drop(items);
+        assert_eq!(queue.desktop_activity(), (Some(60.0), false));
+        let mut items = queue.0.items.lock().unwrap();
         items[2].state = State::Done;
         drop(items);
-        assert_eq!(queue.active_progress(), None);
+        assert_eq!(queue.desktop_activity(), (None, false));
     }
 
     #[cfg(windows)]

@@ -46,6 +46,7 @@
     "win_metered": true,
     "win_tray": false,
     "win_taskbar_progress": true,
+    "win_keep_awake": false,
     "win_speed_kib": 0,
     "win_proxy": ""
   }

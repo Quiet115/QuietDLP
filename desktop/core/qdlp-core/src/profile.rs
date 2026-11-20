@@ -28,7 +28,7 @@ pub fn group_of(key: &str) -> Option<Group> {
 fn portable_group(key: &str) -> Group {
     match key {
         "max_parallel" | "wifi_only" | "ask_multi" | "follow_wifi" | "win_metered"
-        | "win_speed_kib" => Group::Queue,
+        | "win_speed_kib" | "win_keep_awake" => Group::Queue,
         "site_rules" | "win_proxy" => Group::Sites,
         "advanced" | "name_template" | "sponsor_mode" | "sponsor_cats" | "chapter_mode" => {
             Group::Advanced

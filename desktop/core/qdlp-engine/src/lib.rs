@@ -16,6 +16,8 @@ pub mod gate;
 pub mod instance;
 pub mod languages;
 pub mod network;
+#[cfg(windows)]
+pub mod power;
 pub mod probe;
 pub mod process;
 pub mod queue;

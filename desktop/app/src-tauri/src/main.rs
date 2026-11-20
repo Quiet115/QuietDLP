@@ -3,6 +3,7 @@ mod access;
 #[cfg(test)]
 mod assets;
 mod commands;
+mod desktop_work;
 mod follow_controls;
 mod following;
 mod integrity;
@@ -10,7 +11,6 @@ mod local;
 mod profiles;
 mod sessions;
 mod startup;
-mod taskbar;
 use tauri::{Emitter, Manager};
 fn main() {
     let mut context = tauri::generate_context!();

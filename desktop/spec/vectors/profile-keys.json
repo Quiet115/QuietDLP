@@ -44,6 +44,7 @@
   "win_metered": "b",
   "win_tray": "b",
   "win_taskbar_progress": "b",
+  "win_keep_awake": "b",
   "win_speed_kib": "i",
   "win_proxy": "s"
 }
