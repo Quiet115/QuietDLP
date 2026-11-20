@@ -1051,6 +1051,24 @@ pub async fn resume(
     state.queue.resume(&id).map_err(failure)
 }
 #[tauri::command]
+pub async fn control_download_group(
+    window: tauri::WebviewWindow,
+    group_id: String,
+    operation: qdlp_engine::queue::GroupControl,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::queue::GroupControlOutcome, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    if matches!(operation, qdlp_engine::queue::GroupControl::Resume) {
+        state.integrity.ensure().await?;
+    }
+    state
+        .queue
+        .control_group(&group_id, operation)
+        .await
+        .map_err(failure)
+}
+#[tauri::command]
 pub async fn export_settings_profile(
     window: tauri::WebviewWindow,
     state: tauri::State<'_, Application>,

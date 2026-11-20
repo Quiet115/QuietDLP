@@ -165,6 +165,18 @@ export function rowActions(item){
   }
   return actions;
 }
+export function groupActions(items,id){
+  const available=new Set();
+  for(const item of items){
+    if(item.group?.id!==id||item.pending_publication||item.job?.kind==='conversion')continue;
+    const keys=rowActions(item);
+    if(keys.includes('pause'))available.add('pause_group');
+    if(item.state==='paused')available.add('resume_group');
+    if(keys.includes('cancel'))available.add('cancel_group');
+    if(available.size===3)break;
+  }
+  return ['pause_group','resume_group','cancel_group'].filter(key=>available.has(key));
+}
 export function applyQueueSnapshot(current,snapshot){const sequence=snapshot?.sequence??snapshot?.queueSequence;return Number.isSafeInteger(sequence)&&sequence>=current.sequence&&Array.isArray(snapshot.items)?{sequence,items:snapshot.items,needsRefresh:false}:current;}
 export function applyQueueChange(current,event){if(!Number.isSafeInteger(event?.sequence)||event.sequence<=current.sequence||!event.item)return current;if(current.sequence<0||event.sequence!==current.sequence+1)return {...current,needsRefresh:true};return {sequence:event.sequence,items:mergeDownloadChange(current.items,event.item),needsRefresh:false};}
 export function mergeDownloadChange(items,change){if(!change||typeof change.id!=='string'||!change.id)return items;const index=items.findIndex(item=>item.id===change.id);if(index<0)return [change,...items];const next=items.slice();next[index]=change;return next;}

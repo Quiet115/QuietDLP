@@ -83,6 +83,7 @@ fn main() {
             commands::pause,
             commands::cancel,
             commands::resume,
+            commands::control_download_group,
             commands::export_settings_profile,
             commands::pick_settings_profile,
             commands::confirm_settings_profile,

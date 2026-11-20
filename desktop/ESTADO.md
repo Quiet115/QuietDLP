@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 07:35 Bogotá. M4 ofrece pausa, reanudación y cancelación de grupo desde Detalles. Pasaron la prueba de escritura bloqueada, diez pruebas de grupos, 124 de interfaz y 45 de la aplicación. En ventana, Escape conservó las tres tareas y confirmar canceló solo las dos del grupo. [Acciones de grupo](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
+
 - Control 07:24 Bogotá. V4 de M1 y la pestaña Actualizaciones de M6 ya comparten la consulta manual del canal Windows. Pasaron las pruebas con páginas y manifiestos sintéticos, 122 pruebas de interfaz, 45 de la aplicación, Clippy e inspección del ejecutable. Verifiqué el botón en la copia aislada. Quedan la consulta con una publicación válida, el aviso de arranque y la instalación. [Consulta de la app](docs/evidence/M1-M6-CONSULTA-APP.md).
 
 - Control 04:28 Bogotá. M5 permite recorrer las pestañas de Ajustes con las flechas, Inicio y Fin. Verifiqué en Windows el foco, el paso al panel con Tab y el acceso a «Importar ajustes» mediante la búsqueda. Pasaron 120 pruebas de interfaz y la inspección del ejecutable. Queda Narrator. [Recorrido de Ajustes](docs/evidence/M5-TEXTO-Y-ZOOM.md).

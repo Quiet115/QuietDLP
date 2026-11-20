@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {copyVerifiedOutputPath,createJobDetails} from '../../ui/js/job-details.js';
-import {languages} from '../../ui/js/model.js';
+import {groupActions,languages} from '../../ui/js/model.js';
 
 // Structural controller tests. This is not a browser, layout or native focus test.
 class Node {
@@ -20,7 +20,7 @@ function fixture(language='en',perform=null){
   const dialogs=[],calls=[],focus=[];
   const el=(...args)=>new Node(...args);
   const button=(text,click,attrs={})=>{const node=el('button',{text,...attrs});node.click=click;return node;};
-  const controller=createJobDetails({el,button,t:key=>languages[language][key],getItem:id=>id===item.id?item:null,
+  const controller=createJobDetails({el,button,t:key=>languages[language][key],getItem:id=>id===item.id?item:null,getGroupActions:id=>groupActions([item],id),
     runAction:async(key,current)=>{calls.push([key,current.id]);return perform?await perform():null;},append:node=>dialogs.push(node),returnFocus:id=>focus.push(id)});
   return {controller,dialogs,calls,focus,set:value=>{item=value;},get:()=>item};
 }
@@ -41,6 +41,25 @@ test('details identify requested embedded languages and chapters in both languag
 test('group membership shows its full descriptive name and original position',()=>{
   const f=fixture('es');f.set({...f.get(),group:{id:'synthetic',title:'Música y vídeo',index:2}});f.controller.open('one');
   assert.equal(f.dialogs[0].children[10].textContent,languages.es.groupSummary.replace('{title}','Música y vídeo').replace('{index}',3));
+});
+
+test('details offer group actions only for eligible members and revoke a stale group button',async()=>{
+  const f=fixture('es');
+  f.set({...f.get(),state:'paused',job:{kind:'download'},group:{id:'group-a',title:'Original',index:0}});
+  f.controller.open('one');
+  const actions=f.dialogs[0].children[5];
+  const old=actions.children.find(node=>node.attributes['data-action']==='resume_group');
+  assert.equal(old.textContent,languages.es.resume_group);
+  assert.ok(actions.children.some(node=>node.attributes['data-action']==='cancel_group'));
+  f.set({...f.get(),group:{id:'group-b',title:'Different',index:0}});
+  f.controller.update();
+  await old.click();
+  assert.deepEqual(f.calls,[]);
+  await actions.children.find(node=>node.attributes['data-action']==='resume_group').click();
+  assert.deepEqual(f.calls,[['resume_group','one']]);
+  f.set({...f.get(),state:'canceled'});
+  f.controller.update();
+  assert.ok(!actions.children.some(node=>node.attributes['data-action'].endsWith('_group')));
 });
 
 test('finished history details support hiding and restoring while preserving the row and files',async()=>{

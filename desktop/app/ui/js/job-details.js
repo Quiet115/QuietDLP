@@ -10,8 +10,9 @@ export async function copyVerifiedOutputPath(verifyPath,writePath){
 }
 
 // One detail dialog owns its focus and reads the current row before each action.
-export function createJobDetails({el,button,t,getItem,runAction,append,returnFocus,getStatus=()=>''}){
+export function createJobDetails({el,button,t,getItem,runAction,append,returnFocus,getStatus=()=>'',getGroupActions=()=>[]}){
   let active=null;
+  const actionsFor=item=>[...rowActions(item),...(item.group?getGroupActions(item.group.id):[])];
   function finish(view){
     if(active!==view)return;
     active=null;view.dialog.remove();returnFocus(view.id);
@@ -34,19 +35,20 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     view.group.hidden=!view.group.textContent;
     view.progress.hidden=!['downloading','processing'].includes(item.state);
     view.progress.value=item.progress;view.progress.setAttribute('aria-label',t(item.state));
-    const keys=rowActions(item),signature=keys.join('|');
+    const keys=actionsFor(item),signature=[item.group?.id,...keys].join('|');
     view.historyNote.hidden=!keys.some(key=>key==='hide_history_entry'||key==='show_history_entry');
     if(view.signature!==signature){
       view.signature=signature;
       const focused=view.actions.contains(view.dialog.ownerDocument?.activeElement);
       view.actions.replaceChildren(...keys.map(key=>button(t(key),async()=>{
         const current=getItem(view.id);
-        if(active!==view||view.busy||!current||!rowActions(current).includes(key)){update();return;}
+        if(active!==view||view.busy||view.signature!==signature||!current||!actionsFor(current).includes(key)){update();return;}
         view.busy=true;view.feedback.textContent='';view.notice.textContent='';update();
         try{
           const result=await runAction(key,current);
           if(result===undefined&&active===view)view.feedback.textContent=getStatus()||t('unknownError');
           if(result?.notice==='outputPathCopied'&&active===view)view.notice.textContent=t(result.notice);
+          if(typeof result?.summary==='string'&&active===view)view.notice.textContent=result.summary;
         }catch{
           if(active===view)view.feedback.textContent=t('unknownError');
         }finally{view.busy=false;update();}

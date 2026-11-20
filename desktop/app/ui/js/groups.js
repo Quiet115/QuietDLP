@@ -86,3 +86,7 @@ export function createGroups({el,button,label,select,t,request,getModes,requestR
   }
   return {render,hide};
 }
+export async function requestGroupControl(group,operation,confirm,invoke){
+  if(operation==='cancel'&&!await confirm(group.title))return null;
+  return invoke({groupId:group.id,operation});
+}

@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 07:35 Bogotá. M4 conectó las acciones de grupo en Detalles y verificó la cancelación aislada en ventana. Pasaron las pruebas de persistencia, fallo de escritura, interfaz y compilación. [Acciones de grupo](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
+
 Control 07:24 Bogotá. V4 de M1 conectó la consulta manual del canal Windows y M6 muestra sus notas formateadas. Pasaron el ensayo con respuestas sintéticas, el recorrido del botón en la ventana aislada, 122 pruebas de interfaz y 45 de la aplicación. [Consulta de la app](docs/evidence/M1-M6-CONSULTA-APP.md).
 
 Control 04:28 Bogotá. M5 pasó el recorrido por teclado de las pestañas de Ajustes, el paso al panel y la vuelta al buscador. Pasaron 120 pruebas de interfaz y la inspección del ejecutable. Queda Narrator. [Recorrido de Ajustes](docs/evidence/M5-TEXTO-Y-ZOOM.md).

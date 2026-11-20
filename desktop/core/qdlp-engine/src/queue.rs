@@ -131,6 +131,27 @@ pub struct GroupAccepted {
     pub ids: Vec<String>,
     pub warning: Option<&'static str>,
 }
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GroupControl {
+    Pause,
+    Resume,
+    Cancel,
+}
+
+#[derive(Default, Serialize)]
+pub struct GroupControlOutcome {
+    pub requested: usize,
+    pub failed: usize,
+}
+
+#[derive(PartialEq, Eq)]
+enum StartMode {
+    New,
+    Resume,
+    ResumePaused,
+}
+
 enum Control {
     Pause,
     Cancel,
@@ -178,6 +199,7 @@ struct Inner {
     stopping: AtomicBool,
     deferred_pause: AtomicBool,
     shutdown: tokio::sync::Mutex<()>,
+    group_control: tokio::sync::Mutex<()>,
 }
 struct StopBatch<'a>(&'a AtomicBool);
 impl Drop for StopBatch<'_> {
@@ -353,6 +375,7 @@ impl Queue {
             stopping: AtomicBool::new(false),
             deferred_pause: AtomicBool::new(false),
             shutdown: tokio::sync::Mutex::new(()),
+            group_control: tokio::sync::Mutex::new(()),
         })))
     }
     /// Compatibility layout for standalone fixtures; no production-root discovery.
@@ -891,7 +914,7 @@ impl Queue {
                 item: added,
             });
         }
-        self.start(id.clone(), false)?;
+        self.start(id.clone(), StartMode::New)?;
         Ok(id)
     }
     /// Commit every validated description before spawning the first worker.
@@ -1038,7 +1061,7 @@ impl Queue {
         }
         let mut warning = None;
         for id in &start_ids {
-            if let Err(error) = self.start(id.clone(), false) {
+            if let Err(error) = self.start(id.clone(), StartMode::New) {
                 warning = Some("group_start_failed");
                 self.report_failure(id, &error);
             }
@@ -1104,7 +1127,7 @@ impl Queue {
             let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
             let _ = self.0.events.send(QueueChange { sequence, item });
         }
-        if let Err(error) = self.start(id.clone(), false) {
+        if let Err(error) = self.start(id.clone(), StartMode::New) {
             self.0
                 .inputs
                 .lock()
@@ -1162,7 +1185,7 @@ impl Queue {
         let _ = self.0.events.send(QueueChange { sequence, item });
         Ok(())
     }
-    fn start(&self, id: String, resuming: bool) -> io::Result<()> {
+    fn start(&self, id: String, mode: StartMode) -> io::Result<()> {
         let (control_tx, control_rx) = mpsc::channel(2);
         let cancelled = Arc::new(AtomicBool::new(false));
         {
@@ -1177,13 +1200,18 @@ impl Queue {
             if running.contains_key(&id) {
                 return Err(io::Error::other("already_running"));
             }
-            if resuming {
+            if mode != StartMode::New {
                 let item = self
                     .items()
                     .into_iter()
                     .find(|item| item.id == id)
                     .ok_or_else(|| io::Error::other("download not found"))?;
                 if !matches!(item.state, State::Paused | State::Canceled | State::Failed) {
+                    return Err(io::Error::other("not_resumable"));
+                }
+                if mode == StartMode::ResumePaused
+                    && (item.state != State::Paused || item.pending_publication.is_some())
+                {
                     return Err(io::Error::other("not_resumable"));
                 }
                 if let Some(publication) = item.pending_publication {
@@ -1899,7 +1927,70 @@ impl Queue {
         }
     }
     pub fn resume(&self, id: &str) -> io::Result<()> {
-        self.start(id.into(), true)
+        self.start(id.into(), StartMode::Resume)
+    }
+
+    /// Send the existing worker controls only to eligible members of one group.
+    pub async fn control_group(
+        &self,
+        group_id: &str,
+        operation: GroupControl,
+    ) -> io::Result<GroupControlOutcome> {
+        if !qdlp_core::follow::safe_id(group_id) {
+            return Err(io::Error::other("invalid_group"));
+        }
+        let _group = self.0.group_control.lock().await;
+        let targets = {
+            let items = self
+                .0
+                .items
+                .lock()
+                .map_err(|_| io::Error::other("queue unavailable"))?;
+            let mut members = items
+                .iter()
+                .filter(|item| {
+                    item.group
+                        .as_ref()
+                        .is_some_and(|group| group.id == group_id)
+                })
+                .peekable();
+            if members.peek().is_none() {
+                return Err(io::Error::other("invalid_group"));
+            }
+            members
+                .filter(|item| {
+                    if item.pending_publication.is_some() || !matches!(item.job, Job::Download) {
+                        return false;
+                    }
+                    let active = matches!(
+                        item.state,
+                        State::Queued | State::Downloading | State::Processing
+                    );
+                    match operation {
+                        GroupControl::Pause => active,
+                        GroupControl::Resume => item.state == State::Paused,
+                        GroupControl::Cancel => {
+                            active || matches!(item.state, State::Paused | State::Failed)
+                        }
+                    }
+                })
+                .map(|item| item.id.clone())
+                .collect::<Vec<_>>()
+        };
+        let mut outcome = GroupControlOutcome::default();
+        for id in targets {
+            let result = match operation {
+                GroupControl::Pause => self.pause(&id).await,
+                GroupControl::Resume => self.start(id, StartMode::ResumePaused),
+                GroupControl::Cancel => self.cancel(&id).await,
+            };
+            if result.is_ok() {
+                outcome.requested += 1;
+            } else {
+                outcome.failed += 1;
+            }
+        }
+        Ok(outcome)
     }
     pub async fn inspect_conversion(
         &self,

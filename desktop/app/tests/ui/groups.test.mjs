@@ -1,12 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseGroupLinks,filterHistory,languages} from '../../ui/js/model.js';
-import {createGroups} from '../../ui/js/groups.js';
+import {createGroups,requestGroupControl} from '../../ui/js/groups.js';
 
 test('a group accepts whole web addresses in order and rejects partial or oversized input',()=>{
   assert.deepEqual(parseGroupLinks(' https://one.example/a\n\nhttps://two.example/b '),['https://one.example/a','https://two.example/b']);
   assert.equal(parseGroupLinks(Array.from({length:1000},(_,i)=>`https://one.example/${i}`).join('\n')).length,1000);
   for(const text of ['', 'https://one.example/a\nfile:///synthetic','https://user:secret@one.example','some text https://one.example/a','https://one.example\nhttps://one.example/','https://one.example/'+ 'a'.repeat(8193),Array.from({length:1001},(_,i)=>`https://one.example/${i}`).join('\n')])assert.throws(()=>parseGroupLinks(text),/invalid_group|duplicate_group_link/);
+});
+test('canceling a group requires confirmation for that group, while pause sends the same id directly',async()=>{
+  const group={id:'test-group',title:'Two clips'};
+  const calls=[];
+  const invoke=async request=>{calls.push(request);return {requested:2};};
+  assert.equal(await requestGroupControl(group,'cancel',async title=>{
+    assert.equal(title,'Two clips');
+    return false;
+  },invoke),null);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(await requestGroupControl(group,'cancel',async()=>true,invoke),{requested:2});
+  await requestGroupControl(group,'pause',()=>assert.fail('pause must not prompt'),invoke);
+  assert.deepEqual(calls,[{groupId:'test-group',operation:'cancel'},{groupId:'test-group',operation:'pause'}]);
 });
 class Node{
   constructor(tag,attributes={},children=[]){this.tag=tag;this.attributes=attributes;this.children=children;this.handlers={};this.textContent=attributes.text??'';this.disabled=Boolean(attributes.disabled);for(const[key,value]of Object.entries(attributes))if(key.startsWith('on'))this.handlers[key.slice(2)]=value;}

@@ -1,8 +1,8 @@
 import {createSiteRules} from './site-rules.js';
-import {createGroups} from './groups.js';
+import {createGroups,requestGroupControl} from './groups.js';
 import {createFeedback} from './feedback.js';
 import {createAppUpdate} from './app-update.js';
-import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,describeSettingsProfile,FEATURES} from './model.js';
+import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,groupActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
 import {createConversion} from './conversion.js';
@@ -94,8 +94,29 @@ const followingView=createFollowing({el,button:(...args)=>button(...args),label,
   request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invokeWithLocalAddressConsent(command,args)};}catch(error){return {error:String(error)};}},
   requestRender:()=>{if(page==='following'&&!shutdown.active()){const top=document.querySelector('main')?.scrollTop??0;render();const main=document.querySelector('main');if(main)main.scrollTop=top;}},
 });
+const groupCancelPrompt=createConfirmationPrompt({el,button:(...args)=>button(...args),t,
+  append:dialog=>document.body.append(dialog),
+  returnFocus:()=>document.querySelector('dialog.job-details button')?.focus({preventScroll:true}),
+},'cancel-group',subject=>({title:'groupCancelTitle',help:'groupCancelHelp',confirm:'cancel_group',subject}));
 const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getItem:id=>items.find(item=>item.id===id),
-  runAction:(key,item)=>{if(key==='copyOutputPath')return copyPublishedPath(item.id);if(key==='reselectLocalFile'){jobDetails.close();return conversion.choose(item);}if(key==='hide_history_entry'||key==='show_history_entry')return action('set_history_hidden',{id:item.id,hidden:key==='hide_history_entry'}).then(snapshot=>{if(snapshot){receiveSnapshot(snapshot);status.textContent=t(key==='hide_history_entry'?'historyEntryHidden':'historyEntryRestored');}return snapshot;});return action(key,{id:item.id});},
+  getGroupActions:id=>groupActions(items,id),
+  runAction:async (key,item)=>{
+    if(key.endsWith('_group')){
+      const result=await requestGroupControl(item.group,key.slice(0,-6),
+        title=>groupCancelPrompt.ask(title),args=>action('control_download_group',args));
+      if(!result)return result;
+      if(result.failed)return {summary:t('groupControlFailures').replace('{requested}',result.requested).replace('{failed}',result.failed)};
+      return {summary:result.requested?t('groupControlSent').replace('{count}',result.requested):t('groupControlNoEligible')};
+    }
+    if(key==='copyOutputPath')return copyPublishedPath(item.id);
+    if(key==='reselectLocalFile'){jobDetails.close();return conversion.choose(item);}
+    if(key==='hide_history_entry'||key==='show_history_entry'){
+      const snapshot=await action('set_history_hidden',{id:item.id,hidden:key==='hide_history_entry'});
+      if(snapshot){receiveSnapshot(snapshot);status.textContent=t(key==='hide_history_entry'?'historyEntryHidden':'historyEntryRestored');}
+      return snapshot;
+    }
+    return action(key,{id:item.id});
+  },
   append:dialog=>document.body.append(dialog),getStatus:()=>status.textContent,
   returnFocus:id=>(document.getElementById('row-'+id+'-details')??document.querySelector('main'))?.focus({preventScroll:true}),
 });

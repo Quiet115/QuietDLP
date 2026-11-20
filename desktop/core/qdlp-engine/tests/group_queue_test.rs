@@ -1,6 +1,6 @@
 use qdlp_core::{connectivity::NetworkState, media::Quality};
-use qdlp_engine::queue::{GroupEntry, Queue};
-use std::{fs, path::PathBuf};
+use qdlp_engine::queue::{GroupControl, GroupEntry, Queue, State};
+use std::{fs, path::PathBuf, time::Duration};
 mod common;
 
 fn entry(url: &str) -> GroupEntry {
@@ -10,6 +10,177 @@ fn entry(url: &str) -> GroupEntry {
         quality: Quality::default(),
         processing: Default::default(),
     }
+}
+
+async fn wait_for_states(queue: &Queue, expected: &[(&str, State)]) {
+    let mut changes = queue.subscribe();
+    tokio::time::timeout(Duration::from_secs(8), async {
+        loop {
+            let rows = queue.items();
+            if expected.iter().all(|(id, state)| {
+                rows.iter()
+                    .any(|item| item.id == *id && &item.state == state)
+            }) {
+                return;
+            }
+            changes.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn group_controls_preserve_unrelated_jobs_and_never_resume_a_canceled_member() {
+    let root = common::directory("group-controls");
+    let open = || {
+        Queue::open(
+            root.join("state"),
+            root.join("outputs"),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            2,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    queue.configure_network(true, NetworkState::Offline);
+    let group = queue
+        .enqueue_group(
+            vec![
+                entry("https://fixture.invalid/one"),
+                entry("https://fixture.invalid/two"),
+            ],
+            "Group controls".into(),
+        )
+        .unwrap();
+    let separate = queue
+        .enqueue("https://fixture.invalid/separate", Quality::default())
+        .unwrap();
+    let first = group.ids[0].as_str();
+    let second = group.ids[1].as_str();
+    let group_id = queue
+        .items()
+        .into_iter()
+        .find(|item| item.id == first)
+        .unwrap()
+        .group
+        .unwrap()
+        .id;
+
+    let paused = queue
+        .control_group(&group_id, GroupControl::Pause)
+        .await
+        .unwrap();
+    assert_eq!((paused.requested, paused.failed), (2, 0));
+    wait_for_states(
+        &queue,
+        &[
+            (first, State::Paused),
+            (second, State::Paused),
+            (&separate, State::Queued),
+        ],
+    )
+    .await;
+
+    queue.cancel(first).await.unwrap();
+    let resumed = queue
+        .control_group(&group_id, GroupControl::Resume)
+        .await
+        .unwrap();
+    assert_eq!((resumed.requested, resumed.failed), (1, 0));
+    wait_for_states(
+        &queue,
+        &[
+            (first, State::Canceled),
+            (second, State::Queued),
+            (&separate, State::Queued),
+        ],
+    )
+    .await;
+
+    let canceled = queue
+        .control_group(&group_id, GroupControl::Cancel)
+        .await
+        .unwrap();
+    assert_eq!((canceled.requested, canceled.failed), (1, 0));
+    wait_for_states(
+        &queue,
+        &[
+            (first, State::Canceled),
+            (second, State::Canceled),
+            (&separate, State::Queued),
+        ],
+    )
+    .await;
+    assert!(
+        queue
+            .control_group("missing-group", GroupControl::Cancel)
+            .await
+            .is_err()
+    );
+    queue.shutdown_checked().await.unwrap();
+    let reopened = open().items();
+    assert!(
+        reopened
+            .iter()
+            .filter(|item| group.ids.contains(&item.id))
+            .all(|item| item.state == State::Canceled)
+    );
+}
+
+#[tokio::test]
+async fn a_group_cancel_reports_failed_writes_without_losing_the_paused_jobs() {
+    let root = common::directory("group-control-write-failure");
+    let queue = Queue::open(
+        root.join("state"),
+        root.join("outputs"),
+        PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+        1,
+    )
+    .unwrap();
+    queue.configure_network(true, NetworkState::Offline);
+    let group = queue
+        .enqueue_group(
+            vec![
+                entry("https://fixture.invalid/a"),
+                entry("https://fixture.invalid/b"),
+            ],
+            "Paused pair".into(),
+        )
+        .unwrap();
+    queue.shutdown_checked().await.unwrap();
+    let rows = queue.items();
+    assert!(rows.iter().all(|item| item.state == State::Paused));
+    let group_id = &rows[0].group.as_ref().unwrap().id;
+    let main = root.join("state/queue.json");
+    let before = fs::read(&main).unwrap();
+    let backup = root.join("state/queue.bak");
+    let held = root.join("state/fixture-backup");
+    fs::rename(&backup, &held).unwrap();
+    fs::create_dir(&backup).unwrap();
+
+    let blocked = queue
+        .control_group(group_id, GroupControl::Cancel)
+        .await
+        .unwrap();
+    assert_eq!((blocked.requested, blocked.failed), (0, 2));
+    assert_eq!(fs::read(&main).unwrap(), before);
+    assert!(queue.items().iter().all(|item| item.state == State::Paused));
+
+    fs::remove_dir(&backup).unwrap();
+    fs::rename(&held, &backup).unwrap();
+    let retried = queue
+        .control_group(group_id, GroupControl::Cancel)
+        .await
+        .unwrap();
+    assert_eq!((retried.requested, retried.failed), (2, 0));
+    assert_eq!(queue.items().len(), group.ids.len());
+    assert!(
+        queue
+            .items()
+            .iter()
+            .all(|item| item.state == State::Canceled)
+    );
 }
 #[tokio::test]
 async fn a_group_is_validated_and_saved_as_one_unit_before_any_work_starts() {
