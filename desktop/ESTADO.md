@@ -1,8 +1,10 @@
 # QuietDLP Windows · Estado comprobado
 
-Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
+Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3 cerrado (1 de 9). Android sin cambios.
 
 ## Ejecutado
+
+- Control 00:25 Bogotá. Windows aceptó y liberó la petición temporal de mantener el equipo activo en ambos idiomas. Pasaron 41 pruebas ordinarias del motor. Quedan observar la petición y el indicador de barra de tareas durante una descarga real. [M1 · Verificaciones pendientes](docs/M1-CIERRE-PENDIENTES.md).
 
 - Control 23:25 Bogotá. En la ventana, Enter llevó el foco de la búsqueda a «Importar ajustes». Funciones mostró 36 entradas con encabezados en español y pasaron 116 pruebas de interfaz en ambos idiomas. El historial mostró 5.000 tareas, encontró la última sin tildes y llegó a ella al desplazar la lista hasta abajo. La cola y los ajustes conservan sus hashes. [Estándar de Ajustes](docs/M6-ESTANDAR-COMUN.md) · [Historial de 5.000 tareas](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
 

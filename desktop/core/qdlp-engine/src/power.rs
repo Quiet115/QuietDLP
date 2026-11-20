@@ -45,3 +45,24 @@ impl Drop for KeepAwakeRequest {
         let _ = unsafe { PowerClearRequest(handle, PowerRequestSystemRequired) };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::{ERROR_INVALID_HANDLE, GetHandleInformation};
+
+    #[test]
+    #[ignore = "Makes a short-lived power request on the Windows host"]
+    fn windows_accepts_and_releases_a_keep_awake_request() {
+        for spanish in [false, true] {
+            let request = KeepAwakeRequest::acquire(spanish).expect("Windows power request");
+            let handle = HANDLE(request.0.as_raw_handle());
+            let mut flags = 0;
+            unsafe { GetHandleInformation(handle, &mut flags) }.expect("request handle is open");
+            drop(request);
+            let error = unsafe { GetHandleInformation(handle, &mut flags) }
+                .expect_err("request handle must be closed");
+            assert_eq!(error.code(), ERROR_INVALID_HANDLE.to_hresult());
+        }
+    }
+}

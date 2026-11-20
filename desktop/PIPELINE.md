@@ -1,8 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+Control 00:25 Bogotá. La prueba nativa comprobó que Windows acepta y libera la petición temporal de mantener el equipo activo. Pasaron 41 pruebas del motor. Queda el ensayo durante la descarga en ventana. [M1 · Verificaciones pendientes](docs/M1-CIERRE-PENDIENTES.md).
 
 Control 23:25 Bogotá. En Windows comprobé Enter en el buscador de Ajustes, el catálogo de 36 funciones y el historial de 5.000 tareas. Pasaron 116 pruebas de interfaz y la inspección del release. Los resultados y los criterios pendientes de M6 están en [Estándar común de Ajustes](docs/M6-ESTANDAR-COMUN.md). M3 sigue siendo el único hito cerrado.
 
