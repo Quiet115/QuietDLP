@@ -11,7 +11,7 @@ La versión 0.1.0 está en desarrollo. La instalación por usuario y una descarg
 
 - Vídeo y audio, tres niveles en Simple y once presets de audio en Avanzado. Calidad predeterminada, última calidad opcional y reglas por dominio.
 - Cola e historial persistentes; detalles de cada trabajo con pausa, cancelación o reanudación según su estado. El historial permite buscar por título, grupo, host, tipo, formato o resolución.
-- Desde los detalles de una descarga terminada, puedes copiar la ruta de un archivo verificado o seleccionarlo en el Explorador.
+- Desde los detalles de una descarga terminada, puedes abrir un archivo multimedia local verificado, copiar su ruta o seleccionarlo en el Explorador.
 - Varios enlaces y selección de listas con un máximo explícito de 1.000 elementos. El grupo completo se guarda antes de iniciar sus descargas; cada archivo se publica al terminar, sin sobrescribir los existentes.
 - Recorte por tiempos, nombres personalizados, etiquetas musicales y portada. Subtítulos disponibles dentro de MP4/MKV y capítulos dentro del vídeo. Subtítulos y capítulos quedan desactivados al recortar porque usan los tiempos del vídeo completo.
 - Conversión de un archivo elegido mediante el selector de Windows, conservando el original. Tras cerrar la aplicación hace falta seleccionarlo otra vez para reanudar una conversión.
@@ -38,7 +38,7 @@ Comentarios muestra el diagnóstico y el enlace antes de copiar. Sin acceso al p
 
 ## Pendientes relevantes
 
-Quedan galerías y fotos de perfil, presentaciones, claves de sitios, subtítulos separados, división por capítulos, controles colectivos, editor de paletas y actualización de la app. También faltan abrir archivos del historial y enviarlos a la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
+Quedan galerías y fotos de perfil, presentaciones, claves de sitios, subtítulos separados, división por capítulos, controles colectivos, editor de paletas y actualización de la app. También falta probar «Abrir archivo» con un reproductor, incorporar la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
 
 La app separa las carpetas de datos y de trabajo. Retira una copia privada registrada cuando verifica la identidad de ambos archivos y confirma que su SHA-256 coincide. Si la verificación o la retirada falla, conserva la copia y muestra un aviso. [Pruebas de limpieza](docs/evidence/M4-LIMPIEZA-COPIAS-PRIVADAS.md).
 

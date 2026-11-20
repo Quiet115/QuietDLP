@@ -4,6 +4,14 @@
 
 La prueba de cola rechazó tanto el archivo ausente como su sustituto de bytes idénticos. La prueba de interfaz comprobó que el botón aparece en español e inglés cuando existe una salida propia terminada. `tools/check.ps1 -Shell` pasó con 370 pruebas Rust ordinarias, 38 nativas, 110 de interfaz y 20 de herramientas, formato, Clippy, compilación e inspección PE. Log `spikes/evidence/m4-reveal-output-final.log`.
 
-En Windows, desde el Historial de `test-data/local-consent-gui-20261119`, la acción abrió el Explorador en `outputs` con un elemento seleccionado, el vídeo sintético `local-consent [local-consent].mp4`. La huella del archivo coincidió con la fuente. Quedan por verificar las rutas largas y de red en el Explorador. Abrir el archivo y enviarlo a la Papelera son tareas pendientes.
+En Windows, desde el Historial de `test-data/local-consent-gui-20261119`, la acción abrió el Explorador en `outputs` y seleccionó el vídeo sintético `local-consent [local-consent].mp4`. La huella del archivo coincidió con la fuente. Quedan por verificar las rutas largas y de red en el Explorador.
+
+## Abrir un archivo desde el historial
+
+QuietDLP envía a la aplicación asociada en Windows un archivo multimedia local que figura como salida terminada. La operación recibe el ID del trabajo. Reutiliza la comprobación de identidad, SHA-256 y tamaño que usa el Explorador, y mantiene abiertos el archivo y su carpeta durante la llamada. La apertura admite una lista de extensiones de audio, vídeo e imagen, y rechaza el encabezado de un ejecutable. El comando usa el verbo `open` de Windows. [ShellExecuteW](https://learn.microsoft.com/es-es/windows/win32/api/shellapi/nf-shellapi-shellexecutew).
+
+La prueba con un abridor simulado confirmó la ruta del MP4 registrado y el bloqueo contra reemplazo durante la llamada. Las variantes con extensión no admitida, encabezado de ejecutable, ID desconocido y copia con bytes iguales e identidad distinta se rechazaron antes de llamar al abridor. También pasó la regresión del Explorador. Pasaron las 115 pruebas de interfaz, incluidas las de «Abrir archivo» en ambos idiomas. Quedan el recorrido con una aplicación multimedia real y la acción de enviar a la Papelera.
+
+Pasaron 44 pruebas nativas, Clippy y la inspección del ejecutable Windows. La compilación reutilizó `target` y escribió el release de 21.921.792 bytes en la misma carpeta de verificación. SHA-256 `3a767517850c9de1213fdfc1a266b706e7479728b29f7f5ade9084a037779b1b`. Logs `spikes/evidence/m4-history-open-20261119.log`, `spikes/evidence/m4-history-open-ui-20261119.log` y `spikes/evidence/m4-history-open-release-20261119.log`.
 
 La primera batería encontró una prueba intermitente del ejecutable sintético. Cerrar su tubería de salida reprodujo un pánico que podía aparecer como un diagnóstico espurio. El arnés ahora trata el cierre esperado de la tubería sin emitir ese diagnóstico. El ensayo directo terminó con código cero y cero diagnósticos. Pasaron las nueve pruebas de proceso y la batería completa. El cambio del arnés está en `1ac9727`.

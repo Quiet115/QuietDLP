@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 23:13 Bogotá. M4 abre desde Detalles una salida multimedia local verificada. La prueba con un abridor simulado rechazó archivos sustituidos y extensiones no admitidas. Pasaron 44 pruebas nativas, 115 de interfaz y la compilación Windows en la misma carpeta de verificación. Queda probar en un reproductor y conectar la Papelera. `docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md`.
+
 - Control 23:08 Bogotá. Compilé en segundo plano el ejecutable con el progreso en la barra de tareas y la prevención de suspensión. Pasó la inspección PE. Cargo reutilizó sus archivos intermedios y dejó el ejecutable en `target/verification-20261119/release`. Queda la prueba en el escritorio. `docs/M1-CIERRE-PENDIENTES.md`.
 
 - Control de espacio 19:20 Bogotá. Retiré 866 carpetas de compilaciones y cachés antiguas de `target/debug`. El espacio libre pasó de 23,81 a 54,02 GiB durante la limpieza. Cotejé los SHA-256 de los dos instaladores de ensayo, el ejecutable release y la cola de 5.000 entradas. La próxima compilación usará una sola carpeta de trabajo. Evidencia `spikes/evidence/cleanup-debug-build-20261119.json`.

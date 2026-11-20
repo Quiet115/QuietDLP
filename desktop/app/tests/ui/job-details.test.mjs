@@ -64,12 +64,16 @@ test('file actions are offered for an app-owned completed output in both languag
     const dialog=f.dialogs[0];
     const copy=dialog.children[5].children.find(control=>control.attributes['data-action']==='copyOutputPath');
     assert.ok(copy?.textContent);
+    const open=dialog.children[5].children.find(control=>control.attributes['data-action']==='open_output_file');
+    assert.equal(open?.textContent,languages[language].open_output_file);
     const reveal=dialog.children[5].children.find(control=>control.attributes['data-action']==='reveal_output_file');
     assert.equal(reveal?.textContent,languages[language].reveal_output_file);
+    await open.click();
     await copy.click();
-    assert.deepEqual(f.calls,[['copyOutputPath','one']]);
+    assert.deepEqual(f.calls,[['open_output_file','one'],['copyOutputPath','one']]);
     assert.equal(dialog.children.at(-1).textContent,languages[language].outputPathCopied);
     f.set({...f.get(),output:null});f.controller.update();
+    assert.ok(!dialog.children[5].children.includes(open));
     assert.ok(!dialog.children[5].children.includes(copy));
     assert.ok(!dialog.children[5].children.includes(reveal));
   }

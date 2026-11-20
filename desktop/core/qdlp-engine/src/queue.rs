@@ -493,15 +493,89 @@ impl Queue {
 
     #[cfg(windows)]
     pub fn reveal_output_file(&self, id: &str) -> io::Result<()> {
+        self.with_verified_output_file(id, |path, _| crate::explorer::select_file(path))
+    }
+
+    #[cfg(windows)]
+    pub fn open_output_file(&self, id: &str) -> io::Result<()> {
+        self.open_output_with(id, crate::explorer::open_media_file)
+    }
+
+    #[cfg(windows)]
+    fn open_output_with(
+        &self,
+        id: &str,
+        open: impl FnOnce(&Path) -> io::Result<()>,
+    ) -> io::Result<()> {
+        use std::{
+            io::{Read, Seek},
+            path::{Component, Prefix},
+        };
+        self.with_verified_output_file(id, |path, mut file| {
+            let local = matches!(
+                path.components().next(),
+                Some(Component::Prefix(prefix))
+                    if matches!(prefix.kind(), Prefix::VerbatimDisk(_) | Prefix::Disk(_))
+            );
+            let media = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .is_some_and(|ext| {
+                    matches!(
+                        ext.to_ascii_lowercase().as_str(),
+                        "mp4"
+                            | "m4v"
+                            | "mkv"
+                            | "webm"
+                            | "mov"
+                            | "avi"
+                            | "flv"
+                            | "mp3"
+                            | "m4a"
+                            | "aac"
+                            | "alac"
+                            | "opus"
+                            | "ogg"
+                            | "flac"
+                            | "wav"
+                            | "wma"
+                            | "jpg"
+                            | "jpeg"
+                            | "png"
+                            | "webp"
+                            | "gif"
+                    )
+                });
+            let unsupported = || io::Error::other("history_output_unsupported");
+            if !local || !media {
+                return Err(unsupported());
+            }
+            let mut magic = [0; 2];
+            file.rewind()
+                .and_then(|()| file.read_exact(&mut magic))
+                .map_err(|_| unsupported())?;
+            if magic == *b"MZ" {
+                return Err(unsupported());
+            }
+            open(path)
+        })
+    }
+
+    #[cfg(windows)]
+    fn with_verified_output_file(
+        &self,
+        id: &str,
+        use_file: impl FnOnce(&Path, &fs::File) -> io::Result<()>,
+    ) -> io::Result<()> {
         let unavailable = || io::Error::other("history_output_unavailable");
         let output = self.owned_completed_output(id)?;
         let parent = output.path.parent().ok_or_else(unavailable)?;
         let _directory = crate::storage::lock_directory(parent).map_err(|_| unavailable())?;
-        let _file = output
+        let file = output
             .open_strong_match()
             .map_err(|_| unavailable())?
             .ok_or_else(unavailable)?;
-        crate::explorer::select_file(&output.path)
+        use_file(&output.path, &file)
     }
 
     #[cfg(not(windows))]
@@ -1938,6 +2012,76 @@ mod tests {
             pending_publication: None,
             download_work: None,
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn opening_history_only_dispatches_the_registered_local_media_file() {
+        let (queue, root) = fixture();
+        let source = root.join("source");
+        fs::write(&source, b"synthetic media").unwrap();
+        let output = crate::storage::publish(&source, &queue.0.destination, "Muestra.MP4").unwrap();
+        let mut row = sample();
+        row.state = State::Done;
+        row.output = Some(output.clone());
+        *queue.0.items.lock().unwrap() = vec![row];
+
+        queue
+            .open_output_with("test-id", |path| {
+                assert_eq!(path, output.path);
+                assert_eq!(fs::read(path).unwrap(), b"synthetic media");
+                assert!(fs::rename(path, root.join("blocked")).is_err());
+                Ok(())
+            })
+            .unwrap();
+
+        let executable =
+            crate::storage::publish(&source, &queue.0.destination, "Unsupported.exe").unwrap();
+        queue.0.items.lock().unwrap()[0].output = Some(executable);
+        assert_eq!(
+            queue
+                .open_output_with("test-id", |_| panic!(
+                    "unsupported suffix reached the shell"
+                ))
+                .unwrap_err()
+                .to_string(),
+            "history_output_unsupported"
+        );
+
+        fs::write(&source, b"MZ synthetic marker").unwrap();
+        let disguised =
+            crate::storage::publish(&source, &queue.0.destination, "Wrong.mp4").unwrap();
+        queue.0.items.lock().unwrap()[0].output = Some(disguised);
+        assert_eq!(
+            queue
+                .open_output_with("test-id", |_| panic!(
+                    "unrecognized content reached the shell"
+                ))
+                .unwrap_err()
+                .to_string(),
+            "history_output_unsupported"
+        );
+
+        queue.0.items.lock().unwrap()[0].output = Some(output.clone());
+        let original = root.join("original");
+        fs::rename(&output.path, &original).unwrap();
+        fs::copy(&original, &output.path).unwrap();
+        assert_eq!(
+            queue
+                .open_output_with("test-id", |_| panic!("replacement reached the shell"))
+                .unwrap_err()
+                .to_string(),
+            "history_output_unavailable"
+        );
+        assert!(
+            queue
+                .open_output_with("missing-id", |_| panic!(
+                    "unregistered job reached the shell"
+                ))
+                .is_err()
+        );
+        assert_eq!(fs::read(&original).unwrap(), b"synthetic media");
+        assert_eq!(fs::read(&output.path).unwrap(), b"synthetic media");
     }
 
     #[test]

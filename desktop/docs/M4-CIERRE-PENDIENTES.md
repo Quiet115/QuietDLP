@@ -1,5 +1,7 @@
 # M4 · Lista de cierre del motor y la cola
 
+Control 2026-11-19 23:13 Bogotá. «Abrir archivo» recibe el ID del trabajo y comprueba que la salida registrada corresponda a un archivo multimedia local. Pasaron la prueba con abridor simulado, la regresión del Explorador y la compilación Windows. Quedan probar con una aplicación multimedia y conectar la Papelera. [Prueba de historial](evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
+
 Control 2026-11-19 18:48 Bogotá. Los detalles del historial permiten copiar la ruta comprobada y seleccionar el archivo en el Explorador. El Explorador seleccionó el vídeo sintético en Windows. El adaptador simulado verificó la copia de ruta. Quedan el pegado real, abrir el archivo, la Papelera y las rutas largas o de red en el Explorador. [Prueba de selección](evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
 
 La exportación e importación de ajustes tienen pruebas en la ventana aislada. La confirmación guardó los ajustes y dejó la entrada histórica importada fuera de la cola. Sigue pendiente una restauración que agrupe de forma recuperable los ajustes, el historial y los seguidos. [Prueba del perfil](evidence/M6-EXPORTAR-PERFIL.md).

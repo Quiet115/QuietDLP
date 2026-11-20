@@ -900,6 +900,23 @@ pub async fn reveal_output_file(
         })
 }
 #[tauri::command]
+pub async fn open_output_file(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    let queue = state.ready()?.queue.clone();
+    tokio::task::spawn_blocking(move || queue.open_output_file(&id))
+        .await
+        .map_err(|_| "history_output_open_failed".to_owned())?
+        .map_err(|error| match error.to_string().as_str() {
+            "history_output_unavailable" => "history_output_unavailable".into(),
+            "history_output_unsupported" => "history_output_unsupported".into(),
+            _ => "history_output_open_failed".into(),
+        })
+}
+#[tauri::command]
 pub async fn set_history_hidden(
     window: tauri::WebviewWindow,
     id: String,
