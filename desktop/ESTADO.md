@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 23:15 Bogotá. M5 abre el primer resultado de Ajustes al pulsar Enter en el buscador. Pasaron 115 pruebas de interfaz y se comprobó el orden de resultados para importar perfiles. Queda probar el atajo en la ventana. `docs/evidence/M5-TEXTO-Y-ZOOM.md`.
+
 - Control 23:13 Bogotá. M4 abre desde Detalles una salida multimedia local verificada. La prueba con un abridor simulado rechazó archivos sustituidos y extensiones no admitidas. Pasaron 44 pruebas nativas, 115 de interfaz y la compilación Windows en la misma carpeta de verificación. Queda probar en un reproductor y conectar la Papelera. `docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md`.
 
 - Control 23:08 Bogotá. Compilé en segundo plano el ejecutable con el progreso en la barra de tareas y la prevención de suspensión. Pasó la inspección PE. Cargo reutilizó sus archivos intermedios y dejó el ejecutable en `target/verification-20261119/release`. Queda la prueba en el escritorio. `docs/M1-CIERRE-PENDIENTES.md`.

@@ -394,7 +394,28 @@ async function download(){
     }
   }finally{submitting=false;render();}
 }
-function renderSettings(main){const results=el('div');const search=el('input',{class:'search',type:'search',placeholder:t('searchSettings'),'aria-label':t('searchSettings'),value:query,oninput:event=>{query=event.target.value;renderSettingsResults(results);}});const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];main.append(search,el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{settingsPage=key;query='';render();},{role:'tab','aria-selected':String(settingsPage===key)}))),results);renderSettingsResults(results);}
+function renderSettings(main){
+  const results=el('div');
+  const search=el('input',{
+    id:'settings-search',class:'search',type:'search',placeholder:t('searchSettings'),
+    'aria-label':t('searchSettings'),value:query,
+    oninput:event=>{query=event.target.value;renderSettingsResults(results);},
+    onkeydown:event=>{
+      if(event.key!=='Enter'||event.isComposing||event.repeat)return;
+      const [first]=searchSettings(query,settings.advanced);
+      if(!first)return;
+      event.preventDefault();
+      openSettingResult(first);
+    },
+  });
+  const tabs=['downloads','network','sites','sessions','backup','appearance','language','updates','features','feedback','about'];
+  main.append(search,el('div',{class:'tabs',role:'tablist'},tabs.map(key=>button(t(key),()=>{
+    settingsPage=key;
+    query='';
+    render();
+  },{role:'tab','aria-selected':String(settingsPage===key)}))),results);
+  renderSettingsResults(results);
+}
 function openSettingResult({id,page:destination}){
   settingsPage=destination;
   query='';
