@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 09:17 Bogotá. M5 conserva una fila de cola visible en modo Avanzado al 200 % y al tamaño mínimo. Probados teclado, Detalles y búsqueda de historial. M6 probó en la misma copia los cambios entre Obsidian y Paper y el seguimiento del tema oscuro. [Tamaño y zoom](docs/evidence/M5-TEXTO-Y-ZOOM.md). [Apariencia](docs/M6-ESTANDAR-COMUN.md).
+
 Control 07:45 Bogotá. M4 muestra el resumen de grupo en la cola. En ventana pasaron zoom del 100 % al 200 % y el recorrido de Tab y Enter a Detalles. Pasaron 125 pruebas de interfaz. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
 
 Control 07:35 Bogotá. M4 conectó las acciones de grupo en Detalles y verificó la cancelación aislada en ventana. Pasaron las pruebas de persistencia, fallo de escritura, interfaz y compilación. [Acciones de grupo](docs/evidence/M4-ACCIONES-DE-GRUPO.md).

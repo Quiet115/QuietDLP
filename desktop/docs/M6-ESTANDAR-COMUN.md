@@ -23,7 +23,7 @@ Revisión del 19 de noviembre de 2026. El plan de QuietDLP para Windows adopta l
 | 11 | Cubrir personalizaciones y copia opcional de historial y seguidos | Parcial. La app conserva las definiciones de paletas personales y avisa si necesita sustituir una selección. Quedan su editor y aplicación, y la restauración conjunta de historial y seguidos. |
 | 11 | Probar ida y vuelta en una instalación limpia y en ambos idiomas | Parcial. El recorrido en español pasó en una ventana aislada. Las pruebas automatizadas cubren ambos idiomas. Queda una instalación limpia y el recorrido en inglés. |
 | 12 | Interruptor de avisos, activo por defecto, independiente de la comprobación manual | Parcial. El ajuste se guarda. La consulta manual está conectada y funciona independientemente de ese valor. Falta aplicar el interruptor al aviso de arranque. [Consulta de la app](evidence/M1-M6-CONSULTA-APP.md). |
-| 13 | Seguir el tema del sistema y elegir una paleta clara y otra oscura | Parcial. La interfaz reacciona a cambios de `prefers-color-scheme`. Obsidian y Paper son las predeterminadas y se puede elegir entre las incluidas. Pasaron los contrastes y las pruebas de selección. Quedan las paletas propias y el cambio en ventana. |
+| 13 | Seguir el tema del sistema y elegir una paleta clara y otra oscura | Parcial. Pasaron los contrastes de las paletas incluidas y el cambio entre Obsidian y Paper dentro de la app. Quedan las paletas propias y probar la reacción a un cambio de tema en Windows con la app abierta. |
 | 13 | Wallpaper de Android | No aplica a Windows. Importar un perfil Android con Wallpaper usa una paleta predeterminada e informa en la vista previa. |
 
 ## Grupos y desplazamiento de pestañas
@@ -31,5 +31,9 @@ Revisión del 19 de noviembre de 2026. El plan de QuietDLP para Windows adopta l
 El registro asigna un grupo a cada ajuste de Descargas, Cola y red y Apariencia. La pantalla usa ese registro para los encabezados y los controles. El buscador conserva los identificadores de destino. Las 117 pruebas de interfaz comprobaron, entre otros casos, que cada ajuste visible aparece una vez y que SponsorBlock solo se agrupa en Avanzado.
 
 En el release `52e4013d…e7b93ce` vi los grupos en las tres pestañas en inglés y pasé de Simple a Avanzado. Al abrir Features, la fila horizontal volvía al principio y ocultaba la pestaña activa. Repetí el recorrido con el release `de100a6c…4fa2033`. Features quedó visible y seleccionado, y la lista conservó sus 36 elementos. Pasaron la compilación y la inspección PE. Logs `spikes/evidence/m6-settings-groups-20261120.log`, `spikes/evidence/m6-settings-tabs-ui-20261120.log` y `spikes/evidence/m6-settings-tabs-release-20261120.log`.
+
+## Apariencia en la ventana de prueba
+
+2026-11-20. En español y con el tamaño de ventana mínimo, cambié Obsidian por Paper con el teclado. Activar «Seguir el modo del sistema» aplicó Obsidian en la sesión oscura de Windows. Al desactivar el seguimiento volvió Paper de inmediato. El archivo de ajustes aislado conservó `palette=paper`, con Obsidian y Paper como pareja oscura y clara. El SHA-256 de la cola quedó intacto. Release `79e744bf…118326`. El cambio se hizo en los ajustes de la app.
 
 La lista queda abierta hasta completar las funciones y repetir sus recorridos pendientes.

@@ -61,5 +61,15 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 .row>div:first-child{display:flex;flex-direction:column;align-self:center;gap:4px}.row .title{line-height:1.5}.row [data-role=state]{margin:0;line-height:1.5}.row progress{display:block;flex:none}
 
 nav{min-height:0;overflow:auto}nav button{flex:none}
-@media(max-height:500px){header{padding:8px 16px}.inputbar{max-height:35vh;overflow:auto}.history-search{max-height:20vh;padding:8px 16px}nav{padding:8px 12px}main{padding:8px 16px}.row>div:first-child{align-self:start}}
+.view-controls{flex:none}
+@media(max-height:500px){
+  header{padding:8px 16px}
+  .view-controls{flex:0 1 auto;min-height:0;max-height:45vh;overflow:auto;scroll-padding-block:6px}
+  .view-controls>:is(.advanced-controls,.inspection,.history-search){max-height:none;overflow:visible}
+  .history-search{padding:8px 16px}
+  .workspace{min-height:min(104px,40vh)}
+  nav{padding:8px 12px}
+  main{padding:8px 16px}
+  .row>div:first-child{align-self:start}
+}
 .follow-removal{margin-top:20px;padding:16px;border:1px solid var(--accent);border-radius:8px}.follow-removal h3{font-size:1.05rem;margin:0 0 12px}

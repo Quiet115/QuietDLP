@@ -1,5 +1,15 @@
 # M5 · Texto de estado y ampliación de interfaz
 
+## Ventana mínima con ampliación al 200 %
+
+2026-11-20. Reduje la ventana con el menú nativo «Size» y el teclado. La captura pasó de 1122 × 791 a 802 × 591 px incluidos los bordes. La diferencia de 320 × 200 px corresponde a pasar del tamaño de cliente inicial 1120 × 760 al mínimo configurado 800 × 560. En esa ventana, Avanzado dejaba casi toda la lista fuera de la vista al ampliar al 200 % con sus opciones abiertas.
+
+En la ventana corta, la barra de descarga, las opciones avanzadas, la inspección y la búsqueda de historial comparten un área de desplazamiento. La navegación y la lista conservan espacio. Al volver a dibujar un selector, se conserva el desplazamiento del control enfocado.
+
+En Avanzado al 200 %, Tab llevó el foco a Tipo de contenido, Fin cambió a Audio y el foco siguió visible tras volver a dibujar. Volví a Vídeo, recorrí las opciones y la navegación con Tab, abrí Detalles con Enter y regresé a la misma fila con Escape. En Simple, Mayús+Tab desde Historial llegó al campo de búsqueda, «xyz» ocultó la única coincidencia y Enter en Limpiar búsqueda la restauró. Ctrl+0 volvió al 100 %. Cerré con código cero y la cola sintética conservó su SHA-256.
+
+Pasaron 125 pruebas de interfaz, compilación e inspección PE del release `79e744bf…118326`. Registros `spikes/evidence/m5-minimum-window-ui-20261120.log` y `spikes/evidence/m5-minimum-window-final-20261120.log`. Quedan Narrator, alto contraste, escalado de Windows y los demás recorridos de aceptación de M5.
+
 ## Navegación por las pestañas de Ajustes
 
 2026-11-20. Tab entra por la pestaña activa y luego pasa a su contenido. Las flechas izquierda y derecha activan la pestaña contigua y enlazan los extremos. Inicio y Fin abren la primera y la última. El foco permanece en la pestaña elegida y la fila se desplaza para mostrarla. Cada panel tiene el nombre de su pestaña. Los resultados del buscador aparecen en una región aparte. [Patrón de pestañas de W3C](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/).

@@ -4,6 +4,10 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 09:17 Bogotá. M5 corrige la cola comprimida al 200 % en la ventana mínima de 800 × 560. Pasaron el cambio de tipo, Tab y Enter hasta Detalles en Avanzado, y búsqueda del historial en Simple. En M6 verifiqué Obsidian, Paper y el seguimiento del tema de Windows en la copia aislada. [Tamaño y zoom](docs/evidence/M5-TEXTO-Y-ZOOM.md). [Apariencia](docs/M6-ESTANDAR-COMUN.md).
+
+- Control 09:09 Bogotá. M4 mostró dos trabajos activos al aceptar un grupo local, pero los motores pasaron a reintento sin transferir datos. El diagnóstico HTTP devolvió `EACCES`. Queda repetir el recorrido sobre transferencias activas. La batería general anterior pasó 569 pruebas. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
+
 - Control 07:45 Bogotá. El resumen de grupo se vio en la cola al 100 % y al 200 %. En ventana, Tab cruzó el resumen y Enter abrió Detalles del miembro. Pasaron 125 pruebas de interfaz y la inspección del ejecutable. Queda el recorrido con descargas activas. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
 
 - Control 07:35 Bogotá. M4 ofrece pausa, reanudación y cancelación de grupo desde Detalles. Pasaron la prueba de escritura bloqueada, diez pruebas de grupos, 124 de interfaz y 45 de la aplicación. En ventana, Escape conservó las tres tareas y confirmar canceló solo las dos del grupo. [Acciones de grupo](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
@@ -298,7 +302,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M2 | Parcial: recorrido real, E1 forzado/reanudación e instalación/descarga desde paquete comprobados. La copia de repetición ya está instalada. Queda la retirada manual con «borrar datos» desmarcado, cotejar el fixture y revisión de Claude. |
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
-| M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, zoom del 100 al 200 %, el buscador de Ajustes y el historial de 5.000 filas. Quedan los recorridos de ambos modos, tamaño mínimo, escalado de Windows y Narrator. |
+| M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, el buscador de Ajustes, el historial de 5.000 filas y el tamaño mínimo con zoom al 200 %. Quedan los recorridos completos de ambos modos, Narrator, alto contraste y escalado de Windows. |
 | M6 | Parcial. Exportación, cancelación e importación de ajustes y catálogo de Funciones probados en ventana. Quedan restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
 | M7 | Parcial. Cinco descargas concurrentes con el motor real y recorrido de 5.000 filas en ventana. Quedan la prueba de concurrencia con la ventana activa, las medidas de rendimiento, caos, paridad y Narrator. |
 | M8 | Parcial. Requisitos base cotejados y revisión inicial de comandos Tauri. Quedan la revisión final de seguridad, el cotejo de los avisos con la candidata y las notas de versión. |
