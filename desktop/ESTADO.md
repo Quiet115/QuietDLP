@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 11:59 Bogotá. M7 midió QuietDLP y seis procesos WebView2 con 5.000 entradas cargadas. Tras 24 s de espera, la muestra de 8 s dio 1,35 % de un núcleo lógico y 214,10 MiB de memoria privada. Cola y ajustes conservaron sus SHA-256. Queda medir con cinco descargas activas. [Rendimiento](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
+
 - Control 11:56 Bogotá. M8 cotejó el README, las notas bilingües y los requisitos base con las pruebas de paletas, historial e instalador. También comprobó que los 45 comandos nativos registrados comprueban origen y ventana al entrar. Falta revisar la candidata instalada. [Requisitos base](docs/REQUISITOS-BASE.md).
 
 - Control 11:50 Bogotá. M9 pasó 574 pruebas, pero la recompilación encontró un archivo ocupado y el empaquetador NSIS devolvió el error 623. Restablecí el ejecutable de Cargo cotejado y el instalador anterior. Volvieron a pasar la firma de prueba sin red y la simulación de publicación. [Reconstrucción](docs/evidence/M9-RECONSTRUCCION-20261119.md).
@@ -320,7 +322,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
 | M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, el buscador de Ajustes, el historial de 5.000 filas y el tamaño mínimo con zoom al 200 %. Quedan los recorridos completos de ambos modos, Narrator, alto contraste y escalado de Windows. |
 | M6 | Parcial. Perfil de ajustes y paletas personales importadas probados en ventana, incluido el recorrido de ida y vuelta. Quedan el editor, restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
-| M7 | Parcial. Cinco descargas concurrentes con el motor real y recorrido de 5.000 filas en ventana. Quedan la prueba de concurrencia con la ventana activa, las medidas de rendimiento, caos, paridad y Narrator. |
+| M7 | Parcial. Cinco descargas concurrentes con el motor real, recorrido de 5.000 filas en ventana y muestra de CPU y memoria en reposo. Quedan la concurrencia con la ventana activa, el tiempo hasta poder interactuar, las pruebas de caos, la paridad y Narrator. |
 | M8 | Parcial. Requisitos base, notas bilingües y entrada de los 45 comandos Tauri cotejados. Quedan la revisión final de seguridad y la comprobación de avisos y notas contra la candidata instalada. |
 | M9 | Parcial. El instalador anterior conserva su SHA-256 y su firma de prueba. La simulación de publicación refleja los hitos abiertos. Windows bloqueó NSIS al empaquetar el ejecutable nuevo. Quedan el nuevo instalador y su ciclo de instalación, actualización y retirada. |
 

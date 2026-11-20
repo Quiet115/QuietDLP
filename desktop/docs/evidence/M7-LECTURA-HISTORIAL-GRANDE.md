@@ -25,3 +25,11 @@ Windows informó de su primer bucle de mensajes inactivo a los 72 ms en ese arra
 ## Regresión del historial, 2026-11-20
 
 En la ventana del release `79e744bf…118326` volví a verificar el recuento de 5.000 entradas, el desplazamiento hasta abajo y Detalles de «Vídeo sintético 5000». Cerró con código cero y la copia de cola conservó el mismo SHA-256 que su fuente. Windows registró el primer bucle de mensajes inactivo a los 55,5 ms. Al consultar los descendientes de la aplicación, CIM denegó el acceso. La muestra de CPU y memoria de este release y la medición hasta una ventana usable siguen pendientes.
+
+## Consumo con el historial cargado · 2026-11-20
+
+En el release `91046b3e…c46393e` abrí la ventana inicial de Cola con el almacén aislado de 5.000 entradas y sin descargas activas. Medí QuietDLP y sus seis procesos descendientes de WebView2. Las dos muestras conservaron los mismos procesos entre mediciones.
+
+La primera medición comenzó tras esperar tres segundos desde el primer bucle de mensajes inactivo. Durante los 6,09 s siguientes, el conjunto usó el 19,74 % de un núcleo lógico. La segunda comenzó tras 24 segundos de espera y midió el 1,35 % de un núcleo lógico durante 8,09 s. Al final de la segunda muestra, los siete procesos sumaban 214,10 MiB de memoria privada y 441,66 MiB de conjunto de trabajo. Este último total puede contar páginas compartidas más de una vez. La primera ejecución marcó 85,4 ms hasta el primer bucle de mensajes inactivo, una medida del arranque nativo. Queda medir cuándo se puede interactuar con la ventana.
+
+Las dos ejecuciones cerraron con código cero. La cola y los ajustes conservaron sus SHA-256. Los siete procesos de la segunda muestra habían terminado al verificar. Registros `spikes/evidence/m7-idle-history-processes-20261120.json` y `spikes/evidence/m7-idle-history-steady-20261120.json`. Queda medir CPU y memoria con cinco descargas activas y repetir en un entorno limpio.
