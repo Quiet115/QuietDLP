@@ -445,6 +445,23 @@ impl Queue {
         self.snapshot().items
     }
 
+    /// Read a simple per-job mean without cloning the persisted history.
+    pub fn active_progress(&self) -> Option<f64> {
+        let items = self.0.items.lock().ok()?;
+        let mut total = 0.0;
+        let mut active = 0;
+        for item in items
+            .iter()
+            .filter(|item| matches!(item.state, State::Downloading | State::Processing))
+        {
+            if item.progress.is_finite() {
+                total += item.progress.clamp(0.0, 100.0);
+            }
+            active += 1;
+        }
+        (active > 0).then(|| total / f64::from(active))
+    }
+
     /// Read-only lookup for copying a completed path. Ownership-sensitive file
     /// operations require their own retained handle and strong identity checks.
     pub fn verified_output_path(&self, id: &str) -> io::Result<PathBuf> {
@@ -1917,6 +1934,37 @@ mod tests {
             pending_publication: None,
             download_work: None,
         }
+    }
+
+    #[test]
+    fn taskbar_progress_averages_running_jobs_and_ignores_history_and_pauses() {
+        let (queue, _) = fixture();
+        assert_eq!(queue.active_progress(), None);
+        let states = [
+            (State::Queued, 0.0),
+            (State::Downloading, 20.0),
+            (State::Processing, 60.0),
+            (State::Paused, 90.0),
+            (State::Done, 100.0),
+            (State::Failed, 90.0),
+            (State::Canceled, 80.0),
+        ];
+        *queue.0.items.lock().unwrap() = states
+            .into_iter()
+            .enumerate()
+            .map(|(index, (state, progress))| Download {
+                id: format!("taskbar-{index}"),
+                state,
+                progress,
+                ..sample()
+            })
+            .collect();
+        assert_eq!(queue.active_progress(), Some(40.0));
+        let mut items = queue.0.items.lock().unwrap();
+        items[1].state = State::Paused;
+        items[2].state = State::Done;
+        drop(items);
+        assert_eq!(queue.active_progress(), None);
     }
 
     #[cfg(windows)]

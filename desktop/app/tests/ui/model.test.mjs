@@ -157,6 +157,18 @@ test('profile import search targets its own action in either language and mode',
     }
   }
 });
+test('taskbar progress is optional and searchable in both languages',()=>{
+  assert.equal(defaults.win_taskbar_progress,false);
+  for(const query of [' taskbar ','barra de tareas']){
+    const entry=searchSettings(query).find(item=>item.id==='win_taskbar_progress');
+    assert.equal(entry?.page,'appearance');
+    assert.equal(entry?.kind,'boolean');
+    for(const strings of Object.values(languages)){
+      assert.ok(strings[entry.title]);
+      assert.ok(strings[entry.help]);
+    }
+  }
+});
 test('profile review describes changed settings and counts other content without applying it',()=>{
   for(const strings of Object.values(languages)){
     const translate=key=>strings[key];

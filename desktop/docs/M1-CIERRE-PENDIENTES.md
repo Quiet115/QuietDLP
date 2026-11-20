@@ -16,3 +16,9 @@ Las comprobaciones mantienen las decisiones de diseño D1 a D7: Tauri 2 con Rust
 Control de V1 del 2026-11-19. Se leyó `spikes/evidence/v1.json`, que registra 40 eventos, un parcial de 2096064 bytes y una reanudación solicitada por HTTP. Se midió directamente la longitud de ruta de las dos salidas preservadas del ensayo, de 304 y 305 unidades UTF-16. Ambas tienen 5735106 bytes y el SHA-256 de la fuente `af19b051241624e30cfd8b6dc2adff67dcbf40f0d9ccf8794e0adac87f410980`. Comprobación posterior de archivos, sin repetir las descargas.
 
 Ejecuté el publicador de archivos con seis nombres reservados de Windows: `CON`, `NUL`, `PRN`, `aux`, `COM¹` y `LPT9`. Los seis resultados son archivos ordinarios con extensión `.mp4`, bytes idénticos a la fuente e identidad verificable. Ante la colisión con `_NUL.mp4`, el motor conservó el archivo previo y creó `_NUL (2).mp4`. Pasaron 10 pruebas de almacenamiento. La medición opcional de 5.000 filas quedó fuera de esta ejecución. Log `spikes/evidence/m1-v1-reserved-names-20261119.log`.
+
+## Progreso en la barra de tareas
+
+En Ajustes → Apariencia puedes activar el progreso en la barra de tareas. El ajuste viene apagado y viaja con el perfil. La app muestra la media de las descargas y conversiones activas. Usa un indicador indeterminado antes del primer porcentaje y retira la barra al desactivar el ajuste o terminar el último trabajo activo. Lee el progreso sin copiar el historial y agrupa los cambios en intervalos de 200 ms.
+
+La primera prueba falló porque la cola aún carecía del cálculo. La regresión pasó tras añadirlo y comprobó que los trabajos en espera, en pausa y terminados quedan fuera. Pasaron 551 pruebas y Clippy. La compilación de pruebas de Windows comprobó los tres estados del indicador. Quedan una compilación release, el recorrido visual y la prevención de suspensión. Logs `spikes/evidence/m1-taskbar-progress-red-20261119.log` y `spikes/evidence/m1-taskbar-progress-check-20261119.log`.

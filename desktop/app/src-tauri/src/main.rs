@@ -10,6 +10,7 @@ mod local;
 mod profiles;
 mod sessions;
 mod startup;
+mod taskbar;
 use tauri::{Emitter, Manager};
 fn main() {
     let mut context = tauri::generate_context!();

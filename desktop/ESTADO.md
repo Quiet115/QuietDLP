@@ -4,6 +4,8 @@ Actualizado el 2026-11-19. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 19:06 Bogotá. M1 incorpora un ajuste para mostrar el avance de descargas y conversiones activas en la barra de tareas. Viene apagado y se guarda con el perfil. Pasaron 551 pruebas y Clippy en segundo plano. Quedan el ejecutable release, ver el indicador en Windows y conectar la prevención de suspensión. `docs/M1-CIERRE-PENDIENTES.md`.
+
 - Control 18:59 Bogotá. En segundo plano, los servicios de QuietDLP cargaron 5.000 filas sintéticas y prepararon el JSON para la interfaz en 499 ms. El buscador encontró la última fila en una mediana de 6,18 ms. Queda medir el recorrido en la ventana. `docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md`.
 
 - Control 18:52 Bogotá. Un perfil de Android con paletas de fondo de pantalla o personales ya puede importar sus demás ajustes. La app usa una paleta predeterminada cuando la elegida no está disponible y avisa en la vista previa. Pasaron 548 pruebas y la compilación Windows. Queda repetir este perfil en la ventana.

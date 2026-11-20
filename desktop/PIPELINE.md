@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-19 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 19:06 Bogotá. M1 calcula y envía el avance de trabajos activos a la barra de tareas cuando el usuario activa el ajuste. Pasaron 551 pruebas y Clippy. Quedan la compilación release, el recorrido visual en Windows y la prevención de suspensión.
+
 Control 18:59 Bogotá. M7 cargó 5.000 entradas sintéticas en los servicios de QuietDLP y preparó el JSON de inicio en 499 ms. La búsqueda encontró la última fila en una mediana de 6,18 ms. Prueba en segundo plano. Queda observar la ventana y medir el arranque con WebView2.
 
 Control 18:52 Bogotá. M6 acepta perfiles de Android con paletas que Windows aún no puede mostrar. La vista previa avisa de la sustitución y la app conserva las definiciones de paleta personal. Pasaron 548 pruebas y la compilación. Queda la prueba en ventana de este caso y la restauración conjunta.

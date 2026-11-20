@@ -18,6 +18,7 @@ struct Services {
     settings: Mutex<Settings>,
     settings_store: AtomicStore,
     profile_imports: crate::profiles::PendingImports,
+    taskbar_enabled: tokio::sync::watch::Sender<bool>,
     recovered_settings: bool,
     local: crate::local::Selections,
     integrity: std::sync::Arc<crate::integrity::Bundle>,
@@ -1109,6 +1110,12 @@ fn update_runtime_settings(state: &Services, next: &Settings) {
         .queue
         .set_avoid_metered(next.values()["win_metered"] == true);
     state.follow_worker.update_settings(next.clone());
+    let taskbar = next.values()["win_taskbar_progress"] == true;
+    state.taskbar_enabled.send_if_modified(|enabled| {
+        let changed = *enabled != taskbar;
+        *enabled = taskbar;
+        changed
+    });
 }
 fn open_services(
     state_root: PathBuf,
@@ -1125,6 +1132,8 @@ fn open_services(
     let loaded_settings = settings_store.load::<Settings>()?;
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
     let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
+    let taskbar_enabled =
+        tokio::sync::watch::channel(settings.values()["win_taskbar_progress"] == true).0;
     let follows = std::sync::Arc::new(qdlp_engine::following::FollowStore::open(
         &roots.state_root,
     )?);
@@ -1164,6 +1173,7 @@ fn open_services(
         settings: Mutex::new(settings),
         settings_store,
         profile_imports: crate::profiles::PendingImports::default(),
+        taskbar_enabled,
         recovered_settings,
         local: crate::local::Selections::default(),
         integrity: std::sync::Arc::new(crate::integrity::Bundle::new(engines)),
@@ -1191,6 +1201,13 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         },
     };
     if let Ok(services) = state.ready() {
+        if let Some(window) = app.get_webview_window("main") {
+            tauri::async_runtime::spawn(crate::taskbar::run(
+                window,
+                services.queue.clone(),
+                services.taskbar_enabled.subscribe(),
+            ));
+        }
         services.queue.configure_network(
             services.settings.lock().map_err(failure)?.values()["win_metered"] == true,
             qdlp_core::connectivity::NetworkState::Unknown,

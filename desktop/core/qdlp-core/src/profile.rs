@@ -33,8 +33,13 @@ fn portable_group(key: &str) -> Group {
         "advanced" | "name_template" | "sponsor_mode" | "sponsor_cats" | "chapter_mode" => {
             Group::Advanced
         }
-        "palette" | "custom_palettes" | "follow_system_mode" | "palette_dark" | "palette_light"
-        | "win_tray" => Group::Appearance,
+        "palette"
+        | "custom_palettes"
+        | "follow_system_mode"
+        | "palette_dark"
+        | "palette_light"
+        | "win_tray"
+        | "win_taskbar_progress" => Group::Appearance,
         "language" => Group::Language,
         "app_update_check" | "auto_update" => Group::Updates,
         "support_card" => Group::About,
