@@ -322,5 +322,35 @@ export function effectivePalette(settings,systemDark){
 }
 export function quality(kind,height,audioFormat,audioBitrate=audioFormat==='mp3'?192:0){return {kind,height:Number(height)||0,audio_format:audioFormat,audio_bitrate:audioBitrate};}
 export function visibleRows(items,page,includeHidden=false){return items.filter(item=>page==='queue'?['queued','downloading','processing','paused'].includes(item.state):['done','failed','canceled'].includes(item.state)&&(includeHidden||item.history_hidden!==true));}
+export function queueGroupRows(rows,items){
+  const groups=new Map();
+  for(const {group} of rows){
+    if(group&&!groups.has(group.id))groups.set(group.id,{
+      id:'group:'+group.id,title:group.title,counts:{active:0,waiting:0,done:0,ended:0},
+    });
+  }
+  if(!groups.size)return rows;
+  for(const item of items){
+    const summary=groups.get(item.group?.id);
+    if(!summary)continue;
+    switch(item.state){
+      case 'downloading':case 'processing':summary.counts.active++;break;
+      case 'queued':case 'paused':summary.counts.waiting++;break;
+      case 'done':summary.counts.done++;break;
+      case 'canceled':case 'failed':summary.counts.ended++;break;
+    }
+  }
+  const display=[];
+  const emitted=new Set();
+  for(const row of rows){
+    const id=row.group?.id;
+    if(id&&!emitted.has(id)){
+      display.push(groups.get(id));
+      emitted.add(id);
+    }
+    display.push(row);
+  }
+  return display;
+}
 export function rowWindow(length,scrollTop,rowHeight=88,viewport=600){const start=Math.max(0,Math.floor(scrollTop/rowHeight)-4);return {start,end:Math.min(length,start+Math.ceil(viewport/rowHeight)+8),top:start*rowHeight,total:length*rowHeight};}
 export function remainingNotice(start,now){return Math.max(0,Math.min(20000,20000-(now-start)));}

@@ -14,7 +14,7 @@ Mantén al día Ajustes → Funciones cuando cambie una función visible. Cada e
 - Vídeo y audio, tres niveles en Simple y once presets de audio en Avanzado. Calidad predeterminada, última calidad opcional y reglas por dominio.
 - Cola e historial persistentes; detalles de cada trabajo con pausa, cancelación o reanudación según su estado. El historial permite buscar por título, grupo, host, tipo, formato o resolución.
 - Desde los detalles de una descarga terminada, puedes abrir un archivo multimedia local verificado, copiar su ruta o seleccionarlo en el Explorador.
-- Varios enlaces y selección de listas con un máximo de 1.000 elementos. El grupo se guarda antes de iniciar sus descargas. Desde Detalles puedes pausar el grupo, reanudar sus tareas pausadas o cancelar las que siguen pendientes.
+- Varios enlaces y selección de listas con un máximo de 1.000 elementos. La cola resume el estado del grupo. Desde Detalles puedes pausarlo, reanudar sus tareas pausadas o cancelar las que siguen pendientes.
 - Recorte por tiempos, nombres personalizados, etiquetas musicales y portada. Subtítulos disponibles dentro de MP4/MKV y capítulos dentro del vídeo. Subtítulos y capítulos quedan desactivados al recortar porque usan los tiempos del vídeo completo.
 - Conversión de un archivo elegido mediante el selector de Windows, conservando el original. Tras cerrar la aplicación hace falta seleccionarlo otra vez para reanudar una conversión.
 - Preferencias, búsqueda de ajustes, seis paletas y recursos EN/ES. El inglés es el idioma inicial.
@@ -40,7 +40,7 @@ Comentarios muestra el diagnóstico y el enlace antes de copiar. Sin acceso al p
 
 ## Pendientes relevantes
 
-Quedan galerías y fotos de perfil, presentaciones, claves de sitios, subtítulos separados, división por capítulos, un resumen de grupos en la cola, el editor de paletas y la instalación de actualizaciones de la app. También falta probar «Abrir archivo» con un reproductor, incorporar la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
+Quedan galerías y fotos de perfil, presentaciones, claves de sitios, subtítulos separados, división por capítulos, el editor de paletas y la instalación de actualizaciones de la app. También falta probar «Abrir archivo» con un reproductor, incorporar la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
 
 La app separa las carpetas de datos y de trabajo. Retira una copia privada registrada cuando verifica la identidad de ambos archivos y confirma que su SHA-256 coincide. Si la verificación o la retirada falla, conserva la copia y muestra un aviso. [Pruebas de limpieza](docs/evidence/M4-LIMPIEZA-COPIAS-PRIVADAS.md).
 

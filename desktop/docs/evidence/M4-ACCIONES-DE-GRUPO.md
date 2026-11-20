@@ -10,4 +10,12 @@ Bloqueé la escritura del respaldo en otra cola sintética. Cancelar el grupo in
 
 En la ventana en español, Escape cerró la confirmación y los tres trabajos permanecieron pausados. Confirmar después canceló los dos trabajos del grupo. La tarea separada siguió pausada. Detalles mostró dos solicitudes y la comprobación del archivo de cola confirmó los tres estados tras cerrar. Release `aa7130a8…494ddf7`. El ensayo usó tareas sintéticas sin archivos de salida.
 
-La cola mantiene el criterio individual de pausa, cancelación y reanudación. Quedan una fila colectiva con resumen y las pruebas con un grupo de descargas activas en la ventana.
+## Resumen en la cola
+
+La cola coloca un resumen antes del primer miembro visible. Cuenta los miembros en curso, pendientes, completados y sin completar. Conserva el orden de las tareas y reutiliza la lista que dibuja solo las filas cercanas a la vista. Cuando ningún miembro permanece en la cola, el resumen deja de aparecer.
+
+En la ventana en español vi «2 por completar · 1 con éxito» al 100 % y al 200 %. Después de cerrar los detalles de la tarea independiente con Escape, Tab enfocó los detalles del primer miembro. Enter abrió el diálogo de ese miembro. El resumen permaneció legible y el archivo de cola conservó su SHA-256 al cerrar. Release `90454708…31d84d`.
+
+Pasaron 125 pruebas de interfaz. Un ensayo del modelo en Node agrupó 5.000 trabajos sintéticos en 101 muestras con una mediana de 0,215 ms y un percentil 95 de 0,544 ms. Ese ensayo mide la preparación de filas. La respuesta bajo descargas activas en la ventana sigue pendiente. Logs `spikes/evidence/m4-group-summary-ui-20261120.log`, `spikes/evidence/m4-group-summary-final-20261120.log` y `spikes/evidence/m4-group-summary-model-20261120.json`.
+
+La batería general después de la consulta de versiones y las acciones y el resumen de grupos terminó sin fallos. Pasaron 378 pruebas de núcleo y motor, 45 de la aplicación, 125 de interfaz y 21 de herramientas. Registro `spikes/evidence/m1-m4-general-regression-20261120.log`.

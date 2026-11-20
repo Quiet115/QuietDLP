@@ -1,5 +1,7 @@
 # M4 · Lista de cierre del motor y la cola
 
+Control 2026-11-20 07:45 Bogotá. La cola muestra un resumen del grupo con sus recuentos. En ventana al 100 % y al 200 % se vieron dos tareas por completar y una completada. Tab y Enter llegaron a Detalles del miembro correspondiente. Queda probar el grupo con descargas activas. [Grupos](evidence/M4-ACCIONES-DE-GRUPO.md).
+
 Control 2026-11-20 07:35 Bogotá. Detalles permite pausar, reanudar los miembros pausados y cancelar un grupo. La prueba de guardado bloqueado conservó las tareas. La ventana confirmó que Escape conserva el grupo y que aceptar cancela solo sus miembros. Quedan el resumen colectivo y el recorrido con descargas activas. [Acciones de grupo](evidence/M4-ACCIONES-DE-GRUPO.md).
 
 Control 2026-11-19 23:13 Bogotá. «Abrir archivo» recibe el ID del trabajo y comprueba que la salida registrada corresponda a un archivo multimedia local. Pasaron la prueba con abridor simulado, la regresión del Explorador y la compilación Windows. Quedan probar con una aplicación multimedia y conectar la Papelera. [Prueba de historial](evidence/M4-MOSTRAR-EN-EXPLORADOR.md).

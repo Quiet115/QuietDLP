@@ -2,7 +2,7 @@ import {createSiteRules} from './site-rules.js';
 import {createGroups,requestGroupControl} from './groups.js';
 import {createFeedback} from './feedback.js';
 import {createAppUpdate} from './app-update.js';
-import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,groupActions,describeSettingsProfile,FEATURES} from './model.js';
+import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,queueGroupRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,groupActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
 import {createConversion} from './conversion.js';
@@ -368,7 +368,7 @@ function renderApp(){feedback.hide();groups.hide();downloadsView?.observer.disco
   renderDownloads(main);
 }
 function renderDownloads(main){
-  const all=visibleRows(items,page,showHiddenHistory),rows=page==='history'?filterHistory(all,historyQuery):all;
+  const all=visibleRows(items,page,showHiddenHistory),rows=page==='history'?filterHistory(all,historyQuery):queueGroupRows(all,items);
   if(page==='history'&&historySearchView){
     const count=t('historySearchCount').replace('{count}',rows.length.toLocaleString(settings.language)).replace('{total}',all.length.toLocaleString(settings.language));
     if(historySearchView.count.textContent!==count)historySearchView.count.textContent=count;
@@ -384,13 +384,41 @@ function renderDownloads(main){
     const active=document.activeElement,focused=active?.closest('article'),focusedId=focused?.dataset.downloadId,focusedAction=active?.dataset.action;
     const window=rowWindow(view.rows.length,main.scrollTop,88,main.clientHeight);spacer.style.height=window.total+'px';slice.style.top=window.top+'px';
     const existing=new Map([...slice.children].map(node=>[node.dataset.downloadId,node]));
-    const wanted=view.rows.slice(window.start,window.end).map(item=>{let node=existing.get(item.id);const before=node&&rowModels.get(node);if(!before||before.state!==item.state||before.title!==item.title||before.message!==item.message||rowActions(before).join()!==rowActions(item).join())return row(item);node.querySelector('[data-role="state"]').textContent=rowState(item);const progress=node.querySelector('progress');if(progress)progress.value=item.progress;rowModels.set(node,item);return node;});
+    const wanted=view.rows.slice(window.start,window.end).map(item=>{
+      const node=existing.get(item.id);
+      const before=node&&rowModels.get(node);
+      if(item.counts){
+        if(!before||before.title!==item.title)return groupQueueRow(item);
+        const status=node.querySelector('[data-role="state"]');
+        const message=groupQueueState(item.counts);
+        if(status.textContent!==message)status.textContent=message;
+        return node;
+      }
+      if(!before||before.state!==item.state||before.title!==item.title||before.message!==item.message||rowActions(before).join()!==rowActions(item).join())return row(item);
+      node.querySelector('[data-role="state"]').textContent=rowState(item);
+      const progress=node.querySelector('progress');
+      if(progress)progress.value=item.progress;
+      rowModels.set(node,item);
+      return node;
+    });
     const keep=new Set(wanted);for(const node of [...slice.children])if(!keep.has(node))node.remove();wanted.forEach((node,index)=>{if(slice.children[index]!==node)slice.insertBefore(node,slice.children[index]??null);});
     if(focusedId&&document.activeElement!==active){const target=wanted.find(node=>node.dataset.downloadId===focusedId);const action=target&&[...target.querySelectorAll('button')].find(node=>node.dataset.action===focusedAction);(action??target?.querySelector('button')??target??main).focus({preventScroll:true});}
   };
   view.observer=new ResizeObserver(view.draw);view.observer.observe(main);downloadsView=view;main.onscroll=view.draw;main.scrollTop=scrollTop;view.draw();
 }
 function empty(title,help){return el('section',{class:'empty'},[el('h2',{text:t(title)}),el('p',{text:t(help)})]);}
+function groupQueueState({active,waiting,done,ended}){
+  return [[active,'queueGroupActive'],[waiting,'queueGroupWaiting'],[done,'queueGroupDone'],[ended,'queueGroupEnded']]
+    .filter(([count])=>count>0).map(([count,key])=>t(key).replace('{count}',count)).join(' · ');
+}
+function groupQueueRow(item){
+  const title=t('queueGroupTitle').replace('{title}',item.title);
+  const article=el('article',{class:'row queue-group-row','data-download-id':item.id,tabindex:'-1'},[
+    el('div',{},[el('h2',{class:'title',text:title,title}),el('p',{'data-role':'state',text:groupQueueState(item.counts)})]),
+  ]);
+  rowModels.set(article,item);
+  return article;
+}
 function rowState(item){return rowStateText(item,t);}
 function row(item){
   const title=el('div',{class:'title',text:item.title,title:item.title});

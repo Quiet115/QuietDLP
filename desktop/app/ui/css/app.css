@@ -27,6 +27,7 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 .profile-actions{flex-wrap:wrap}.profile-actions button{max-width:100%;white-space:normal}
 .settings-group + .settings-group{margin-top:24px}.settings-group h2{font-size:1.05rem;margin:8px 0 0}
 .tabs[role=tablist]{padding:5px 5px 14px}
+.queue-group-row{align-items:center;padding-inline:12px;background:var(--surface)}.queue-group-row h2{font-size:1rem;margin:0}.queue-group-row p[data-role=state]{white-space:normal;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .app-update{max-width:72ch;margin-block:24px;overflow-wrap:anywhere}.app-update button[aria-disabled=true]{cursor:default;opacity:.65}
 .release-notes{line-height:1.5}.release-note-list{list-style:none;padding:0}.release-note-list li{display:flex;gap:.5em;margin:.3em 0}.release-note-list [data-depth="1"]{margin-inline-start:1em}.release-note-list [data-depth="2"]{margin-inline-start:2em}.release-note-list [data-depth="3"]{margin-inline-start:3em}.release-note-marker{flex:none}
 .feature-catalog{list-style:none;margin:0;padding:0;max-width:72ch}.feature-catalog li{padding-block:12px;border-bottom:1px solid var(--line)}.feature-catalog h2{font-size:1rem;margin:0 0 6px}.feature-catalog p{margin:0;line-height:1.5;overflow-wrap:anywhere}

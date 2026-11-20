@@ -133,7 +133,7 @@ test('terminal and pause announcements are emitted once per transition',()=>{con
 test('inspected heights are bounded unique and descending',()=>{assert.deepEqual(availableVideoHeights({media:{heights:[720,1080,720,0,-1,Infinity,'2160',999999]}}),[1080,720]);assert.deepEqual(availableVideoHeights(null),[]);});
 test('editing the link cannot reuse an old inspection result',()=>{const inspected={url:'https://example.test/one',info:{media:{title:'One'}}};assert.equal(currentInspection(inspected,' https://example.test/one '),inspected.info);assert.equal(currentInspection(inspected,'https://example.test/two'),null);assert.equal(currentInspection(null,''),null);});
 test('backend error keys are understandable in both languages',()=>{const {friendlyKeys}=JSON.parse(readFileSync(new URL('../../../spec/vectors/errors.json',import.meta.url),'utf8'));for(const key of friendlyKeys){assert.ok(languages.en[key]);assert.ok(languages.es[key]);}});
-import {languages,REGISTRY,FEATURES,defaults,searchSettings,settingsGroups,settingsRegistry,settingsTabDestination,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,palettes,describeSettingsProfile} from '../../ui/js/model.js';
+import {languages,REGISTRY,FEATURES,defaults,searchSettings,settingsGroups,settingsRegistry,settingsTabDestination,effectivePalette,quality,rowWindow,remainingNotice,visibleRows,queueGroupRows,palettes,describeSettingsProfile} from '../../ui/js/model.js';
 test('every visible resource key exists in both languages',()=>{assert.deepEqual(Object.keys(languages.en).sort(),Object.keys(languages.es).sort());});
 test('each feature has a unique title and a brief description in both languages',()=>{
   for(const resources of Object.values(languages)){
@@ -246,6 +246,19 @@ test('theme follows validated system pair',()=>{assert.equal(effectivePalette({.
 test('frontend fallback defaults match the persisted settings contract',()=>{const fixture=JSON.parse(readFileSync(new URL('../../../spec/vectors/settings.json',import.meta.url),'utf8'));assert.deepEqual(defaults,fixture.defaults);});
 test('root notice never restarts from a render or passes twenty seconds',()=>{assert.equal(remainingNotice(100,7100),13000);assert.equal(remainingNotice(100,30000),0);});
 test('large histories render only the visible window',()=>{const view=rowWindow(5000,88000);assert.equal(view.start,996);assert.ok(view.end-view.start<30);assert.equal(view.total,440000);});
+test('a queue group summary counts its members once without reordering any tasks',()=>{
+  const group={id:'trip',title:'Synthetic trip'};
+  const other={id:'finished',title:'Already finished'};
+  const paused={id:'one',state:'paused',group},loose={id:'loose',state:'queued'};
+  const downloading={id:'two',state:'downloading',group};
+  const items=[paused,loose,downloading,{id:'three',state:'done',group},{id:'four',state:'canceled',group},{id:'five',state:'done',group:other}];
+  const rows=queueGroupRows(visibleRows(items,'queue'),items);
+  assert.deepEqual(rows.map(row=>row.id),['group:trip','one','loose','two']);
+  assert.deepEqual(rows[0].counts,{active:1,waiting:1,done:1,ended:1});
+  assert.equal(rows[0].title,'Synthetic trip');
+  assert.equal(rows[1],paused);
+  assert.deepEqual(queueGroupRows([loose],items),[loose]);
+});
 test('typed quality retains audio format and chosen height',()=>{assert.deepEqual(quality('audio',720,'mp3'),{kind:'audio',height:720,audio_format:'mp3',audio_bitrate:192});});
 test('queue and history presentation are separate',()=>{const items=[{state:'queued'},{state:'done'},{state:'paused'},{state:'failed'}];assert.equal(visibleRows(items,'queue').length,2);assert.equal(visibleRows(items,'history').length,2);});
 test('all theme body colors exceed seven to one contrast',()=>{const lum=hex=>{const c=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};for(const p of Object.values(palettes)){const a=lum(p.text),b=lum(p.surface);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=7);}});
