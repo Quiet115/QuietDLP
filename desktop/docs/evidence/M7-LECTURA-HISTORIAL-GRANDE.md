@@ -21,3 +21,7 @@ Usé esa respuesta en el modelo de búsqueda de la interfaz. «video sintetico 5
 En la ventana del release `3327c6b0…f9ec086`, Historial mostró 5.000 de 5.000 tareas. «video sintetico 5000» dejó una sola coincidencia. Limpiar búsqueda recuperó las 5.000. Al arrastrar la barra hasta abajo, el árbol de accesibilidad mostró nueve filas, de la 4992 a la 5000. Abrí Detalles sobre la última, comprobé el título y cerré el diálogo. El historial quedó al final de la lista. La app cerró con código cero, con el mismo SHA-256 de cola y ajustes que antes de abrirla.
 
 Windows informó de su primer bucle de mensajes inactivo a los 72 ms en ese arranque. La medición hasta que WebView2 queda usable sigue pendiente. Queda repetir las cinco descargas con la ventana activa y medir CPU, memoria y respuesta. La muestra previa de reposo está en la ficha de instalación. [M2 · Instalación real](M2-INSTALACION-REAL.md).
+
+## Regresión del historial, 2026-11-20
+
+En la ventana del release `79e744bf…118326` volví a verificar el recuento de 5.000 entradas, el desplazamiento hasta abajo y Detalles de «Vídeo sintético 5000». Cerró con código cero y la copia de cola conservó el mismo SHA-256 que su fuente. Windows registró el primer bucle de mensajes inactivo a los 55,5 ms. Al consultar los descendientes de la aplicación, CIM denegó el acceso. La muestra de CPU y memoria de este release y la medición hasta una ventana usable siguen pendientes.

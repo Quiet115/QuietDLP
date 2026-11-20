@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 09:21 Bogotá. M7 repitió Historial con 5.000 filas y Detalles de la última. La consulta de procesos de WebView2 quedó bloqueada. M8 cotejó las tres copias de la DLL y las 45 entradas de Tauri. M9 verificó el instalador previo y el bloqueo de publicación con ocho hitos abiertos. [Historial](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md). [Revisión](docs/evidence/M8-AVISOS-WINDOWS.md). [Instalador](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+
 - Control 09:17 Bogotá. M5 corrige la cola comprimida al 200 % en la ventana mínima de 800 × 560. Pasaron el cambio de tipo, Tab y Enter hasta Detalles en Avanzado, y búsqueda del historial en Simple. En M6 verifiqué Obsidian, Paper y el seguimiento del tema de Windows en la copia aislada. [Tamaño y zoom](docs/evidence/M5-TEXTO-Y-ZOOM.md). [Apariencia](docs/M6-ESTANDAR-COMUN.md).
 
 - Control 09:09 Bogotá. M4 mostró dos trabajos activos al aceptar un grupo local, pero los motores pasaron a reintento sin transferir datos. El diagnóstico HTTP devolvió `EACCES`. Queda repetir el recorrido sobre transferencias activas. La batería general anterior pasó 569 pruebas. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md).

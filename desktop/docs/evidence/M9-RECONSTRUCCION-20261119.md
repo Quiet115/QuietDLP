@@ -19,3 +19,5 @@ El plugin oficial de actualización 2.14.1 probó este mismo instalador con una 
 Evidencias locales `spikes/evidence/m9-rebuild-20261119-1550.log` y `spikes/evidence/m9-rebuild-20261119-1550-proof.json`.
 
 2026-11-20. Repetí el ensayo sobre el mismo paquete. Coinciden los 108.956.011 bytes y el SHA-256. Pasaron diez pruebas de integridad, etiqueta y conservación de datos en la receta de retirada. El caso de ensayo usa nueve criterios sin marcar para comprobar el bloqueo. El estado del proyecto registra M3 cerrado. El resultado volvió a indicar `published: false`, `readyForPublication: false` y `--latest=false`. Log `spikes/evidence/m9-dry-run-20261120.json`. Quedan el ciclo real y la comprobación desde un entorno limpio.
+
+Repetí la planificación con el estado real de los hitos. Los ocho abiertos siguen bloqueando la publicación y M3 queda fuera de esa lista. El verificador volvió a cotejar el mismo instalador con su registro de la revisión `eb72d37`. El ejecutable de prueba de M5 se compiló por separado. Registro `spikes/evidence/m9-current-milestones-20261120.json`.
