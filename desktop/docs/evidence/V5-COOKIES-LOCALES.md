@@ -21,9 +21,17 @@ Veredicto del camino 1: sirve para la entrada Netscape hacia la versión fijada 
 | --- | --- |
 | cookies.txt → yt-dlp | Comprobado aquí, con límites locales descritos. |
 | Almacén DPAPI por usuario, ámbito, recuperación/fallo y UI de importación | Comprobado antes en M4-ALMACEN-SESIONES y M4-IMPORTACION-SESIONES; no repetido aquí. |
-| Ventana de sesión de la app y lectura de sus cookies | Sin comprobar; falta fixture WebView aislado y mecanismo de lectura. |
+| Ventana de sesión y lectura de sus cookies | Comprobada con una página HTTPS sintética en un perfil WebView2 nuevo y el lector nativo. Falta una sesión remota autorizada y su integración. |
 | Lectura desde Firefox/Chromium de prueba | Sin comprobar; requiere perfiles explícitamente creados para la prueba, nunca los reales. |
 | Descifrado desde otro usuario de Windows | Sin ejecutar; no crear ni usar otra cuenta. Mantener documentada la garantía de ámbito del sistema sin presentarla como prueba cruzada realizada. |
 | HTTPS/Secure, subdominios, expiración durante descarga, gallery-dl y sitios remotos | Sin comprobar en este ensayo. |
 
 Evidencias ignoradas: v5-cookies-local.json, v5-cookies-local-cleanup.json, v5-cookies-local-build.log, v5-cookies-local-run.log y los dos logs de fallos iniciales. Datos aislados test-data/s5-cookies-local-ABqJWg. No se repitió check.ps1: solo código desechable y documentación, producto intacto. Sin cuentas, cookies reales, firmas ni publicación.
+
+## Lectura nativa de WebView2 · 2026-11-20
+
+Un ejecutable de ensayo abrió una ventana Tauri con una carpeta WebView2 nueva. El protocolo de prueba presentó una página sintética como HTTPS bajo `qdlpfixture.localhost`. La página escribió una cookie Secure, limitada a `/private`. No hubo peticiones a internet.
+
+`cookies_for_url`, invocado fuera del hilo de la ventana, encontró la cookie escrita por el JavaScript de la página. La consulta para `/public` y para otro origen devolvió cero coincidencias. También quedó vacía para una URL HTTP de otro origen. El proceso salió con código cero. Los resultados guardan valores booleanos. Registros `spikes/evidence/m1-v5-webview-20261120.json` y `spikes/evidence/m1-v5-webview-fixture-20261120.log`.
+
+El ensayo demuestra lectura de una cookie de la propia ventana y su ámbito en el lector de WebView2. Quedan el inicio de sesión remoto, Chromium con perfil de prueba separado y la entrega al motor con garantías de ámbito. La app de producción no incorpora el ejecutable de ensayo.
