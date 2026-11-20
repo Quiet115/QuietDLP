@@ -98,7 +98,10 @@ impl Profile {
             if values.get(key).and_then(Value::as_str).is_some_and(|id| {
                 matches!(id, "system" | "wallpaper")
                     || custom.as_ref().is_some_and(|decoded| {
-                        decoded.palettes.iter().any(|palette| palette.id == id)
+                        decoded.palettes.iter().any(|palette| {
+                            palette.id == id
+                                && !palette.desktop().is_some_and(|palette| palette.fits(key))
+                        })
                     })
             }) {
                 values.remove(key);

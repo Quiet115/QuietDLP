@@ -31,3 +31,13 @@ El diálogo de prueba mostró «1 entradas». Cambié ambos idiomas para mostrar
 Un perfil sintético con el valor `wallpaper` y una paleta personal reproducía el error `profile_import_invalid`. La importación reconoce esas selecciones y usa la paleta predeterminada de QuietDLP. Conserva la definición de la paleta personal en los ajustes portables. Si sustituye una selección, avisa en la vista previa.
 
 La regresión confirmó la sustitución de dos selecciones, la conservación de la paleta clara compatible y el guardado del idioma y el límite de descargas. El caso de un límite inválido sigue rechazado. Pasaron 548 pruebas, formato, Clippy, compilación e inspección PE. Queda repetir el perfil Android sintético en la ventana. Logs `spikes/evidence/m6-android-palette-red-20261119.log` y `spikes/evidence/m6-android-palette-check-20261119.log`.
+
+## Paletas personales en Windows · 2026-11-20
+
+QuietDLP muestra las paletas personales importadas en los selectores de Apariencia. El núcleo comprueba que un mismo color de texto alcance contraste de 4,5 a 1 tanto en el fondo como en la superficie. Si hace falta, ajusta el acento hacia el color del texto para los enlaces y el foco. Las definiciones originales se conservan en el perfil. Si una selección no puede mostrarse o pertenece al modo incorrecto, la vista previa avisa y la app usa la paleta predeterminada de ese modo.
+
+En la ventana aislada en español, importé tres paletas sintéticas. QuietDLP aplicó Día de prueba y sustituyó la selección oscura incompatible por Obsidian. En Apariencia elegí Noche de prueba para el modo oscuro y activé el seguimiento del tema de Windows. La ventana aplicó esa paleta y la mantuvo al reabrir. Exporté las tres definiciones y cotejé los identificadores elegidos y los bytes del archivo original.
+
+En una segunda carpeta de datos limpia, la revisión apareció en inglés. Confirmé la importación de la exportación anterior. Se restauraron el español, las dos paletas del sistema y la selección manual. El archivo importado conservó su SHA-256. La segunda copia cerró con código cero, sin crear historial ni seguidos.
+
+La prueba que cargaba las paletas personales falló antes del cambio. Pasaron 380 pruebas de núcleo y motor, 47 nativas, 126 de interfaz y 21 de herramientas. Compilación e inspección PE correctas. SHA-256 del release `91046b3ebfddde5996af5659e04f070a24e73d43f8e40d80bfbdaf58ec46393e`. Registros `spikes/evidence/m6-personal-palettes-red-20261120.log`, `spikes/evidence/m6-personal-palettes-full-20261120.log`, `spikes/evidence/m6-personal-palettes-window-20261120.json` y `spikes/evidence/m6-personal-palettes-roundtrip-20261120.json`. Quedan el editor de paletas, la prueba desde un instalador limpio y la restauración de historial y seguidos.

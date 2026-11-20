@@ -275,3 +275,36 @@ fn every_portable_key_has_a_section_and_machine_keys_have_none() {
 fn contract_vectors() -> serde_json::Value {
     serde_json::from_str(include_str!("../../../spec/vectors/module-contracts.json")).unwrap()
 }
+#[test]
+fn imported_personal_palettes_keep_compatible_selections_and_reopen() {
+    use qdlp_core::settings::Settings;
+    let custom = r#"[
+        {"id":"fixture-night","name":"My night","bg":1052688,"surface":2105376,"accent":2171169,"accent2":6579300},
+        {"id":"fixture-light","name":"My day","bg":16316664,"surface":16777215,"accent":65793,"accent2":256},
+        {"id":"fixture-mixed","name":"Mixed","bg":0,"surface":16777215,"accent":65793,"accent2":256}
+    ]"#;
+    let profile = qdlp_core::profile::Profile::check(
+        &serde_json::json!({"app":"QuietDLP","format":1,"settings":{
+            "custom_palettes":custom,"palette":"fixture-mixed",
+            "palette_dark":"fixture-night","palette_light":"fixture-light","follow_system_mode":true
+        }})
+        .to_string(),
+    )
+    .unwrap();
+    let (applied, fallback_count) = profile.prepare_settings(&Settings::default()).unwrap();
+    assert_eq!(fallback_count, 1);
+    assert_eq!(applied.values()["palette"], "obsidian");
+    assert_eq!(applied.values()["palette_dark"], "fixture-night");
+    assert_eq!(applied.values()["palette_light"], "fixture-light");
+    assert_eq!(applied.values()["custom_palettes"], custom);
+    let manual = applied
+        .updated(&serde_json::json!({"palette":"fixture-night"}))
+        .unwrap();
+    assert!(
+        manual
+            .updated(&serde_json::json!({"palette_light":"fixture-night"}))
+            .is_err()
+    );
+    let reloaded: Settings = serde_json::from_value(serde_json::to_value(manual).unwrap()).unwrap();
+    assert_eq!(reloaded.values()["palette"], "fixture-night");
+}

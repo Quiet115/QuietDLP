@@ -76,6 +76,31 @@ fn valid(key: &str, value: &Value) -> bool {
         _ => false,
     }
 }
+
+fn valid_with_palettes(key: &str, value: &Value, settings: &Map<String, Value>) -> bool {
+    valid(key, value)
+        || (matches!(key, "palette" | "palette_dark" | "palette_light")
+            && value.as_str().is_some_and(|id| {
+                custom_desktop_palettes(settings)
+                    .into_iter()
+                    .any(|palette| palette.id == id && palette.fits(key))
+            }))
+}
+
+fn custom_desktop_palettes(settings: &Map<String, Value>) -> Vec<crate::palettes::DesktopPalette> {
+    settings
+        .get("custom_palettes")
+        .and_then(Value::as_str)
+        .and_then(|text| crate::palettes::decode_custom(text).ok())
+        .map(|decoded| {
+            decoded
+                .palettes
+                .iter()
+                .filter_map(|palette| palette.desktop())
+                .collect()
+        })
+        .unwrap_or_default()
+}
 impl Default for Settings {
     fn default() -> Self {
         Self(defaults())
@@ -225,22 +250,32 @@ impl Settings {
         let Value::Object(mut values) = value else {
             return Err(InvalidSettings);
         };
-        for (key, default) in defaults() {
-            let value = values.entry(key.clone()).or_insert(default);
-            if !valid(&key, value) {
-                return Err(InvalidSettings);
-            }
+        let defaults = defaults();
+        for (key, value) in &defaults {
+            values.entry(key.clone()).or_insert_with(|| value.clone());
+        }
+        if defaults
+            .keys()
+            .any(|key| !valid_with_palettes(key, &values[key], &values))
+        {
+            return Err(InvalidSettings);
         }
         Ok(Self(values))
     }
     pub fn updated(&self, changes: &Value) -> Result<Self, InvalidSettings> {
         let changes = changes.as_object().ok_or(InvalidSettings)?;
-        if changes.iter().any(|(key, value)| !valid(key, value)) {
-            return Err(InvalidSettings);
-        }
         let mut next = self.0.clone();
         next.extend(changes.clone());
+        if changes
+            .iter()
+            .any(|(key, value)| !valid_with_palettes(key, value, &next))
+        {
+            return Err(InvalidSettings);
+        }
         Ok(Self(next))
+    }
+    pub fn custom_desktop_palettes(&self) -> Vec<crate::palettes::DesktopPalette> {
+        custom_desktop_palettes(&self.0)
     }
     pub fn max_parallel(&self) -> usize {
         self.0["max_parallel"]

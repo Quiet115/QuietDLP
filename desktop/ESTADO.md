@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 11:42 Bogotá. M6 importó, aplicó, reabrió, exportó y restauró paletas personales en dos carpetas de datos de prueba. La revisión apareció en español e inglés. Pasaron 574 pruebas, Clippy, release e inspección PE. Queda el editor y la prueba de instalación limpia. [Perfil y paletas](docs/evidence/M6-EXPORTAR-PERFIL.md).
+
 - Control 11:28 Bogotá. M7 actualizó la matriz con la búsqueda de Ajustes verificada en ambos idiomas. De 22 funciones obligatorias de Android aplicables, una está verificada, 16 son parciales y cinco están pendientes de incorporar a la app. [Paridad](docs/evidence/M7-PARIDAD.md).
 
 - Control 11:20 Bogotá. V5 verificó la lectura nativa de una cookie escrita por una página sintética HTTPS, en un WebView2 con perfil nuevo. El lector dejó fuera otra ruta y otro origen. Queda probar el ámbito de la entrega al motor. [Sesiones de prueba](docs/evidence/V5-COOKIES-LOCALES.md).
@@ -313,7 +315,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
 | M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, el buscador de Ajustes, el historial de 5.000 filas y el tamaño mínimo con zoom al 200 %. Quedan los recorridos completos de ambos modos, Narrator, alto contraste y escalado de Windows. |
-| M6 | Parcial. Exportación, cancelación e importación de ajustes y catálogo de Funciones probados en ventana. Quedan restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
+| M6 | Parcial. Perfil de ajustes y paletas personales importadas probados en ventana, incluido el recorrido de ida y vuelta. Quedan el editor, restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
 | M7 | Parcial. Cinco descargas concurrentes con el motor real y recorrido de 5.000 filas en ventana. Quedan la prueba de concurrencia con la ventana activa, las medidas de rendimiento, caos, paridad y Narrator. |
 | M8 | Parcial. Requisitos base cotejados y revisión inicial de comandos Tauri. Quedan la revisión final de seguridad, el cotejo de los avisos con la candidata y las notas de versión. |
 | M9 | Abierto: script reproducible, instalar/actualizar/desinstalar aislado y ensayo de firma/publicación sin publicar. |

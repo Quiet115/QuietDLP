@@ -148,10 +148,10 @@ mod tests {
         .unwrap();
         let pending = PendingImports::default();
         let review = pending.review(profile, &current).unwrap();
-        assert_eq!(review.palette_fallbacks, 2);
+        assert_eq!(review.palette_fallbacks, 1);
         let applied = pending.apply(&review.token, &current, |_| Ok(())).unwrap();
         assert_eq!(applied.values()["palette"], "obsidian");
-        assert_eq!(applied.values()["palette_dark"], "obsidian");
+        assert_eq!(applied.values()["palette_dark"], "c1731000000000");
         assert_eq!(applied.values()["palette_light"], "sky");
         assert_eq!(applied.values()["custom_palettes"], custom);
         assert_eq!(applied.values()["language"], "es");

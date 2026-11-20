@@ -9,6 +9,7 @@ import {videoHeightForChoices} from '../../ui/js/model.js';
 import {trimRequest} from '../../ui/js/model.js';
 import {processingRequest} from '../../ui/js/model.js';
 import {rowStateText,createFollowSummary} from '../../ui/js/model.js';
+import {paletteCatalog} from '../../ui/js/model.js';
 
 test('followed new markers remain visible in queue and history status without losing progress or hidden state',()=>{
   for(const strings of Object.values(languages)){
@@ -243,6 +244,15 @@ test('profile review describes changed settings and counts other content without
   }
 });
 test('theme follows validated system pair',()=>{assert.equal(effectivePalette({...defaults,follow_system_mode:true},true),'obsidian');assert.equal(effectivePalette({...defaults,follow_system_mode:true},false),'paper');assert.equal(effectivePalette({...defaults,follow_system_mode:true,palette_dark:'paper'},true),'obsidian');});
+test('personal palettes apply manually or with matching system mode',()=>{
+  const catalog=paletteCatalog([{id:'night',name:'My night',dark:true},{id:'day',name:'My day',dark:false}]);
+  assert.equal(effectivePalette({...defaults,palette:'night'},false,catalog),'night');
+  const following={...defaults,follow_system_mode:true,palette_dark:'night',palette_light:'day'};
+  assert.equal(effectivePalette(following,true,catalog),'night');
+  assert.equal(effectivePalette(following,false,catalog),'day');
+  assert.equal(effectivePalette({...following,palette_light:'night'},false,catalog),'paper');
+  assert.equal(effectivePalette({...defaults,palette:'toString'},false,catalog),'obsidian');
+});
 test('frontend fallback defaults match the persisted settings contract',()=>{const fixture=JSON.parse(readFileSync(new URL('../../../spec/vectors/settings.json',import.meta.url),'utf8'));assert.deepEqual(defaults,fixture.defaults);});
 test('root notice never restarts from a render or passes twenty seconds',()=>{assert.equal(remainingNotice(100,7100),13000);assert.equal(remainingNotice(100,30000),0);});
 test('large histories render only the visible window',()=>{const view=rowWindow(5000,88000);assert.equal(view.start,996);assert.ok(view.end-view.start<30);assert.equal(view.total,440000);});

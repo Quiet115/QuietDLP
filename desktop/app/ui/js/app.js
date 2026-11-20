@@ -2,7 +2,7 @@ import {createSiteRules} from './site-rules.js';
 import {createGroups,requestGroupControl} from './groups.js';
 import {createFeedback} from './feedback.js';
 import {createAppUpdate} from './app-update.js';
-import {languages,defaults,palettes,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,queueGroupRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,groupActions,describeSettingsProfile,FEATURES} from './model.js';
+import {languages,defaults,paletteCatalog,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,queueGroupRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,groupActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
 import {createConversion} from './conversion.js';
@@ -27,6 +27,7 @@ let probeBusy=false,inspection=null,modeMenu=[],siteRules=[],sessionInfo={cookie
 let trimEnabled=false,trimStart='0:00',trimEnd='';
 let coverEnabled=false,musicTags=false;
 let subtitleMode='off',subtitleCodes=[],embedChapters=false;
+let availablePalettes=paletteCatalog();
 let filenameEnabled=false,filenamePattern='{title}',filenamePresets=[],filenamePreview=null;
 let downloadsView=null,queueSequence=-1,refreshingQueue=false;
 let historyQuery='',historySearchView=null,showHiddenHistory=false;
@@ -165,6 +166,7 @@ async function importSettingsProfile(controlId){
     const applied=await action('confirm_settings_profile',{token:preview.token});
     if(applied){
       settings={...defaults,...applied.settings};
+      availablePalettes=paletteCatalog(applied.customPalettes??[]);
       siteRules=applied.siteRules;
       applyQualityDefaults();
       render();
@@ -197,7 +199,7 @@ const shutdown=createShutdown({el,button:(...args)=>button(...args),t,
 function el(tag,attributes={},children=[]){const node=document.createElement(tag);for(const [key,value]of Object.entries(attributes)){if(key==='text')node.textContent=value;else if(key.startsWith('on'))node.addEventListener(key.slice(2),value);else if(key==='checked'||key==='disabled')node[key]=Boolean(value);else node.setAttribute(key,value);}for(const child of children)node.append(child);return node;}
 const button=(text,onClick,attributes={})=>el('button',{type:'button',text,onclick:onClick,...attributes});
 async function action(command,args={},keepStatus=false){try{if(!invoke)throw Error('unimplemented');const result=await invokeWithLocalAddressConsent(command,args);if(!keepStatus)status.textContent='';return result;}catch(error){const raw=String(error);status.textContent=t(raw in languages.en?raw:'unknownError');return undefined;}}
-function theme(){const palette=palettes[effectivePalette(settings,matchMedia('(prefers-color-scheme:dark)').matches)];for(const key of ['bg','surface','accent','text','onAccent'])document.documentElement.style.setProperty(key==='onAccent'?'--on-accent':'--'+key,palette[key]);document.documentElement.style.colorScheme=palette.dark?'dark':'light';document.documentElement.lang=settings.language;}
+function theme(){const palette=availablePalettes[effectivePalette(settings,matchMedia('(prefers-color-scheme:dark)').matches,availablePalettes)];for(const key of ['bg','surface','accent','text','onAccent'])document.documentElement.style.setProperty(key==='onAccent'?'--on-accent':'--'+key,palette[key]);document.documentElement.style.colorScheme=palette.dark?'dark':'light';document.documentElement.lang=settings.language;}
 function label(key,control){const id='control-'+key;control.id=id;return el('label',{},[el('span',{text:t(key),class:'muted'}),control]);}
 function select(values,current,onChange){const node=el('select',{onchange:event=>onChange(event.target.value)});for(const [value,text]of values){const option=el('option',{value,text});option.selected=value===String(current);node.append(option);}return node;}
 async function persist(key,value){const result=await action('save_settings',{values:{[key]:value}});if(result!==undefined){settings[key]=value;render();status.textContent=t('settingsSaved');}}
@@ -574,8 +576,8 @@ function renderSetting(target,item){
   }else{
     const options=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)])
       :item.kind==='language'?[['en','English'],['es','Español']]
-      :Object.entries(palettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true)
-        .map(([id])=>[id,id[0].toUpperCase()+id.slice(1)]);
+      :Object.entries(availablePalettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true)
+        .map(([id,palette])=>[id,palette.name??id[0].toUpperCase()+id.slice(1)]);
     control=select(options,value,save);
   }
   control.id='setting-'+item.id;
@@ -655,6 +657,7 @@ if(invoke){
     else{
       if(engineUpdateEvents===initialSequence)engineUpdate=initial.engineUpdate;
       settings={...defaults,...initial.settings};
+      availablePalettes=paletteCatalog(initial.customPalettes??[]);
       audioMenu=audioOptionsView(initial.audioChoices);
       filenamePresets=initial.filenamePresets??[];
       modeMenu=downloadModesView(initial.downloadModes);

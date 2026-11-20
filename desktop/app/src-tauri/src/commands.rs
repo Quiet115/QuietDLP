@@ -507,7 +507,7 @@ fn snapshot_payload(state: &Services) -> Result<serde_json::Value, String> {
     let sessions = state.sessions.metadata().map_err(failure)?;
     let engine_update = state.follow_worker.engine_update_status();
     Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"following":following,"sessions":sessions,"engineUpdate":engine_update,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()||state.sessions.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"customPalettes":settings.custom_desktop_palettes(),"following":following,"sessions":sessions,"engineUpdate":engine_update,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()||state.sessions.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -1190,6 +1190,8 @@ pub struct AppliedSettingsProfile {
     settings: Settings,
     #[serde(rename = "siteRules")]
     site_rules: Vec<qdlp_core::selection::SiteRule>,
+    #[serde(rename = "customPalettes")]
+    custom_palettes: Vec<qdlp_core::palettes::DesktopPalette>,
 }
 
 #[tauri::command]
@@ -1219,6 +1221,7 @@ pub fn confirm_settings_profile(
     Ok(AppliedSettingsProfile {
         settings: current.clone(),
         site_rules,
+        custom_palettes: current.custom_desktop_palettes(),
     })
 }
 

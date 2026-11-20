@@ -93,6 +93,28 @@ fn kotlin_custom_dark_mode_names_and_suggestions() {
     }
     assert_eq!(suggest(true, 900, -50, 500).len(), 4);
 }
+
+#[test]
+fn desktop_adjusts_a_low_contrast_accent_and_rejects_unreadable_surfaces() {
+    let source = from_colors(
+        "night", "Night", 0xff101010, 0xff202020, 0xff212121, 0xff444444,
+    );
+    let style = source.desktop().unwrap();
+    let color = |value: &str| u32::from_str_radix(&value[1..], 16).unwrap();
+    assert_eq!(style.bg, "#101010");
+    assert_eq!(style.surface, "#202020");
+    assert_ne!(style.accent, "#212121");
+    for background in [&style.bg, &style.surface] {
+        assert!(contrast(color(&style.text), color(background)) >= 4.5);
+        assert!(contrast(color(&style.accent), color(background)) >= 4.5);
+    }
+    assert!(contrast(color(&style.on_accent), color(&style.accent)) >= 4.5);
+    assert!(
+        from_colors("mixed", "Mixed", 0, 0xffffffff, 0xff005050, 0)
+            .desktop()
+            .is_none()
+    );
+}
 #[test]
 fn kotlin_custom_round_trip_legacy_and_explicit_limits() {
     let a = from_colors("c1", "Sea", 0xff0a1a2a, 0xff12263a, 0xff4fd1c5, 0xff8f9bff);

@@ -189,6 +189,62 @@ pub fn scheme(p: &Palette) -> Scheme {
         outline_variant: mix(p.surface, on_surface, 0.14),
     }
 }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopPalette {
+    pub id: String,
+    pub name: String,
+    pub dark: bool,
+    pub bg: String,
+    pub surface: String,
+    pub accent: String,
+    pub text: String,
+    pub on_accent: String,
+}
+
+impl DesktopPalette {
+    pub fn fits(&self, key: &str) -> bool {
+        match key {
+            "palette" => true,
+            "palette_dark" => self.dark,
+            "palette_light" => !self.dark,
+            _ => false,
+        }
+    }
+}
+
+impl Palette {
+    pub fn desktop(&self) -> Option<DesktopPalette> {
+        // The desktop uses one foreground across its canvas, controls and dialogs.
+        let contrast_on_both =
+            |color| contrast(color, self.background).min(contrast(color, self.surface));
+        let preferred = best_text(self.surface);
+        let text = if contrast_on_both(preferred) >= 4.5 {
+            preferred
+        } else {
+            [0xff000000, 0xffffffff]
+                .into_iter()
+                .find(|&color| contrast_on_both(color) >= 4.5)?
+        };
+        // The accent also serves as link text and the focus outline.
+        let accent = (0..16)
+            .map(|step| mix(self.accent, text, f64::from(step) / 16.0))
+            .find(|&color| contrast_on_both(color) >= 4.5)
+            .unwrap_or(text);
+        let css = |color| format!("#{:06x}", color & 0x00ffffff);
+        Some(DesktopPalette {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            dark: luminance(text) > 0.5,
+            bg: css(self.background),
+            surface: css(self.surface),
+            accent: css(accent),
+            text: css(text),
+            on_accent: css(on_color(accent)),
+        })
+    }
+}
 pub fn hsv(h: f64, s: f64, v: f64) -> u32 {
     let h = if h.is_finite() {
         h.rem_euclid(360.)

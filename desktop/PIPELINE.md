@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 11:42 Bogotá. M6 verificó las paletas personales importadas, su selección para claro y oscuro, la reapertura y el recorrido de perfil en español e inglés. Pasaron 574 pruebas. [Perfil y paletas](docs/evidence/M6-EXPORTAR-PERFIL.md).
+
 Control 11:28 Bogotá. M7 actualizó la paridad de Android. El buscador de Ajustes queda verificado. Se registran 16 funciones parciales y cinco pendientes de incorporar. [Paridad](docs/evidence/M7-PARIDAD.md).
 
 Control 11:20 Bogotá. V5 completó el ensayo de lectura de cookies de una ventana WebView2 con datos sintéticos. Encontró la cookie de la URL prevista y la excluyó de otra ruta y otro origen. [Sesiones de prueba](docs/evidence/V5-COOKIES-LOCALES.md).

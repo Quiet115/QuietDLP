@@ -316,11 +316,14 @@ export function describeSettingsProfile(preview,t){
   }
   return {title:'profileReview',help:hasChanges?'profileReviewHelp':'profileNoChanges',details,confirm:hasChanges?'profileImportSettings':null};
 }
-export function effectivePalette(settings,systemDark){
+export function paletteCatalog(custom=[]){
+  return {...palettes,...Object.fromEntries(custom.map(palette=>[palette.id,palette]))};
+}
+export function effectivePalette(settings,systemDark,catalog=palettes){
   const fallback=systemDark?'obsidian':'paper';
-  if(!settings.follow_system_mode)return palettes[settings.palette]?settings.palette:'obsidian';
+  if(!settings.follow_system_mode)return Object.hasOwn(catalog,settings.palette)?settings.palette:'obsidian';
   const id=systemDark?settings.palette_dark:settings.palette_light;
-  return palettes[id]?.dark===systemDark?id:fallback;
+  return Object.hasOwn(catalog,id)&&catalog[id].dark===systemDark?id:fallback;
 }
 export function quality(kind,height,audioFormat,audioBitrate=audioFormat==='mp3'?192:0){return {kind,height:Number(height)||0,audio_format:audioFormat,audio_bitrate:audioBitrate};}
 export function visibleRows(items,page,includeHidden=false){return items.filter(item=>page==='queue'?['queued','downloading','processing','paused'].includes(item.state):['done','failed','canceled'].includes(item.state)&&(includeHidden||item.history_hidden!==true));}
