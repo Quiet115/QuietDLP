@@ -73,3 +73,47 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
   .row>div:first-child{align-self:start}
 }
 .follow-removal{margin-top:20px;padding:16px;border:1px solid var(--accent);border-radius:8px}.follow-removal h3{font-size:1.05rem;margin:0 0 12px}
+
+@property --update-ring-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 360deg;
+}
+@keyframes update-ring-countdown {
+  from { --update-ring-angle: 360deg }
+  to { --update-ring-angle: 0deg }
+}
+#update-notice { flex: none }
+.update-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.update-notice-message,.update-notice-actions { display: flex; align-items: center; gap: 10px }
+.update-notice-message p { margin: 0; font-weight: 600 }
+.update-notice-actions { flex-wrap: wrap }
+.update-notice-actions button { min-height: 48px }
+.update-notice-ring {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--update-ring-angle), var(--line) 0);
+  mask-image: radial-gradient(circle, transparent 55%, black 58%);
+  animation: update-ring-countdown 20s linear both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .update-notice-ring { animation: update-ring-countdown 20s steps(20,end) both!important }
+}
+@media (forced-colors: active) {
+  .update-notice-ring {
+    forced-color-adjust: none;
+    background: conic-gradient(Highlight var(--update-ring-angle), CanvasText 0);
+  }
+}

@@ -489,6 +489,7 @@ pub fn ack_incoming(
 #[tauri::command]
 pub fn snapshot(
     window: tauri::WebviewWindow,
+    startup: tauri::State<'_, crate::startup::Startup>,
     state: tauri::State<'_, Application>,
 ) -> Result<serde_json::Value, String> {
     crate::access::require_main(&window)?;
@@ -496,7 +497,9 @@ pub fn snapshot(
         Ok(services) => services,
         Err(key) => return Ok(serde_json::json!({"startupError":key})),
     };
-    snapshot_payload(state)
+    let mut payload = snapshot_payload(state)?;
+    payload["isolated"] = serde_json::Value::Bool(startup.data.is_some());
+    Ok(payload)
 }
 
 fn snapshot_payload(state: &Services) -> Result<serde_json::Value, String> {

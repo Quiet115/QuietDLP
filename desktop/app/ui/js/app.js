@@ -1,7 +1,7 @@
 import {createSiteRules} from './site-rules.js';
 import {createGroups,requestGroupControl} from './groups.js';
 import {createFeedback} from './feedback.js';
-import {createAppUpdate} from './app-update.js';
+import {createAppUpdate,createUpdateNotice} from './app-update.js';
 import {languages,defaults,paletteCatalog,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,queueGroupRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,groupActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
@@ -22,6 +22,7 @@ import {qualityForLink,appliedRememberedQuality,downloadModesView,videoHeightFor
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
 let engineUpdate=null,engineUpdateEvents=0;
+let isolated=false;
 let profileBusy=null;
 let probeBusy=false,inspection=null,modeMenu=[],siteRules=[],sessionInfo={cookie_count:0,domains:[]};
 let trimEnabled=false,trimStart='0:00',trimEnd='';
@@ -37,9 +38,27 @@ let startupError=null;
 let incomingPending=[],incomingError=null,incomingSequence=-1,readingIncoming=false,incomingAgain=false,incomingAcknowledgements=0,submitting=false;
 const rowModels=new WeakMap();
 const root=document.querySelector('#app'),status=document.querySelector('#status');
+const updateNoticeHost=document.querySelector('#update-notice');
+const updateAnnouncement=document.querySelector('#update-announcement');
 const announcements=document.createElement('div');announcements.className='sr-only';announcements.setAttribute('role','status');announcements.setAttribute('aria-live','polite');announcements.setAttribute('aria-atomic','true');document.body.append(announcements);
 const t=key=>(languages[settings.language]??languages.en)[key]??languages.en[key]??key;
+const updateNotice=createUpdateNotice({el,t,host:updateNoticeHost,
+  announce:text=>updateAnnouncement.textContent=text,
+  hasFocus:()=>updateNoticeHost.contains(document.activeElement),
+  restoreFocus:()=>{
+    const target=document.querySelector('#simulate-app-update')??document.querySelector('nav [aria-current="page"]')??document.querySelector('#settings-button');
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'nearest',inline:'nearest'});
+  },
+});
 const appUpdate=createAppUpdate({el,t,check:()=>invoke('check_app_update'),
+  allowSimulation:()=>isolated,
+  onSimulate:()=>{
+    if(shutdown.active())return false;
+    if(!updateNotice.show(()=>status.textContent=t('appUpdateSimulationComplete')))return false;
+    document.getElementById('install-from-app-update-notice')?.focus({preventScroll:true});
+    return true;
+  },
   requestRender:()=>{if(page==='settings'&&settingsPage==='updates'&&!query&&!shutdown.active())render();},
   announce:text=>{if(page==='settings'&&settingsPage==='updates'&&!query&&!shutdown.active())announcements.textContent=text;},
 });
@@ -209,6 +228,7 @@ function render(){
   const scrollRegion='.view-controls,main';
   const scrollTop=active?.closest(scrollRegion)?.scrollTop;
   renderApp();
+  updateNotice.refresh();
   const next=id&&document.getElementById(id);
   if(!next)return;
   next.focus({preventScroll:true});
@@ -631,6 +651,7 @@ function renderSettingsResults(target){
   else if(!groups.size)target.append(el('p',{text:t('unimplemented')}));
 }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+document.addEventListener('visibilitychange',()=>updateNotice.refresh());
 document.addEventListener('dragover',event=>event.preventDefault());document.addEventListener('drop',event=>{event.preventDefault();editLink(event.dataTransfer.getData('text/uri-list')||event.dataTransfer.getData('text/plain'));render();});
 if(invoke)await window.__TAURI__.event.listen('exit-state-changed',event=>shutdown.accept(event.payload));
 render();
@@ -656,6 +677,7 @@ if(invoke){
     if(startupError){render();}
     else{
       if(engineUpdateEvents===initialSequence)engineUpdate=initial.engineUpdate;
+      isolated=initial.isolated===true;
       settings={...defaults,...initial.settings};
       availablePalettes=paletteCatalog(initial.customPalettes??[]);
       audioMenu=audioOptionsView(initial.audioChoices);

@@ -1,3 +1,5 @@
+import {remainingNotice} from './model.js';
+
 const networkErrors=new Set(['waiting_connection','waiting_unmetered','network_cost_unknown','network_status_unknown']);
 const checkErrors=new Set([...networkErrors,'app_update_isolated','app_update_busy']);
 
@@ -37,8 +39,8 @@ function renderNotes(el,blocks){
   return nodes;
 }
 
-export function createAppUpdate({el,t,check,requestRender,announce=()=>{}}){
-  let busy=false,result,error=null,renderCount=0;
+export function createAppUpdate({el,t,check,requestRender,announce=()=>{},allowSimulation=()=>false,onSimulate=()=>false}){
+  let busy=false,result,error=null,renderCount=0,simulated=false;
   const statusText=()=>{
     if(busy)return t('appUpdateChecking');
     if(error)return t(error);
@@ -71,10 +73,77 @@ export function createAppUpdate({el,t,check,requestRender,announce=()=>{}}){
       checkButton,
       el('p',{text:statusText()}),
     ]);
+    if(allowSimulation()){
+      const simulate=el('button',{id:'simulate-app-update',type:'button',text:t('appUpdateSimulate'),'aria-disabled':String(simulated),onclick:()=>{
+        if(simulated||view!==renderCount||target.isConnected===false||!allowSimulation())return;
+        if(onSimulate()===false)return;
+        simulated=true;
+        simulate.setAttribute('aria-disabled','true');
+      }});
+      section.append(simulate);
+    }
     if(result?.notes.length){
       section.append(el('div',{class:'release-notes'},renderNotes(el,result.notes)));
     }
     target.append(section);
   }
   return {render};
+}
+
+export function createUpdateNotice({
+  el,t,host,announce,hasFocus,restoreFocus,
+  now=()=>performance.now(),schedule=setTimeout,cancel=clearTimeout,
+}){
+  let started=null,visible=null,timer=null;
+
+  function dismiss(afterDismiss){
+    if(!visible)return;
+    const restore=hasFocus();
+    if(timer!==null)cancel(timer);
+    timer=null;
+    visible=null;
+    host.replaceChildren();
+    announce('');
+    try{afterDismiss?.();}finally{if(restore)restoreFocus();}
+  }
+
+  function waitForExpiry(){
+    const remaining=remainingNotice(started,now());
+    if(remaining===0)dismiss();
+    else timer=schedule(waitForExpiry,remaining);
+  }
+
+  function refresh(){
+    if(!visible)return;
+    if(remainingNotice(started,now())===0){
+      dismiss();
+      return;
+    }
+    visible.title.textContent=t('appUpdateNoticeAvailable');
+    visible.install.textContent=t('appUpdateNoticeInstall');
+    visible.close.textContent=t('close');
+    visible.ring.setAttribute('aria-label',t('appUpdateNoticeTimer'));
+  }
+
+  function show(installAction){
+    if(started!==null)return false;
+    started=now();
+    const title=el('p',{id:'app-update-notice-title'});
+    const ring=el('span',{class:'update-notice-ring',role:'img'});
+    const install=el('button',{id:'install-from-app-update-notice',type:'button',class:'primary',onclick:()=>{
+      const expired=remainingNotice(started,now())===0;
+      dismiss(expired?undefined:installAction);
+    }});
+    const close=el('button',{id:'close-app-update-notice',type:'button',onclick:()=>dismiss()});
+    visible={title,ring,install,close};
+    host.replaceChildren(el('section',{class:'update-notice','aria-labelledby':'app-update-notice-title'},[
+      el('div',{class:'update-notice-message'},[ring,title]),
+      el('div',{class:'update-notice-actions'},[install,close]),
+    ]));
+    refresh();
+    waitForExpiry();
+    announce(title.textContent);
+    return true;
+  }
+  return {show,refresh};
 }

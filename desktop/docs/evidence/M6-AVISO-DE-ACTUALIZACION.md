@@ -1,0 +1,11 @@
+# M6 · Simulación del aviso de actualización
+
+20 de noviembre de 2026, Bogotá. En una copia aislada, Ajustes → Actualizaciones ofrece «Simular un aviso de actualización». La opción depende de que Rust haya validado la carpeta de ensayo en el arranque. El aviso aparece arriba, sin superponerse a los controles. Dura 20 segundos y muestra un anillo del color de la paleta. Al reducir el movimiento, el estilo vacía el anillo en 20 pasos. El aviso separa su anuncio accesible de los mensajes de la cola y lo retira al cerrar o caducar.
+
+En el release `23229cb0…e9515a` comprobé Obsidian en español. Pasé de Ajustes a Historial con el aviso abierto. Seguía visible a los 16,8 s y había desaparecido a los 24,0 s. En Paper y en inglés, «Close» lo retiró a los 14,8 s. El árbol de accesibilidad incluyó la descripción del anillo.
+
+En el release final `b06b184deba2c5950d16a679cb01777e840d4067c4819c6502d42f6553fc5ac2`, con Paper en inglés, amplié la vista al 200 %. La franja mostró el aviso y ambos botones completos. Enter ejecutó la acción simulada a los 12,9 s. El pie mostró la confirmación, el texto original salió del árbol de accesibilidad y el foco volvió al botón de simulación, visible en Ajustes. Las copias de prueba cerraron con código cero y conservaron el SHA-256 de sus ajustes. Sus carpetas de estado solo contienen los ajustes iniciales.
+
+Pasaron 380 pruebas de núcleo y motor, 47 nativas, 130 de interfaz y 21 de herramientas. Las regresiones cubren reapertura del aviso en el mismo arranque, plazo al cambiar de idioma, cierre, foco, anuncio accesible y pulsación recibida después de caducar. Formato y Clippy correctos. La compilación en la ruta habitual quedó bloqueada por el cargador WebView2 abierto. La repetición sin red en `target/verification-20261119` generó el release y pasó la inspección PE. Registros `spikes/evidence/m6-update-notice-full-20261120.log`, `spikes/evidence/m6-update-notice-ui-final-20261120.log`, `spikes/evidence/m6-update-notice-release-final-20261120.log` y `spikes/evidence/m6-update-notice-pe-final-20261120.json`.
+
+Quedan la comprobación de la app al arrancar, aplicar entonces la preferencia de avisos, conectar la instalación verificada y repetir el recorrido con un lector de pantalla real y el movimiento reducido de Windows.

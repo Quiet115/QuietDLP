@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createAppUpdate} from '../../ui/js/app-update.js';
+import {createAppUpdate,createUpdateNotice} from '../../ui/js/app-update.js';
+import {languages} from '../../ui/js/model.js';
 
-const el=(tag,attributes={},children=[])=>({tag,attributes,children,append(...nodes){children.push(...nodes);}});
+const el=(tag,attributes={},children=[])=>({
+  tag,attributes,children,append(...nodes){children.push(...nodes);},
+  setAttribute(name,value){attributes[name]=value;},
+});
 const walk=node=>[node,...node.children.flatMap(walk)];
 
 test('an explicit check runs once and displays typed release notes as text and formatting',async()=>{
@@ -47,4 +51,95 @@ test('a failed explicit check shows the failure and clears stale release notes',
   await walk(view).find(node=>node.tag==='button').attributes.onclick();
   assert.ok(walk(view).some(node=>node.attributes.text==='waiting_unmetered'));
   assert.ok(!walk(view).some(node=>node.attributes.text==='Previous notes'));
+});
+
+function noticeFixture(){
+  let clock=100,language='es',pending=null;
+  const host=el('div');
+  host.replaceChildren=(...nodes)=>host.children.splice(0,host.children.length,...nodes);
+  const announcements=[];
+  let restoreCount=0,installCount=0,focus=el('button');
+  const installCountAtRestore=[];
+  const notice=createUpdateNotice({
+    el,t:key=>languages[language][key],host,announce:text=>announcements.push(text),
+    hasFocus:()=>walk(host).includes(focus),restoreFocus:()=>{restoreCount++;installCountAtRestore.push(installCount);},
+    now:()=>clock,schedule:(fn,ms)=>{pending={fn,ms};return pending;},
+    cancel:handle=>{if(pending===handle)pending=null;},
+  });
+  return {host,notice,announcements,installCountAtRestore,get restoreCount(){return restoreCount;},get installCount(){return installCount;},
+    setFocus:node=>{focus=node;},updateLanguage:value=>{language=value;notice.refresh();},
+    open:()=>notice.show(()=>installCount++),get pending(){return pending;},
+    advance:(now,fire=false)=>{clock=now;if(fire)pending.fn();}};
+}
+
+test('a single root notice changes language and expires twenty seconds from its first appearance',()=>{
+  const f=noticeFixture();
+  assert.equal(f.open(),true);
+  assert.deepEqual(f.announcements,['¡Hay una actualización disponible!']);
+  assert.equal(f.pending.ms,20000);
+  const root=f.host.children[0],ring=walk(root).find(node=>node.attributes.role==='img');
+  assert.match(ring.attributes['aria-label'],/20/);
+  f.advance(6000);
+  f.updateLanguage('en');
+  assert.equal(f.host.children[0],root);
+  assert.ok(walk(root).some(node=>node.textContent==='An update is available!'));
+  assert.equal(f.open(),false);
+  f.advance(20099,true);
+  assert.equal(f.pending.ms,1);
+  f.advance(20100,true);
+  assert.deepEqual(f.host.children,[]);
+  assert.equal(f.pending,null);
+  assert.equal(f.restoreCount,0);
+  assert.equal(f.announcements.at(-1),'');
+  assert.equal(f.open(),false);
+});
+
+test('closing a focused notice restores focus and a simulated install fires at most once',()=>{
+  const close=noticeFixture();
+  close.open();
+  const closeButton=walk(close.host).find(node=>node.attributes.id==='close-app-update-notice');
+  close.setFocus(closeButton);
+  closeButton.attributes.onclick();
+  assert.equal(close.restoreCount,1);
+  assert.equal(close.pending,null);
+  assert.deepEqual(close.host.children,[]);
+
+  const install=noticeFixture();
+  install.open();
+  const installButton=walk(install.host).find(node=>node.attributes.id==='install-from-app-update-notice');
+  install.setFocus(installButton);
+  installButton.attributes.onclick();
+  installButton.attributes.onclick();
+  assert.equal(install.installCount,1);
+  assert.deepEqual(install.installCountAtRestore,[1]);
+  assert.deepEqual(install.host.children,[]);
+});
+
+test('an overdue install click dismisses the notice when its timer has not run yet',()=>{
+  const f=noticeFixture();
+  f.open();
+  const button=walk(f.host).find(node=>node.attributes.id==='install-from-app-update-notice');
+  f.advance(20100);
+  button.attributes.onclick();
+  assert.equal(f.installCount,0);
+  assert.deepEqual(f.host.children,[]);
+});
+
+test('the settings simulation is unavailable unless the snapshot permits it',()=>{
+  const enabled={value:false};
+  let simulations=0;
+  const controller=createAppUpdate({el,t:key=>key,check:()=>{throw Error('Unexpected check');},
+    requestRender:()=>{},allowSimulation:()=>enabled.value,onSimulate:()=>simulations++});
+  const target=el('main');
+  controller.render(target);
+  assert.equal(walk(target).some(node=>node.attributes.id==='simulate-app-update'),false);
+  enabled.value=true;
+  const isolated=el('main');
+  controller.render(isolated);
+  const simulation=walk(isolated).find(node=>node.attributes.id==='simulate-app-update');
+  simulation.attributes.onclick();
+  assert.equal(simulations,1);
+  enabled.value=false;
+  simulation.attributes.onclick();
+  assert.equal(simulations,1);
 });

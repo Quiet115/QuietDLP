@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 14:57 Bogotá. M6 comprobó el aviso simulado en español oscuro e inglés claro. Pasaron el cambio de página, el cierre, la caducidad y la acción con Enter al 200 %. Las 578 pruebas pasaron. Windows tenía abierto el cargador de WebView2 habitual. Compilé y verifiqué el ejecutable en la carpeta de verificación. [Aviso](docs/evidence/M6-AVISO-DE-ACTUALIZACION.md).
+
 - Control 14:36 Bogotá. M4/M7 reanudaron y pausaron un grupo de cinco tareas desde la ventana en español. La tarea de control quedó intacta. El entorno denegó la conexión local. Queda verificar las transferencias simultáneas. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
 
 - Control 11:59 Bogotá. M7 midió QuietDLP y seis procesos WebView2 con 5.000 entradas cargadas. Tras 24 s de espera, la muestra de 8 s dio 1,35 % de un núcleo lógico y 214,10 MiB de memoria privada. Cola y ajustes conservaron sus SHA-256. Queda medir con cinco descargas activas. [Rendimiento](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
