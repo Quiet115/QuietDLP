@@ -45,3 +45,16 @@ Esta es una muestra de una ejecución en este PC. La cifra de CPU excluye al pro
 20 de noviembre de 2026. En una reapertura de la copia aislada, Windows informó de su primer bucle de mensajes inactivo a los 52,4 ms. La herramienta de escritorio observó la ventana a los 173 ms, localizó el botón Ajustes a los 1.180 ms y confirmó a los 1.344 ms que pulsarlo había abierto «Buscar ajustes». La última cifra incluye el muestreo y la automatización, por lo que es un límite superior observado en esa ejecución. Se reutilizó el perfil WebView2 de la copia de prueba.
 
 Una primera apertura con perfil nuevo llegó a Ajustes y cerró con código cero, pero la herramienta no detectó el control a tiempo para medirlo. La última ventana quedó minimizada al detectarse actividad del usuario. Al retomar comprobé que cerró con código cero. Quedan varias muestras con perfil nuevo y una repetición en un entorno limpio. Registro spikes/evidence/m7-window-startup-20261120.json.
+
+## Comparación con el presupuesto del plan
+
+El presupuesto orientativo de diseño es una ventana usable en menos de 1,5 s, reposo cercano al 0 % de CPU, menos de 200 MB de memoria en reposo con WebView2 y un instalador menor de 150 MB. Las siguientes cifras corresponden a copias y condiciones concretas.
+
+| Medida | Resultado observado |
+| --- | --- |
+| Primera interacción al reabrir | Ajustes respondió como máximo a los 1,344 s de esa reapertura. Falta la muestra en frío con perfil nuevo. |
+| CPU sin descargas, con 5.000 entradas cargadas | 1,35 % de un núcleo lógico durante 8,09 s tras estabilizarse. |
+| Memoria privada en reposo con WebView2 | 166,52 MiB (174,61 MB) en la copia instalada de ensayo y 214,10 MiB (224,50 MB) con 5.000 filas cargadas. La muestra con historial grande supera la referencia de 200 MB. |
+| Instalador de prueba | 109.100.744 bytes (109,10 MB). Queda repetir la medida con el paquete final. |
+
+[Reposo de la copia instalada](M2-INSTALACION-REAL.md) · [Paquete de prueba](M9-RECONSTRUCCION-20261119.md).
