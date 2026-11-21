@@ -2,6 +2,7 @@ import {createSiteRules} from './site-rules.js';
 import {createGroups,requestGroupControl} from './groups.js';
 import {createFeedback} from './feedback.js';
 import {createAppUpdate,createUpdateNotice} from './app-update.js';
+import {createPaletteEditor} from './palette-editor.js';
 import {languages,defaults,paletteCatalog,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,queueGroupRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,groupActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
@@ -29,6 +30,7 @@ let trimEnabled=false,trimStart='0:00',trimEnd='';
 let coverEnabled=false,musicTags=false;
 let subtitleMode='off',subtitleCodes=[],embedChapters=false;
 let availablePalettes=paletteCatalog();
+let editablePalettes=[];
 let filenameEnabled=false,filenamePattern='{title}',filenamePresets=[],filenamePreview=null;
 let downloadsView=null,queueSequence=-1,refreshingQueue=false;
 let historyQuery='',historySearchView=null,showHiddenHistory=false;
@@ -104,6 +106,29 @@ const rulesEditor=createSiteRules({el,button:(...args)=>button(...args),label,se
   canRestoreFocus:()=>document.activeElement===document.body,restoreFocus:()=>document.querySelector('#control-siteRuleHost')?.focus({preventScroll:true}),
 });
 const duplicatePrompt=createDuplicatePrompt({el,button:(...args)=>button(...args),t,append:dialog=>document.body.append(dialog),returnFocus:()=>document.querySelector('#control-link')?.focus({preventScroll:true}),reportError:()=>{status.textContent=t('unknownError');}});
+const paletteRemoval=createConfirmationPrompt({el,button:(...args)=>button(...args),t,append:dialog=>document.body.append(dialog),returnFocus:()=>{}},
+  'palette-removal',name=>({title:'paletteRemoveTitle',subject:name,help:'paletteRemoveHelp',confirm:'paletteRemove'}));
+const paletteEditor=createPaletteEditor({el,button:(...args)=>button(...args),label,t,
+  definitions:()=>editablePalettes,
+  request:change=>invoke('edit_palette',{change}),
+  confirmRemoval:async name=>{
+    const trigger=document.activeElement;
+    const confirmed=await paletteRemoval.ask(name);
+    if(trigger?.isConnected)trigger.focus({preventScroll:true});
+    return confirmed;
+  },
+  apply:result=>{
+    for(const key of ['palette','palette_dark','palette_light','custom_palettes'])settings[key]=result.settings[key];
+    applyPaletteCatalog(result);
+    theme();
+  },
+  renderView:()=>{if(page==='settings'&&settingsPage==='appearance'&&!query&&!shutdown.active())render();},
+  focus:id=>{
+    const target=document.getElementById(id);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:id==='control-paletteEditorName'?'center':'nearest',inline:'nearest'});
+  },
+});
 const sessionEditor=createSessions({el,button:(...args)=>button(...args),t,
   request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke(command,args)};}catch(error){return {error:String(error)};}},
   getInfo:()=>sessionInfo,onImported:info=>sessionInfo=info,
@@ -185,7 +210,7 @@ async function importSettingsProfile(controlId){
     const applied=await action('confirm_settings_profile',{token:preview.token});
     if(applied){
       settings={...defaults,...applied.settings};
-      availablePalettes=paletteCatalog(applied.customPalettes??[]);
+      applyPaletteCatalog(applied);
       siteRules=applied.siteRules;
       applyQualityDefaults();
       render();
@@ -219,6 +244,10 @@ function el(tag,attributes={},children=[]){const node=document.createElement(tag
 const button=(text,onClick,attributes={})=>el('button',{type:'button',text,onclick:onClick,...attributes});
 async function action(command,args={},keepStatus=false){try{if(!invoke)throw Error('unimplemented');const result=await invokeWithLocalAddressConsent(command,args);if(!keepStatus)status.textContent='';return result;}catch(error){const raw=String(error);status.textContent=t(raw in languages.en?raw:'unknownError');return undefined;}}
 function theme(){const palette=availablePalettes[effectivePalette(settings,matchMedia('(prefers-color-scheme:dark)').matches,availablePalettes)];for(const key of ['bg','surface','accent','text','onAccent'])document.documentElement.style.setProperty(key==='onAccent'?'--on-accent':'--'+key,palette[key]);document.documentElement.style.colorScheme=palette.dark?'dark':'light';document.documentElement.lang=settings.language;}
+function applyPaletteCatalog(payload){
+  editablePalettes=payload.editablePalettes??[];
+  availablePalettes=paletteCatalog(payload.customPalettes??[]);
+}
 function label(key,control){const id='control-'+key;control.id=id;return el('label',{},[el('span',{text:t(key),class:'muted'}),control]);}
 function select(values,current,onChange){const node=el('select',{onchange:event=>onChange(event.target.value)});for(const [value,text]of values){const option=el('option',{value,text});option.selected=value===String(current);node.append(option);}return node;}
 async function persist(key,value){const result=await action('save_settings',{values:{[key]:value}});if(result!==undefined){settings[key]=value;render();status.textContent=t('settingsSaved');}}
@@ -565,6 +594,7 @@ function renderSetting(target,item){
   if(item.kind==='profileExport'){renderSettingsProfile(target,item);return;}
   if(item.kind==='filename'){renderFilenameSetting(target,item);return;}
   if(item.kind==='siteRules'){rulesEditor.render(target);return;}
+  if(item.kind==='paletteEditor'){paletteEditor.render(target);return;}
   const value=settings[item.id];
   const save=next=>persist(item.id,next);
   let control;
@@ -679,7 +709,7 @@ if(invoke){
       if(engineUpdateEvents===initialSequence)engineUpdate=initial.engineUpdate;
       isolated=initial.isolated===true;
       settings={...defaults,...initial.settings};
-      availablePalettes=paletteCatalog(initial.customPalettes??[]);
+      applyPaletteCatalog(initial);
       audioMenu=audioOptionsView(initial.audioChoices);
       filenamePresets=initial.filenamePresets??[];
       modeMenu=downloadModesView(initial.downloadModes);

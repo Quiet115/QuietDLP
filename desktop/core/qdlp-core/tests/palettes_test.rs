@@ -198,3 +198,148 @@ fn kotlin_system_pairs_and_windows_wallpaper_adaptation() {
         "custom-light"
     );
 }
+
+fn draft(name: &str, background: &str, surface: &str) -> DesktopPaletteDraft {
+    DesktopPaletteDraft {
+        name: name.into(),
+        background: background.into(),
+        surface: surface.into(),
+        accent: "#4fd1c5".into(),
+        accent2: "#8f9bff".into(),
+    }
+}
+
+#[test]
+fn authoring_applies_a_palette_and_moves_it_between_system_modes_atomically() {
+    let settings = qdlp_core::settings::Settings::default()
+        .updated(&json!({"follow_system_mode":true,"language":"es"}))
+        .unwrap();
+    let dark = settings
+        .edit_desktop_palette(&DesktopPaletteChange::Save {
+            id: None,
+            draft: draft("  Mar de noche 🌊  ", "#101822", "#161f2b"),
+        })
+        .unwrap();
+    let id = dark.values()["palette"].as_str().unwrap();
+    assert_eq!(dark.values()["palette_dark"], id);
+    assert_eq!(dark.values()["palette_light"], "paper");
+    let palette = &dark.custom_desktop_palettes()[0];
+    assert_eq!(palette.name, "Mar de noche 🌊");
+    for base in [&palette.bg, &palette.surface] {
+        assert!(contrast(parse_hex(base).unwrap(), parse_hex(&palette.text).unwrap()) >= 7.0);
+    }
+
+    let light = dark
+        .edit_desktop_palette(&DesktopPaletteChange::Save {
+            id: Some(id.into()),
+            draft: draft("Mar de día", "#f6f4ed", "#ffffff"),
+        })
+        .unwrap();
+    assert_eq!(light.values()["palette"], id);
+    assert_eq!(light.values()["palette_dark"], "obsidian");
+    assert_eq!(light.values()["palette_light"], id);
+    assert_eq!(light.values()["language"], "es");
+    let reopened: qdlp_core::settings::Settings =
+        serde_json::from_value(serde_json::to_value(&light).unwrap()).unwrap();
+    let removed = reopened
+        .edit_desktop_palette(&DesktopPaletteChange::Remove { id: id.into() })
+        .unwrap();
+    assert_eq!(removed.values()["palette"], "obsidian");
+    assert_eq!(removed.values()["palette_light"], "paper");
+    assert!(removed.custom_desktop_palettes().is_empty());
+}
+
+#[test]
+fn editor_preserves_legacy_and_unknown_rows_and_refuses_invalid_contrast() {
+    let retained = json!([
+        {"id":"c9","name":"Old","dark":true,"ah":25,"bh":220,"tint":40,"future":"retain"},
+        {"id":"desktop-1","future":true},
+        {"id":"mixed","name":"Mixed","bg":0,"surface":4294967295u64,"accent":42,"accent2":43},
+    ]);
+    let initial: qdlp_core::settings::Settings =
+        serde_json::from_value(json!({"custom_palettes":retained.to_string()})).unwrap();
+    assert_eq!(initial.editable_palettes().len(), 2);
+    let valid = initial
+        .edit_desktop_palette(&DesktopPaletteChange::Save {
+            id: None,
+            draft: draft("New", "#121520", "#181c20"),
+        })
+        .unwrap();
+    assert_ne!(valid.values()["palette"], "desktop-1");
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_str(valid.values()["custom_palettes"].as_str().unwrap()).unwrap();
+    assert_eq!(&rows[..3], retained.as_array().unwrap());
+    for (name, background, surface, error) in [
+        (
+            "Invalid",
+            "#000000",
+            "#ffffff",
+            DesktopPaletteEditError::Contrast,
+        ),
+        (
+            "Invalid",
+            "#775533",
+            "#776644",
+            DesktopPaletteEditError::Contrast,
+        ),
+        (
+            "Invalid",
+            "url(x)",
+            "#223344",
+            DesktopPaletteEditError::Invalid,
+        ),
+        (
+            "   ",
+            "#111111",
+            "#222222",
+            DesktopPaletteEditError::Invalid,
+        ),
+    ] {
+        assert_eq!(
+            valid
+                .edit_desktop_palette(&DesktopPaletteChange::Save {
+                    id: None,
+                    draft: draft(name, background, surface),
+                })
+                .err(),
+            Some(error)
+        );
+    }
+    assert_eq!(
+        valid
+            .edit_desktop_palette(&DesktopPaletteChange::Remove {
+                id: "obsidian".into()
+            })
+            .err(),
+        Some(DesktopPaletteEditError::Missing)
+    );
+}
+
+#[test]
+fn adding_at_capacity_keeps_every_saved_palette() {
+    let definitions: Vec<_> = (1..=12)
+        .map(|index| {
+            from_colors(
+                &format!("c{index}"),
+                "Saved",
+                0xff101218,
+                0xff21242a,
+                0xff456789,
+                0xff546789,
+            )
+        })
+        .collect();
+    let text = encode_custom(&definitions).unwrap();
+    let settings: qdlp_core::settings::Settings =
+        serde_json::from_value(json!({"custom_palettes":text})).unwrap();
+    assert_eq!(
+        settings
+            .edit_desktop_palette(&DesktopPaletteChange::Save {
+                id: None,
+                draft: draft("Extra", "#101213", "#202224"),
+            })
+            .err(),
+        Some(DesktopPaletteEditError::Full)
+    );
+    assert_eq!(settings.values()["custom_palettes"], text);
+}

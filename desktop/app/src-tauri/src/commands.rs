@@ -510,7 +510,7 @@ fn snapshot_payload(state: &Services) -> Result<serde_json::Value, String> {
     let sessions = state.sessions.metadata().map_err(failure)?;
     let engine_update = state.follow_worker.engine_update_status();
     Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"customPalettes":settings.custom_desktop_palettes(),"following":following,"sessions":sessions,"engineUpdate":engine_update,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()||state.sessions.recovered_from_backup()}),
+        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"customPalettes":settings.custom_desktop_palettes(),"editablePalettes":settings.editable_palettes(),"following":following,"sessions":sessions,"engineUpdate":engine_update,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()||state.sessions.recovered_from_backup()}),
     )
 }
 #[tauri::command]
@@ -1189,12 +1189,58 @@ pub async fn pick_settings_profile(
 }
 
 #[derive(serde::Serialize)]
-pub struct AppliedSettingsProfile {
+#[serde(rename_all = "camelCase")]
+pub struct AppliedSettings {
     settings: Settings,
-    #[serde(rename = "siteRules")]
     site_rules: Vec<qdlp_core::selection::SiteRule>,
-    #[serde(rename = "customPalettes")]
     custom_palettes: Vec<qdlp_core::palettes::DesktopPalette>,
+    editable_palettes: Vec<qdlp_core::palettes::Palette>,
+}
+
+impl AppliedSettings {
+    fn from_settings(settings: &Settings) -> Self {
+        Self {
+            settings: settings.clone(),
+            site_rules: settings.site_rules(),
+            custom_palettes: settings.custom_desktop_palettes(),
+            editable_palettes: settings.editable_palettes(),
+        }
+    }
+}
+
+#[tauri::command]
+pub fn edit_palette(
+    window: tauri::WebviewWindow,
+    change: qdlp_core::palettes::DesktopPaletteChange,
+    state: tauri::State<'_, Application>,
+) -> Result<AppliedSettings, String> {
+    crate::access::require_main(&window)?;
+    persist_palette(state.ready()?, &change)
+}
+
+fn persist_palette(
+    state: &Services,
+    change: &qdlp_core::palettes::DesktopPaletteChange,
+) -> Result<AppliedSettings, String> {
+    use qdlp_core::palettes::DesktopPaletteEditError;
+    let mut current = state.settings.lock().map_err(failure)?;
+    let next = current
+        .edit_desktop_palette(change)
+        .map_err(|error| match error {
+            DesktopPaletteEditError::Contrast => "palette_contrast",
+            DesktopPaletteEditError::Full => "palette_limit",
+            DesktopPaletteEditError::Invalid => "palette_invalid",
+            DesktopPaletteEditError::Missing => "palette_missing",
+        })?;
+    if next.values() != current.values() {
+        state
+            .settings_store
+            .save(&next)
+            .map_err(|_| "settings_save_failed")?;
+        update_runtime_settings(state, &next);
+        *current = next;
+    }
+    Ok(AppliedSettings::from_settings(&current))
 }
 
 #[tauri::command]
@@ -1202,7 +1248,7 @@ pub fn confirm_settings_profile(
     window: tauri::WebviewWindow,
     token: String,
     state: tauri::State<'_, Application>,
-) -> Result<AppliedSettingsProfile, String> {
+) -> Result<AppliedSettings, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     let _picking = state.local.begin_pick()?;
@@ -1216,16 +1262,11 @@ pub fn confirm_settings_profile(
             .save(next)
             .map_err(|_| "settings_save_failed")
     })?;
-    let site_rules = next.site_rules();
     if next.values() != current.values() {
         update_runtime_settings(state, &next);
         *current = next;
     }
-    Ok(AppliedSettingsProfile {
-        settings: current.clone(),
-        site_rules,
-        custom_palettes: current.custom_desktop_palettes(),
-    })
+    Ok(AppliedSettings::from_settings(&current))
 }
 
 #[tauri::command]
@@ -1432,6 +1473,65 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn changing_a_palette_updates_memory_only_after_an_atomic_save() {
+        use qdlp_core::palettes::{DesktopPaletteChange, DesktopPaletteDraft};
+        let root = fixture().canonicalize().unwrap();
+        let services = open_services(
+            root.clone(),
+            root.with_file_name("work"),
+            root.with_file_name("engines"),
+            root.with_file_name("outputs"),
+        )
+        .unwrap();
+        let initial = Settings::default()
+            .updated(&serde_json::json!({"language":"es"}))
+            .unwrap();
+        services.settings_store.save(&initial).unwrap();
+        *services.settings.lock().unwrap() = initial;
+        let baseline = fs::read(root.join("settings.json")).unwrap();
+        fs::create_dir(root.join("settings.bak")).unwrap();
+        let change = DesktopPaletteChange::Save {
+            id: None,
+            draft: DesktopPaletteDraft {
+                name: "Mar de noche".into(),
+                background: "#101820".into(),
+                surface: "#17212b".into(),
+                accent: "#75dfd5".into(),
+                accent2: "#8f9bff".into(),
+            },
+        };
+        assert_eq!(
+            persist_palette(&services, &change).err().as_deref(),
+            Some("settings_save_failed")
+        );
+        assert_eq!(fs::read(root.join("settings.json")).unwrap(), baseline);
+        assert!(
+            services
+                .settings
+                .lock()
+                .unwrap()
+                .editable_palettes()
+                .is_empty()
+        );
+
+        fs::remove_dir(root.join("settings.bak")).unwrap();
+        let result = persist_palette(&services, &change).unwrap();
+        assert_eq!(result.custom_palettes[0].name, "Mar de noche");
+        assert_eq!(
+            result.editable_palettes[0].id,
+            result.settings.values()["palette"]
+        );
+        let reopened = services
+            .settings_store
+            .load::<Settings>()
+            .unwrap()
+            .unwrap()
+            .value;
+        assert_eq!(reopened.values(), result.settings.values());
+        assert_eq!(reopened.values()["language"], "es");
+    }
+
     #[tokio::test]
     async fn services_use_only_injected_state_and_work_and_leave_legacy_data_untouched() {
         let root = fixture().canonicalize().unwrap();

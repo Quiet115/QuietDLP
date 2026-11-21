@@ -74,6 +74,24 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 }
 .follow-removal{margin-top:20px;padding:16px;border:1px solid var(--accent);border-radius:8px}.follow-removal h3{font-size:1.05rem;margin:0 0 12px}
 
+.palette-library { padding-block: 16px; border-bottom: 1px solid var(--line); scroll-margin-block: 8px }
+.palette-library h3,.palette-editor-form h4,.palette-library p { margin: 0 }
+.palette-library h3 { font-size: 1rem }
+.palette-library-heading,.palette-editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.palette-library-heading { justify-content: space-between; margin-block: 8px }
+.palette-library-list { list-style: none; padding: 0; margin: 0 }
+.palette-library-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+.palette-editor-form { display: grid; gap: 12px; margin-block: 12px; max-width: 36rem }
+.palette-editor-form label { display: grid; gap: 4px }
+.palette-editor-form > label { max-width: 18rem }
+.palette-editor-form label input { width: 100% }
+.palette-library :is(input,button,#palette-editor-message) { scroll-margin-block: 8px }
+.palette-color-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: 10px 16px }
+.palette-color-field { display: grid; grid-template-columns: minmax(0,1fr) 44px; gap: 6px; align-items: end }
+.palette-color-field input { min-width: 0 }
+.palette-color-field input[type=color] { width: 44px; height: 42px; padding: 4px; cursor: pointer }
+.palette-library #palette-editor-message:not(:empty) { margin-top: 10px }
+
 @property --update-ring-angle {
   syntax: "<angle>";
   inherits: false;

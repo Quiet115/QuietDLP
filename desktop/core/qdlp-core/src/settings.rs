@@ -277,6 +277,40 @@ impl Settings {
     pub fn custom_desktop_palettes(&self) -> Vec<crate::palettes::DesktopPalette> {
         custom_desktop_palettes(&self.0)
     }
+    pub fn editable_palettes(&self) -> Vec<crate::palettes::Palette> {
+        self.0
+            .get("custom_palettes")
+            .and_then(Value::as_str)
+            .and_then(|text| crate::palettes::decode_custom(text).ok())
+            .map(|decoded| decoded.palettes)
+            .unwrap_or_default()
+    }
+    pub fn edit_desktop_palette(
+        &self,
+        edit: &crate::palettes::DesktopPaletteChange,
+    ) -> Result<Self, crate::palettes::DesktopPaletteEditError> {
+        let raw = match self.0.get("custom_palettes") {
+            Some(value) => value
+                .as_str()
+                .ok_or(crate::palettes::DesktopPaletteEditError::Invalid)?,
+            None => "[]",
+        };
+        let updated = edit.apply(raw)?;
+        let mut next = self.0.clone();
+        next.insert("custom_palettes".into(), updated.json.into());
+        for (key, fallback, active) in [
+            ("palette", "obsidian", updated.dark.is_some()),
+            ("palette_dark", "obsidian", updated.dark == Some(true)),
+            ("palette_light", "paper", updated.dark == Some(false)),
+        ] {
+            if active && (key == "palette" || self.0["follow_system_mode"] == true) {
+                next.insert(key.into(), updated.id.clone().into());
+            } else if !active && self.0[key] == updated.id {
+                next.insert(key.into(), fallback.into());
+            }
+        }
+        Ok(Self(next))
+    }
     pub fn max_parallel(&self) -> usize {
         self.0["max_parallel"]
             .as_u64()

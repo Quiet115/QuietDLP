@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+const MAX_CUSTOM: usize = 12;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Palette {
     pub id: String,
@@ -215,18 +217,20 @@ impl DesktopPalette {
 }
 
 impl Palette {
+    fn desktop_text(&self, minimum: f64) -> Option<u32> {
+        [best_text(self.surface), 0xff000000, 0xffffffff]
+            .into_iter()
+            .find(|&color| {
+                contrast(color, self.background) >= minimum
+                    && contrast(color, self.surface) >= minimum
+            })
+    }
+
     pub fn desktop(&self) -> Option<DesktopPalette> {
         // The desktop uses one foreground across its canvas, controls and dialogs.
         let contrast_on_both =
             |color| contrast(color, self.background).min(contrast(color, self.surface));
-        let preferred = best_text(self.surface);
-        let text = if contrast_on_both(preferred) >= 4.5 {
-            preferred
-        } else {
-            [0xff000000, 0xffffffff]
-                .into_iter()
-                .find(|&color| contrast_on_both(color) >= 4.5)?
-        };
+        let text = self.desktop_text(7.0).or_else(|| self.desktop_text(4.5))?;
         // The accent also serves as link text and the focus outline.
         let accent = (0..16)
             .map(|step| mix(self.accent, text, f64::from(step) / 16.0))
@@ -346,10 +350,17 @@ pub enum PaletteError {
 pub struct DecodedPalettes {
     pub palettes: Vec<Palette>,
     pub omitted: usize,
+    positions: Vec<usize>,
+}
+fn encode_custom_row(palette: &Palette) -> Value {
+    json!({
+        "id":palette.id,"name":palette.name,"bg":palette.background as i32,
+        "surface":palette.surface as i32,"accent":palette.accent as i32,"accent2":palette.accent2 as i32
+    })
 }
 pub fn encode_custom(palettes: &[Palette]) -> Result<String, PaletteError> {
     let custom: Vec<_> = palettes.iter().filter(|p| p.custom).collect();
-    if custom.len() > 12 {
+    if custom.len() > MAX_CUSTOM {
         return Err(PaletteError::TooMany);
     }
     let mut known = std::collections::HashSet::new();
@@ -358,7 +369,7 @@ pub fn encode_custom(palettes: &[Palette]) -> Result<String, PaletteError> {
         if !known.insert(&p.id) {
             return Err(PaletteError::DuplicateId);
         }
-        rows.push(json!({"id":p.id,"name":p.name,"bg":p.background as i32,"surface":p.surface as i32,"accent":p.accent as i32,"accent2":p.accent2 as i32}));
+        rows.push(encode_custom_row(p));
     }
     let text = serde_json::to_string(&rows).map_err(|_| PaletteError::Invalid)?;
     let decoded = decode_custom(&text)?;
@@ -368,16 +379,21 @@ pub fn encode_custom(palettes: &[Palette]) -> Result<String, PaletteError> {
     Ok(text)
 }
 pub fn decode_custom(text: &str) -> Result<DecodedPalettes, PaletteError> {
+    decode_custom_rows(&read_custom_rows(text)?)
+}
+fn read_custom_rows(text: &str) -> Result<Vec<Value>, PaletteError> {
     if text.len() > 200_000 {
         return Err(PaletteError::TooLarge);
     }
-    let root: Value = serde_json::from_str(text).map_err(|_| PaletteError::Invalid)?;
-    let rows = root.as_array().ok_or(PaletteError::Invalid)?;
+    serde_json::from_str(text).map_err(|_| PaletteError::Invalid)
+}
+fn decode_custom_rows(rows: &[Value]) -> Result<DecodedPalettes, PaletteError> {
     let mut out = Vec::new();
     let mut omitted = 0;
+    let mut positions = Vec::new();
     let mut ids = std::collections::HashSet::new();
     let presets = presets();
-    for r in rows {
+    for (position, r) in rows.iter().enumerate() {
         let parse = || {
             let id = r["id"]
                 .as_str()
@@ -407,15 +423,122 @@ pub fn decode_custom(text: &str) -> Result<DecodedPalettes, PaletteError> {
                 return Err(PaletteError::DuplicateId);
             }
             out.push(p);
+            positions.push(position);
         } else {
             omitted += 1;
         }
     }
-    if out.len() > 12 {
+    if out.len() > MAX_CUSTOM {
         return Err(PaletteError::TooMany);
     }
     Ok(DecodedPalettes {
         palettes: out,
         omitted,
+        positions,
     })
+}
+
+#[derive(Deserialize)]
+pub struct DesktopPaletteDraft {
+    pub name: String,
+    pub background: String,
+    pub surface: String,
+    pub accent: String,
+    pub accent2: String,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DesktopPaletteChange {
+    Save {
+        id: Option<String>,
+        draft: DesktopPaletteDraft,
+    },
+    Remove {
+        id: String,
+    },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DesktopPaletteEditError {
+    Contrast,
+    Full,
+    Invalid,
+    Missing,
+}
+
+pub(crate) struct EditedPalettes {
+    pub json: String,
+    pub id: String,
+    pub dark: Option<bool>,
+}
+
+impl DesktopPaletteChange {
+    pub(crate) fn apply(&self, text: &str) -> Result<EditedPalettes, DesktopPaletteEditError> {
+        use DesktopPaletteEditError::{Contrast, Full, Invalid, Missing};
+        let mut rows = read_custom_rows(text).map_err(|_| Invalid)?;
+        let decoded = decode_custom_rows(&rows).map_err(|_| Invalid)?;
+        let position = |id: &str| {
+            decoded
+                .palettes
+                .iter()
+                .position(|entry| entry.id == id)
+                .map(|index| decoded.positions[index])
+                .ok_or(Missing)
+        };
+        let dark;
+        let id = match self {
+            Self::Save { id, draft } => {
+                let name = draft.name.trim();
+                if name.is_empty()
+                    || name.chars().count() > 20
+                    || name.chars().any(char::is_control)
+                {
+                    return Err(Invalid);
+                }
+                let color = |text: &str| parse_hex(text).ok_or(Invalid);
+                let position = id.as_deref().map(position).transpose()?;
+                if position.is_none() && decoded.palettes.len() == MAX_CUSTOM {
+                    return Err(Full);
+                }
+                let id = id.clone().unwrap_or_else(|| {
+                    let occupied: std::collections::HashSet<_> =
+                        rows.iter().filter_map(|row| row["id"].as_str()).collect();
+                    (1..)
+                        .map(|number| format!("desktop-{number}"))
+                        .find(|candidate| !occupied.contains(candidate.as_str()))
+                        .expect("finite occupied IDs")
+                });
+                let palette = from_colors(
+                    &id,
+                    name,
+                    color(&draft.background)?,
+                    color(&draft.surface)?,
+                    color(&draft.accent)?,
+                    color(&draft.accent2)?,
+                );
+                let text = palette.desktop_text(7.0).ok_or(Contrast)?;
+                dark = Some(luminance(text) > 0.5);
+                let mut row = encode_custom_row(&palette);
+                if let Some(position) = position {
+                    let original = rows[position].as_object_mut().ok_or(Invalid)?;
+                    // Retain compatible metadata from profiles written by newer clients.
+                    original.append(row.as_object_mut().ok_or(Invalid)?);
+                } else {
+                    rows.push(row);
+                }
+                id
+            }
+            Self::Remove { id } => {
+                rows.remove(position(id)?);
+                dark = None;
+                id.clone()
+            }
+        };
+        let json = serde_json::to_string(&rows).map_err(|_| Invalid)?;
+        if json.len() > 200_000 {
+            return Err(Invalid);
+        }
+        Ok(EditedPalettes { json, id, dark })
+    }
 }

@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 19:50 Bogotá. M6 añadió el editor de paletas y comprobó crear, rechazar por contraste y editar en dos copias de Windows. Enter guardó al 200 % de zoom y Escape conservó la paleta al cancelar su retirada. Pasaron 584 pruebas, formato, Clippy e inspección del ejecutable. [Editor](docs/evidence/M6-EDITOR-DE-PALETAS.md).
+
 - Control 14:57 Bogotá. M6 comprobó el aviso simulado en español oscuro e inglés claro. Pasaron el cambio de página, el cierre, la caducidad y la acción con Enter al 200 %. Las 578 pruebas pasaron. Windows tenía abierto el cargador de WebView2 habitual. Compilé y verifiqué el ejecutable en la carpeta de verificación. [Aviso](docs/evidence/M6-AVISO-DE-ACTUALIZACION.md).
 
 - Control 14:36 Bogotá. M4/M7 reanudaron y pausaron un grupo de cinco tareas desde la ventana en español. La tarea de control quedó intacta. El entorno denegó la conexión local. Queda verificar las transferencias simultáneas. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
@@ -325,9 +327,9 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
 | M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, el buscador de Ajustes, el historial de 5.000 filas y el tamaño mínimo con zoom al 200 %. Quedan los recorridos completos de ambos modos, Narrator, alto contraste y escalado de Windows. |
-| M6 | Parcial. Perfil de ajustes y paletas personales importadas probados en ventana, incluido el recorrido de ida y vuelta. Quedan el editor, restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
+| M6 | Parcial. Perfil de ajustes y editor de paletas probados en ventana. Quedan restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
 | M7 | Parcial. Cinco descargas concurrentes con el motor real, recorrido de 5.000 filas en ventana y muestra de CPU y memoria en reposo. Quedan la concurrencia con la ventana activa, el tiempo hasta poder interactuar, las pruebas de caos, la paridad y Narrator. |
-| M8 | Parcial. Requisitos base, notas bilingües y entrada de los 45 comandos Tauri cotejados. Quedan la revisión final de seguridad y la comprobación de avisos y notas contra la candidata instalada. |
+| M8 | Parcial. Requisitos base, notas bilingües y entrada de los 46 comandos Tauri cotejados. Quedan la revisión final de seguridad y la comprobación de avisos y notas contra la candidata instalada. |
 | M9 | Parcial. El instalador anterior conserva su SHA-256 y su firma de prueba. La simulación de publicación refleja los hitos abiertos. Windows bloqueó NSIS al empaquetar el ejecutable nuevo. Quedan el nuevo instalador y su ciclo de instalación, actualización y retirada. |
 
 ## Límites comprobados

@@ -89,6 +89,7 @@ fn main() {
             commands::pick_settings_profile,
             commands::confirm_settings_profile,
             commands::clear_settings_profile,
+            commands::edit_palette,
             commands::save_settings
         ])
         .on_window_event(|window, event| {

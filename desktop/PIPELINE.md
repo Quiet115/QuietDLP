@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 19:50 Bogotá. M6 comprobó el editor en español e inglés, con rechazo por contraste, guardado con Enter al 200 % y cancelación de retirada. El límite conserva las 12 paletas existentes. Pasaron 584 pruebas y la inspección del ejecutable de verificación. [Editor](docs/evidence/M6-EDITOR-DE-PALETAS.md).
+
 Control 14:57 Bogotá. M6 comprobó en Windows el aviso simulado de 20 s, los dos idiomas y temas, la caducidad, el cierre y la acción con Enter al 200 %. Pasaron 578 pruebas y la inspección del ejecutable alternativo. Quedan el aviso de una versión real al arrancar y la instalación verificada. [Aviso](docs/evidence/M6-AVISO-DE-ACTUALIZACION.md).
 
 Control 14:36 Bogotá. M4/M7 verificaron reanudar y pausar cinco trabajos desde Detalles. La tarea separada quedó intacta. El entorno bloqueó la conexión local y quedan las transferencias efectivas con la ventana abierta. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md).
@@ -255,6 +257,8 @@ Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior l
 - [ ] 14 Despliegue: **solo Sebas y Claude**. Codex llega hasta la lista previa (M9)
 
 ## Decisiones
+
+- 2026-11-20: el editor exige contraste de texto de 7:1 en ambos fondos al guardar. Conserva la compatibilidad de paletas ya importadas desde 4,5:1. Para crear por encima del límite, el usuario primero elige cuál retirar.
 | Fecha | Decisión | Por qué |
 | --- | --- | --- |
 | 2026-11-16 | Tauri 2 + Rust, interfaz HTML, motores como programas aparte | `AGENTS.md`; accesibilidad de WebView2; misma pila que QuietCloud |
