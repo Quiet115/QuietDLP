@@ -1,5 +1,5 @@
 use crate::{
-    conversion::{ConversionService, SelectedInput},
+    conversion::{ConversionService, SelectedInput, validate_slideshow_request},
     download_work::DownloadWork,
     engines::{DownloadExecutable, EngineManager},
     gate::{Gate, Permit},
@@ -53,6 +53,48 @@ pub enum Job {
     Conversion {
         target: String,
     },
+    Slideshow {
+        photo_count: usize,
+        max_audio_seconds: u32,
+    },
+}
+impl Job {
+    fn is_local(&self) -> bool {
+        !matches!(self, Self::Download)
+    }
+}
+
+#[derive(Clone)]
+enum LocalGrant {
+    Conversion(Arc<SelectedInput>),
+    Slideshow {
+        photos: Arc<[SelectedInput]>,
+        audio: Arc<SelectedInput>,
+    },
+}
+impl LocalGrant {
+    fn title(&self) -> String {
+        match self {
+            Self::Conversion(selected) => selected.title(),
+            Self::Slideshow { photos, .. } => photos[0].title(),
+        }
+    }
+    fn matches(&self, job: &Job) -> bool {
+        match (self, job) {
+            (Self::Conversion(_), Job::Conversion { .. }) => true,
+            (
+                Self::Slideshow { photos, .. },
+                Job::Slideshow {
+                    photo_count,
+                    max_audio_seconds,
+                },
+            ) => {
+                photos.len() == *photo_count
+                    && validate_slideshow_request(*photo_count, *max_audio_seconds).is_ok()
+            }
+            _ => false,
+        }
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Download {
@@ -188,7 +230,7 @@ struct Inner {
     running: Mutex<HashMap<String, Running>>,
     slots: Gate,
     conversions: Option<ConversionService>,
-    inputs: Mutex<HashMap<String, Arc<SelectedInput>>>,
+    inputs: Mutex<HashMap<String, LocalGrant>>,
     space: SpaceCheck,
     recovered: bool,
     cleanup_pending: AtomicBool,
@@ -330,7 +372,7 @@ impl Queue {
                 item.state = State::Paused;
                 item.message = Some("interrupted".into());
             }
-            if matches!(item.job, Job::Conversion { .. })
+            if item.job.is_local()
                 && item.state == State::Paused
                 && item.pending_publication.is_none()
             {
@@ -1073,7 +1115,6 @@ impl Queue {
         selected: impl Into<Arc<SelectedInput>>,
         target_id: &str,
     ) -> io::Result<String> {
-        let selected = selected.into();
         if self.0.conversions.is_none() {
             return Err(io::Error::other("conversion_unavailable"));
         }
@@ -1081,6 +1122,47 @@ impl Queue {
             .into_iter()
             .find(|target| target.id == target_id)
             .ok_or_else(|| io::Error::other("invalid_conversion_target"))?;
+        self.enqueue_local(
+            LocalGrant::Conversion(selected.into()),
+            Job::Conversion {
+                target: target_id.into(),
+            },
+            target.quality,
+            "quietdlp-convert:",
+        )
+    }
+    pub fn enqueue_slideshow(
+        &self,
+        photos: impl Into<Arc<[SelectedInput]>>,
+        audio: impl Into<Arc<SelectedInput>>,
+        max_audio_seconds: u32,
+    ) -> io::Result<String> {
+        if self.0.conversions.is_none() {
+            return Err(io::Error::other("conversion_unavailable"));
+        }
+        let photos = photos.into();
+        let photo_count = photos.len();
+        validate_slideshow_request(photo_count, max_audio_seconds)?;
+        self.enqueue_local(
+            LocalGrant::Slideshow {
+                photos,
+                audio: audio.into(),
+            },
+            Job::Slideshow {
+                photo_count,
+                max_audio_seconds,
+            },
+            Quality::default(),
+            "quietdlp-slideshow:",
+        )
+    }
+    fn enqueue_local(
+        &self,
+        selected: LocalGrant,
+        job: Job,
+        quality: Quality,
+        source: &str,
+    ) -> io::Result<String> {
         self.check_space()?;
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1092,15 +1174,13 @@ impl Queue {
             history_hidden: false,
             follow_id: None,
             id: id.clone(),
-            url: "quietdlp-convert:".into(),
+            url: source.into(),
             title: selected.title(),
-            quality: target.quality,
+            quality,
             trim: None,
             processing: Default::default(),
             group: None,
-            job: Job::Conversion {
-                target: target_id.into(),
-            },
+            job,
             state: State::Queued,
             progress: 0.0,
             message: None,
@@ -1144,7 +1224,23 @@ impl Queue {
         id: &str,
         selected: impl Into<Arc<SelectedInput>>,
     ) -> io::Result<()> {
-        let selected = selected.into();
+        self.reselect_local(id, LocalGrant::Conversion(selected.into()))
+    }
+    pub fn reselect_slideshow(
+        &self,
+        id: &str,
+        photos: impl Into<Arc<[SelectedInput]>>,
+        audio: impl Into<Arc<SelectedInput>>,
+    ) -> io::Result<()> {
+        self.reselect_local(
+            id,
+            LocalGrant::Slideshow {
+                photos: photos.into(),
+                audio: audio.into(),
+            },
+        )
+    }
+    fn reselect_local(&self, id: &str, selected: LocalGrant) -> io::Result<()> {
         let running = self
             .0
             .running
@@ -1167,7 +1263,7 @@ impl Queue {
             .iter()
             .position(|item| item.id == id)
             .ok_or_else(|| io::Error::other("download not found"))?;
-        if !matches!(items[index].job, Job::Conversion { .. })
+        if !selected.matches(&items[index].job)
             || !matches!(
                 items[index].state,
                 State::Paused | State::Failed | State::Canceled
@@ -1245,7 +1341,7 @@ impl Queue {
                     }
                     self.change(&id, |item| item.pending_publication = None, true)?;
                 }
-                if matches!(item.job, Job::Conversion { .. })
+                if item.job.is_local()
                     && !self
                         .0
                         .inputs
@@ -1335,13 +1431,13 @@ impl Queue {
             .into_iter()
             .find(|v| v.id == id)
             .ok_or_else(|| io::Error::other("download not found"))?;
-        if let Job::Conversion { target } = &item.job {
+        if item.job.is_local() {
             let permit = tokio::select! {
                 slot=self.0.slots.acquire()=>slot,
                 request=control.recv()=>{self.stop_state(id,request)?;return Ok(());}
             };
             self.check_space()?;
-            return self.run_conversion(id, target, permit, control).await;
+            return self.run_local(id, &item.job, permit, control).await;
         }
         let mut network = self.0.network.subscribe();
         let mut retried = 0;
@@ -1740,10 +1836,10 @@ impl Queue {
             }
         }
     }
-    async fn run_conversion(
+    async fn run_local(
         &self,
         id: &str,
-        target: &str,
+        job: &Job,
         permit: Permit,
         mut control: mpsc::Receiver<Control>,
     ) -> io::Result<()> {
@@ -1769,13 +1865,48 @@ impl Queue {
             true,
         )?;
         let mut last = std::time::Instant::now();
-        let output = tokio::select! {
-            result = service.convert_reserved(&selected, target, permit, |progress| {
-                if last.elapsed().as_millis() >= 100 {
-                    let _ = self.change(id, |item| item.progress = f64::from(progress.max(0)), false);
-                    last = std::time::Instant::now();
+        let progress = |progress: i32| {
+            if last.elapsed().as_millis() >= 100 {
+                let _ = self.change(id, |item| item.progress = f64::from(progress.max(0)), false);
+                last = std::time::Instant::now();
+            }
+        };
+        let journal = |publication: &Publication| {
+            self.change(
+                id,
+                |item| item.pending_publication = Some(publication.clone()),
+                true,
+            )
+        };
+        let process = async {
+            match (job, selected) {
+                (Job::Conversion { target }, LocalGrant::Conversion(selected)) => {
+                    service
+                        .convert_reserved(&selected, target, permit, progress, journal)
+                        .await
                 }
-            }, |publication| self.change(id, |item| item.pending_publication = Some(publication.clone()), true)) => result?,
+                (
+                    Job::Slideshow {
+                        max_audio_seconds, ..
+                    },
+                    LocalGrant::Slideshow { photos, audio },
+                ) => {
+                    service
+                        .slideshow_reserved(
+                            &photos,
+                            &audio,
+                            *max_audio_seconds,
+                            permit,
+                            progress,
+                            journal,
+                        )
+                        .await
+                }
+                _ => Err(io::Error::other("local_input_reselect")),
+            }
+        };
+        let output = tokio::select! {
+            result = process => result?,
             request = control.recv() => { self.stop_state(id, request)?; return Ok(()); }
         };
         self.change(

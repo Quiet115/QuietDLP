@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 22:00 Bogotá. M4 verificó en Windows la selección, el orden y la creación de un vídeo local de dos fotos. La cola y el historial mostraron el 100 % y se conservaron las tres entradas. Pasaron 589 pruebas ordinarias. Queda el flujo desde una galería. [Presentación](docs/evidence/M4-PRESENTACION-SINTETICA.md).
+
 Control 21:38 Bogotá. M4 conectó el generador de presentaciones al procesamiento local. Pasaron la verificación de cuatro formatos de foto, los casos de registro fallido y colisión, 585 pruebas y el ejecutable de verificación. Quedan cola y selectores. [Presentación](docs/evidence/M4-PRESENTACION-SINTETICA.md).
 
 Control 19:50 Bogotá. M6 comprobó el editor en español e inglés, con rechazo por contraste, guardado con Enter al 200 % y cancelación de retirada. El límite conserva las 12 paletas existentes. Pasaron 584 pruebas y la inspección del ejecutable de verificación. [Editor](docs/evidence/M6-EDITOR-DE-PALETAS.md).

@@ -6,7 +6,7 @@ import {createPaletteEditor} from './palette-editor.js';
 import {languages,defaults,paletteCatalog,settingsRegistry,sponsorCategories,searchSettings,effectivePalette,quality,settingsGroups,settingsTabDestination,visibleRows,queueGroupRows,rowWindow,availableVideoHeights,currentInspection,applyQueueSnapshot,applyQueueChange,downloadAnnouncement,incomingView,afterSubmittedLink,rowActions,groupActions,describeSettingsProfile,FEATURES} from './model.js';
 import {createDuplicatePrompt,enqueueWithDuplicateConfirmation} from './duplicate.js';
 import {createConfirmationPrompt,requestWithLocalAddressConsent} from './confirmation.js';
-import {createConversion} from './conversion.js';
+import {createConversion,createSlideshow} from './conversion.js';
 import {startupFailure} from './model.js';
 import {copyVerifiedOutputPath,createJobDetails} from './job-details.js';
 import {createShutdown} from './shutdown.js';
@@ -100,6 +100,16 @@ const groups=createGroups({el,button:(...args)=>button(...args),label,select,t,g
   requestRender:()=>{if(page==='groups')render();},onQueued:result=>{if(page==='groups'){page='queue';render();document.querySelector('main')?.focus({preventScroll:true});}status.textContent=t(result.warning??'groupQueued').replace('{count}',result.ids.length);},
 });
 const conversion=createConversion({el,button:(...args)=>button(...args),label,select,t,action,requestRender:()=>render(),onOpen:()=>{page='convert';render();},onQueued:()=>{page='queue';render();document.querySelector('main')?.focus({preventScroll:true});}});
+const slideshowView=createSlideshow({el,button:(...args)=>button(...args),label,select,t,action,
+  requestRender:()=>{if(page==='convert'&&!shutdown.active())render();},
+  onOpen:()=>{page='convert';render();},
+  onQueued:()=>{page='queue';render();document.querySelector('main')?.focus({preventScroll:true});},
+  focus:id=>{
+    const control=document.getElementById(id);
+    control?.focus({preventScroll:true});
+    control?.scrollIntoView({block:'nearest',inline:'nearest'});
+  },
+});
 const rulesEditor=createSiteRules({el,button:(...args)=>button(...args),label,select,t,
   request:async(command,args)=>{try{if(!invoke)return {error:'unimplemented'};return {value:await invoke(command,args)};}catch(error){const key=String(error);return {error:Object.hasOwn(languages.en,key)?key:'unknownError'};}},
   getModes:()=>modeMenu,getRules:()=>siteRules,onRules:rules=>siteRules=rules,requestRender:()=>render(),
@@ -155,6 +165,7 @@ const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getIte
     }
     if(key==='copyOutputPath')return copyPublishedPath(item.id);
     if(key==='reselectLocalFile'){jobDetails.close();return conversion.choose(item);}
+    if(key==='reselectSlideshow'){jobDetails.close();return slideshowView.choose(item);}
     if(key==='hide_history_entry'||key==='show_history_entry'){
       const snapshot=await action('set_history_hidden',{id:item.id,hidden:key==='hide_history_entry'});
       if(snapshot){receiveSnapshot(snapshot);status.textContent=t(key==='hide_history_entry'?'historyEntryHidden':'historyEntryRestored');}
@@ -432,7 +443,7 @@ function renderApp(){feedback.hide();groups.hide();downloadsView?.observer.disco
   updateFollowNavigation();
   if(page==='settings'){renderSettings(main);return;}
   if(page==='groups'){groups.render(main);return;}
-  if(page==='convert'){conversion.render(main);return;}
+  if(page==='convert'){conversion.render(main);slideshowView.render(main);return;}
   if(page==='following'){followingView.render(main);return;}
   renderDownloads(main);
 }

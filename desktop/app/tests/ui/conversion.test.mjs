@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {conversionLabel,conversionWarnings} from '../../ui/js/conversion.js';
+import {conversionLabel,conversionWarnings,createSlideshow} from '../../ui/js/conversion.js';
 import {languages} from '../../ui/js/model.js';
 import {rowActions} from '../../ui/js/model.js';
 test('a pending publication is recovered before asking for another source selection',()=>{
@@ -10,6 +10,56 @@ test('a pending publication is recovered before asking for another source select
   assert.deepEqual(rowActions({...item,pending_publication:null}),['reselectLocalFile','cancel','hide_history_entry']);
   assert.deepEqual(rowActions({...item,state:'processing'}),['pause','cancel']);
   assert.deepEqual(rowActions({...item,state:'done'}),[]);
+  assert.deepEqual(rowActions({...item,job:{kind:'slideshow'}}),['resume']);
+  assert.deepEqual(rowActions({...item,job:{kind:'slideshow'},pending_publication:null}),
+    ['reselectSlideshow','cancel','hide_history_entry']);
+});
+
+function slideshowFixture(){
+  const el=(tag,attrs={},children=[])=>({tag,attrs,children,append(...nodes){children.push(...nodes);}});
+  const list=node=>[node,...node.children.flatMap(list)];
+  let view,queued=0;
+  const calls=[];
+  const slideshow=createSlideshow({
+    el,button:(text,onclick,attrs)=>el('button',{text,onclick,...attrs}),
+    label:(key,input)=>el('label',{key},[input]),
+    select:(options,value,change)=>el('select',{options,value,change}),
+    t:key=>languages.es[key],focus:()=>{},onOpen:render,requestRender:render,onQueued:()=>queued++,
+    action:async(command,args)=>{
+      calls.push({command,args});
+      if(command==='pick_slideshow')return {token:'local-1',photos:['Rojo','Azul'],audio:'Tono'};
+      if(command==='queue_slideshow')return 'job-1';
+    },
+  });
+  function render(){view=el('main');slideshow.render(view);}
+  render();
+  return {slideshow,calls,get queued(){return queued;},get nodes(){return list(view);},
+    find:id=>list(view).find(node=>node.attrs.id===id)};
+}
+
+test('a reviewed photo order and duration go to native code only when queued',async()=>{
+  const f=slideshowFixture();
+  await f.find('choose-slideshow').attrs.onclick();
+  assert.deepEqual(f.calls.map(call=>call.command),['pick_slideshow']);
+  f.find('slideshow-up-1').attrs.onclick();
+  assert.deepEqual(f.nodes.filter(node=>node.tag==='li').map(node=>node.children[0].children[0].attrs.text),['Azul','Rojo']);
+  f.nodes.find(node=>node.tag==='select').attrs.change('30');
+  await f.find('queue-slideshow').attrs.onclick();
+  assert.deepEqual(f.calls.at(-1),{command:'queue_slideshow',args:{token:'local-1',order:[1,0],maxAudioSeconds:30,id:null}});
+  assert.equal(f.queued,1);
+});
+
+test('resuming a slideshow keeps its duration and requires the original photo count',async()=>{
+  const f=slideshowFixture();
+  const item={id:'previous',job:{kind:'slideshow',photo_count:3,max_audio_seconds:45}};
+  await f.slideshow.choose(item);
+  assert.equal(f.find('queue-slideshow').attrs.disabled,true);
+  await f.find('queue-slideshow').attrs.onclick();
+  assert.equal(f.calls.length,1);
+  await f.slideshow.choose({...item,job:{...item.job,photo_count:2}});
+  assert.equal(f.nodes.find(node=>node.tag==='select').attrs.value,45);
+  await f.find('queue-slideshow').attrs.onclick();
+  assert.deepEqual(f.calls.at(-1),{command:'queue_slideshow',args:{token:'local-1',order:[0,1],maxAudioSeconds:45,id:'previous'}});
 });
 test('conversion labels keep codec copying distinct from re-encoding in both languages',()=>{
   for(const strings of Object.values(languages)){

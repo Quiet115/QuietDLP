@@ -36,11 +36,13 @@ Varios enlaces permite pegar una dirección completa por línea o inspeccionar u
 
 Detalles muestra las opciones y acciones del trabajo. Pausar conserva sus parciales. Cancelar no borra archivos ajenos ni sustituye un archivo final existente. La publicación registra hash e identidad; una colisión de nombre añade un sufijo como ` (2)`.
 
+En Avanzado, «Convertir un archivo» también crea una presentación MP4 a partir de fotos y un archivo de música local. Puedes ordenar las fotos antes de enviarlas a la cola. La aplicación conserva los originales.
+
 Comentarios muestra el diagnóstico y el enlace antes de copiar. Sin acceso al portapapeles, el texto visible permite copia manual. La edición y envío del reporte se hacen fuera de la app por decisión del usuario.
 
 ## Pendientes relevantes
 
-Quedan galerías y fotos de perfil, presentaciones, claves de sitios, subtítulos separados, división por capítulos y la instalación de actualizaciones de la app. También falta probar «Abrir archivo» con un reproductor, incorporar la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
+Quedan galerías y fotos de perfil, presentaciones desde galerías, claves de sitios, subtítulos separados, división por capítulos y la instalación de actualizaciones de la app. También falta probar «Abrir archivo» con un reproductor, incorporar la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
 
 La app separa las carpetas de datos y de trabajo. Retira una copia privada registrada cuando verifica la identidad de ambos archivos y confirma que su SHA-256 coincide. Si la verificación o la retirada falla, conserva la copia y muestra un aviso. [Pruebas de limpieza](docs/evidence/M4-LIMPIEZA-COPIAS-PRIVADAS.md).
 

@@ -22,6 +22,7 @@ struct Services {
     recovered_settings: bool,
     app_update_gate: tokio::sync::Mutex<()>,
     local: crate::local::Selections,
+    slideshows: crate::local::Selections<crate::local::SlideshowSelection>,
     integrity: std::sync::Arc<crate::integrity::Bundle>,
     managed_engine: std::sync::Arc<qdlp_engine::engines::EngineManager>,
     network: Mutex<Option<qdlp_engine::network::NetworkMonitor>>,
@@ -980,6 +981,134 @@ pub async fn reselect_local(
     state.queue.resume(&id).map_err(failure)?;
     state.local.clear(&token)
 }
+
+#[derive(serde::Serialize)]
+pub struct SlideshowChoice {
+    token: String,
+    photos: Vec<String>,
+    audio: String,
+}
+
+#[tauri::command]
+pub async fn pick_slideshow(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<Option<SlideshowChoice>, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let _picking = state.local.begin_pick()?;
+    let (send, receive) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter(
+            "PNG / JPEG / WebP / BMP",
+            &["png", "jpg", "jpeg", "webp", "bmp"],
+        )
+        .pick_files(move |files| {
+            let _ = send.send(files);
+        });
+    let Some(files) = receive.await.map_err(|_| "local_selection_unavailable")? else {
+        return Ok(None);
+    };
+    if !(1..=qdlp_core::processing::SLIDESHOW_MAX_IMAGES).contains(&files.len()) {
+        return Err("invalid_slideshow".into());
+    }
+    let photos = tokio::task::spawn_blocking(move || {
+        files
+            .into_iter()
+            .map(selected_file)
+            .collect::<Result<Vec<_>, _>>()
+    })
+    .await
+    .map_err(|_| "local_selection_unavailable")??;
+    let (send, receive) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter(
+            "WAV / MP3 / FLAC / M4A / AAC / OGG / Opus",
+            &["wav", "mp3", "flac", "m4a", "aac", "ogg", "opus"],
+        )
+        .pick_file(move |file| {
+            let _ = send.send(file);
+        });
+    let Some(file) = receive.await.map_err(|_| "local_selection_unavailable")? else {
+        return Ok(None);
+    };
+    let audio = tokio::task::spawn_blocking(move || selected_file(file))
+        .await
+        .map_err(|_| "local_selection_unavailable")??;
+    let photo_names = photos
+        .iter()
+        .map(qdlp_engine::conversion::SelectedInput::title)
+        .collect();
+    let audio_name = audio.title();
+    let token = state.slideshows.store(crate::local::SlideshowSelection {
+        photos,
+        audio: std::sync::Arc::new(audio),
+    })?;
+    Ok(Some(SlideshowChoice {
+        token,
+        photos: photo_names,
+        audio: audio_name,
+    }))
+}
+
+fn selected_file(
+    file: tauri_plugin_dialog::FilePath,
+) -> Result<qdlp_engine::conversion::SelectedInput, String> {
+    let path = file.into_path().map_err(|_| "invalid_local_input")?;
+    qdlp_engine::conversion::SelectedInput::from_native_selection(&path)
+        .map_err(|_| "invalid_local_input".into())
+}
+
+#[tauri::command]
+pub async fn queue_slideshow(
+    window: tauri::WebviewWindow,
+    token: String,
+    order: Vec<usize>,
+    max_audio_seconds: u32,
+    id: Option<String>,
+    state: tauri::State<'_, Application>,
+) -> Result<String, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    state.integrity.ensure().await?;
+    let _picking = state.local.begin_pick()?;
+    let selected = state.slideshows.get(&token)?;
+    let photos = selected.ordered_photos(&order)?;
+    let audio = selected.audio.clone();
+    let id = if let Some(id) = id {
+        state
+            .queue
+            .reselect_slideshow(&id, photos, audio)
+            .map_err(failure)?;
+        state.queue.resume(&id).map_err(failure)?;
+        id
+    } else {
+        state
+            .queue
+            .enqueue_slideshow(photos, audio, max_audio_seconds)
+            .map_err(failure)?
+    };
+    state.slideshows.clear(&token)?;
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn clear_slideshow(
+    window: tauri::WebviewWindow,
+    token: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let _picking = state.local.begin_pick()?;
+    state.slideshows.clear(&token)
+}
 #[tauri::command]
 pub async fn verified_output_path(
     window: tauri::WebviewWindow,
@@ -1373,6 +1502,7 @@ fn open_services(
         recovered_settings,
         app_update_gate: tokio::sync::Mutex::new(()),
         local: crate::local::Selections::default(),
+        slideshows: crate::local::Selections::default(),
         integrity: std::sync::Arc::new(crate::integrity::Bundle::new(engines)),
         managed_engine,
         network: Mutex::new(None),
@@ -1473,6 +1603,36 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn slideshow_order_selects_each_native_grant_exactly_once() {
+        use qdlp_engine::conversion::SelectedInput;
+        let root = fixture();
+        let input = |name: &str| {
+            let path = root.join(name);
+            fs::write(&path, b"synthetic").unwrap();
+            SelectedInput::from_native_selection(&path).unwrap()
+        };
+        let selected = crate::local::SlideshowSelection {
+            photos: vec![input("red.png"), input("blue.jpg")],
+            audio: std::sync::Arc::new(input("song.wav")),
+        };
+        assert_eq!(
+            selected
+                .ordered_photos(&[1, 0])
+                .unwrap()
+                .iter()
+                .map(SelectedInput::title)
+                .collect::<Vec<_>>(),
+            ["blue", "red"]
+        );
+        for invalid in [&[0][..], &[0, 0], &[0, 2], &[0, 1, 2]] {
+            assert_eq!(
+                selected.ordered_photos(invalid).unwrap_err(),
+                "invalid_slideshow"
+            );
+        }
+    }
+
     #[test]
     fn changing_a_palette_updates_memory_only_after_an_atomic_save() {
         use qdlp_core::palettes::{DesktopPaletteChange, DesktopPaletteDraft};

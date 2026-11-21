@@ -99,6 +99,11 @@ pub fn friendly_key(raw: &str) -> &'static str {
         "conversion_failed",
         "conversion_unavailable",
         "conversion_busy",
+        "invalid_slideshow",
+        "slideshow_inputs_too_large",
+        "slideshow_invalid_photo",
+        "slideshow_invalid_audio",
+        "slideshow_failed",
         "engine_checksum_mismatch",
         "engine_verification_failed",
     ] {

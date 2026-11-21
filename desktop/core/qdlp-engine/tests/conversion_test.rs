@@ -180,7 +180,7 @@ async fn slideshow_renders_real_photos_and_audio_and_commits_an_owned_output() {
         sources.each_ref().map(|file| std::fs::read(file).unwrap()),
         expected
     );
-    let result = Command::new(ffprobe)
+    let result = Command::new(&ffprobe)
         .args([
             "-v",
             "error",
@@ -242,6 +242,60 @@ async fn slideshow_renders_real_photos_and_audio_and_commits_an_owned_output() {
         "{}: 320x180 H.264 + AAC, {seconds:.3} seconds",
         output.path.file_name().unwrap().to_string_lossy()
     );
+
+    use qdlp_engine::queue::{Job, Queue, State};
+    let queue_root = root.join("queue");
+    let open_queue = || {
+        Queue::open_with_conversion(
+            queue_root.join("state"),
+            queue_root.join("outputs"),
+            ffmpeg.clone(),
+            ffmpeg.clone(),
+            ffprobe.clone(),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open_queue();
+    queue.configure_network(true, qdlp_core::connectivity::NetworkState::Offline);
+    let mut events = queue.subscribe();
+    let id = queue.enqueue_slideshow(photos, song, 0).unwrap();
+    let queued = events.try_recv().unwrap().item;
+    assert_eq!(queued.id, id);
+    assert_eq!(queued.state, State::Queued);
+    assert!(matches!(
+        queued.job,
+        Job::Slideshow {
+            photo_count: 4,
+            max_audio_seconds: 0
+        }
+    ));
+    let stored = tokio::time::timeout(Duration::from_secs(15), async {
+        loop {
+            let event = events.recv().await.unwrap().item;
+            if event.id == id && matches!(event.state, State::Done | State::Failed) {
+                break event;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(stored.state, State::Done, "{:?}", stored.message);
+    assert_eq!(stored.progress, 100.0);
+    assert!(stored.pending_publication.is_none());
+    let queued_output = stored.output.unwrap();
+    assert!(queued_output.strong_matches().unwrap());
+    queue.shutdown_checked().await.unwrap();
+    drop(queue);
+    let restored = open_queue().items().remove(0);
+    assert_eq!(restored.id, id);
+    assert_eq!(restored.state, State::Done);
+    assert_eq!(restored.output.unwrap().sha256, queued_output.sha256);
+    assert_eq!(
+        sources.each_ref().map(|file| std::fs::read(file).unwrap()),
+        expected
+    );
+    println!("Offline queue: published once and reopened at 100% with the same SHA-256");
 }
 #[cfg(windows)]
 #[tokio::test]

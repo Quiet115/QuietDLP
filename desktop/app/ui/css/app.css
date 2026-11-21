@@ -92,6 +92,12 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 .palette-color-field input[type=color] { width: 44px; height: 42px; padding: 4px; cursor: pointer }
 .palette-library #palette-editor-message:not(:empty) { margin-top: 10px }
 
+.slideshow-form { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px }
+.slideshow-photos { margin: 0; padding-inline-start: 28px }
+.slideshow-photos li { padding-block: 6px; border-bottom: 1px solid var(--line) }
+.slideshow-photos li > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere }
+.slideshow-form :is(button,select) { scroll-margin-block: 8px }
+
 @property --update-ring-angle {
   syntax: "<angle>";
   inherits: false;

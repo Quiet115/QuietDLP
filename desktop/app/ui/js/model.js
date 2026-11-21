@@ -156,7 +156,8 @@ export function rowActions(item){
   if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];
   const actions=[];
   if(['paused','failed','canceled'].includes(item.state)){
-    actions.push(item.job?.kind==='conversion'&&!item.pending_publication?'reselectLocalFile':'resume');
+    const localAction={conversion:'reselectLocalFile',slideshow:'reselectSlideshow'}[item.job?.kind];
+    actions.push(!item.pending_publication&&typeof localAction==='string'?localAction:'resume');
     if(!item.pending_publication&&item.state!=='canceled')actions.push('cancel');
   }
   if(!item.pending_publication){
@@ -168,7 +169,7 @@ export function rowActions(item){
 export function groupActions(items,id){
   const available=new Set();
   for(const item of items){
-    if(item.group?.id!==id||item.pending_publication||item.job?.kind==='conversion')continue;
+    if(item.group?.id!==id||item.pending_publication||['conversion','slideshow'].includes(item.job?.kind))continue;
     const keys=rowActions(item);
     if(keys.includes('pause'))available.add('pause_group');
     if(item.state==='paused')available.add('resume_group');
@@ -296,6 +297,7 @@ export const FEATURES=[
   ['trim','featureTrim'],
   ['featureAudioTitle','featureAudioQuality'],
   ['convert','featureConversion'],
+  ['slideshow','featureSlideshow'],
   ['featureIncomingTitle','featureIncoming'],
   ['featurePrivacyTitle','featurePrivacy'],
   ['engineAutoUpdate','featureEngineUpdates'],

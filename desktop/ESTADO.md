@@ -4,6 +4,10 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 22:00 Bogotá. M4 verificó en Windows la selección, el orden y la creación de un vídeo local de dos fotos. La cola y el historial mostraron el 100 % y se conservaron las tres entradas. Pasaron 589 pruebas ordinarias. Queda el flujo desde una galería. [Presentación](docs/evidence/M4-PRESENTACION-SINTETICA.md).
+
+- M7 actualizó la matriz con la presentación local. Las 22 funciones obligatorias aplicables se reparten en una verificada, 17 parciales y cuatro por incorporar. M8 cotejó los 49 comandos nativos y sus comprobaciones de ventana y origen. [Paridad](docs/evidence/M7-PARIDAD.md). [Comprobación nativa](docs/REQUISITOS-BASE.md).
+
 - Control 21:38 Bogotá. M4 verificó el procesamiento privado y la publicación de una presentación de cuatro fotos. La salida H.264/AAC duró 12 s, mantuvo el orden y conservó originales y archivo ajeno. Pasaron 585 pruebas ordinarias y el ensayo con FFmpeg y FFprobe verificados. [Presentación](docs/evidence/M4-PRESENTACION-SINTETICA.md).
 
 - Control 19:50 Bogotá. M6 añadió el editor de paletas y comprobó crear, rechazar por contraste y editar en dos copias de Windows. Enter guardó al 200 % de zoom y Escape conservó la paleta al cancelar su retirada. Pasaron 584 pruebas, formato, Clippy e inspección del ejecutable. [Editor](docs/evidence/M6-EDITOR-DE-PALETAS.md).
@@ -327,7 +331,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M1 | Parcial: IPC/identidad/parser y apertura real con descarga local, teclado y persistencia comprobados; GUI autorizada (M1-M2-VENTANA-REAL). V1/E1 forzado/reanudación y registro OS/instalación ya ejecutados (M2-E1-CIERRE-FORZADO, M2-INSTALACION-REAL). Restan V2 invocación del protocolo/bandeja/avisos/desinstalación/rendimiento completo, sesiones V5 y avisos/licencias V6. V3 recomendado con límites; firma de prueba V4 comprobada. |
 | M2 | Parcial: recorrido real, E1 forzado/reanudación e instalación/descarga desde paquete comprobados. La copia de repetición ya está instalada. Queda la retirada manual con «borrar datos» desmarcado, cotejar el fixture y revisión de Claude. |
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
-| M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
+| M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento, presentación desde archivos locales y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
 | M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, el buscador de Ajustes, el historial de 5.000 filas y el tamaño mínimo con zoom al 200 %. Quedan los recorridos completos de ambos modos, Narrator, alto contraste y escalado de Windows. |
 | M6 | Parcial. Perfil de ajustes y editor de paletas probados en ventana. Quedan restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
 | M7 | Parcial. Cinco descargas concurrentes con el motor real, recorrido de 5.000 filas en ventana y muestra de CPU y memoria en reposo. Quedan la concurrencia con la ventana activa, el tiempo hasta poder interactuar, las pruebas de caos, la paridad y Narrator. |

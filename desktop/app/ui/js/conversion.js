@@ -78,3 +78,95 @@ export function createConversion({el,button,label,select,t,action,requestRender,
   }
   return {render,choose,clear};
 }
+
+export function createSlideshow({el,button,label,select,t,action,requestRender,onOpen,onQueued,focus}){
+  let choice=null,resuming=null,order=[],length=0,busy=false;
+
+  async function choose(item=null){
+    if(busy)return;
+    const previous=choice?.token;
+    choice=null;
+    resuming=item;
+    length=item?.job?.max_audio_seconds??0;
+    busy=true;
+    onOpen();
+    if(previous)await action('clear_slideshow',{token:previous},true);
+    choice=await action('pick_slideshow');
+    order=choice?.photos.map((_,index)=>index)??[];
+    busy=false;
+    requestRender();
+    focus(choice?'slideshow-review':'choose-slideshow');
+  }
+  async function clear(){
+    if(busy)return;
+    const token=choice?.token;
+    choice=null;
+    order=[];
+    resuming=null;
+    requestRender();
+    focus('choose-slideshow');
+    if(token)await action('clear_slideshow',{token},true);
+  }
+  function move(position,offset){
+    if(busy)return;
+    const destination=position+offset;
+    if(destination<0||destination>=order.length)return;
+    const index=order[position];
+    [order[position],order[destination]]=[order[destination],index];
+    requestRender();
+    const direction=destination===0?'down':destination===order.length-1?'up':offset<0?'up':'down';
+    focus('slideshow-'+direction+'-'+index);
+  }
+  async function start(){
+    if(busy||!choice||resuming&&order.length!==resuming.job.photo_count)return;
+    busy=true;
+    requestRender();
+    const id=await action('queue_slideshow',{token:choice.token,order,maxAudioSeconds:length,id:resuming?.id??null});
+    busy=false;
+    if(id){
+      choice=null;
+      order=[];
+      resuming=null;
+      onQueued();
+    }else{
+      requestRender();
+      focus('queue-slideshow');
+    }
+  }
+  function render(main){
+    const children=[
+      el('h2',{id:'slideshow-title',text:t('slideshow')}),
+      el('p',{text:t('slideshowHelp')}),
+      button(t('slideshowPick'),()=>choose(resuming),{id:'choose-slideshow',disabled:busy}),
+    ];
+    if(resuming)children.push(el('p',{text:t('slideshowResume').replace('{count}',resuming.job.photo_count)}));
+    if(choice){
+      children.push(el('h3',{id:'slideshow-review',tabindex:-1,text:t('slideshowReview')}));
+      children.push(el('ol',{class:'slideshow-photos'},order.map((index,position)=>{
+        const name=choice.photos[index];
+        return el('li',{},[el('div',{},[
+          el('span',{text:name}),
+          el('div',{class:'actions'},[
+            button(t('slideshowUp'),()=>move(position,-1),{id:'slideshow-up-'+index,
+              'aria-label':t('slideshowUpFor').replace('{name}',name),disabled:busy||position===0}),
+            button(t('slideshowDown'),()=>move(position,1),{id:'slideshow-down-'+index,
+              'aria-label':t('slideshowDownFor').replace('{name}',name),disabled:busy||position===order.length-1}),
+          ]),
+        ])]);
+      })));
+      const duration=select([[0,t('slideshowWhole')],...[45,30,15].map(value=>[value,value+' '+t('seconds')])],
+        length,value=>{length=Number(value);});
+      duration.disabled=busy||Boolean(resuming);
+      const wrongCount=resuming&&order.length!==resuming.job.photo_count;
+      children.push(el('p',{text:t('slideshowAudio').replace('{name}',choice.audio)}),
+        label('slideshowLength',duration));
+      if(wrongCount)children.push(el('p',{role:'status',text:t('slideshowWrongCount')}));
+      children.push(el('div',{class:'actions'},[
+        button(t(resuming?'resume':'slideshowQueue'),start,{id:'queue-slideshow',class:'primary',disabled:busy||Boolean(wrongCount)}),
+        button(t('clear'),clear,{disabled:busy}),
+      ]));
+    }
+    main.append(el('section',{class:'conversion-form slideshow-form','aria-labelledby':'slideshow-title','aria-busy':String(busy)},children));
+  }
+  return {render,choose};
+}

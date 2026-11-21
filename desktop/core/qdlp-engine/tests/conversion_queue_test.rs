@@ -33,6 +33,55 @@ async fn finished(queue: &Queue, id: &str) {
     .await
     .unwrap();
 }
+#[tokio::test]
+async fn reopening_a_slideshow_never_recovers_authority_to_read_its_original_files() {
+    use qdlp_engine::queue::Job;
+    let root = common::directory("slideshow-reopen");
+    let old = queue(&root);
+    let image = root.join("fixture-image-private.png");
+    let audio = root.join("fixture-song-private.wav");
+    std::fs::write(&image, b"synthetic photo bytes").unwrap();
+    std::fs::write(&audio, b"synthetic audio bytes").unwrap();
+    let photos = || vec![SelectedInput::from_native_selection(&image).unwrap()];
+    let song = || SelectedInput::from_native_selection(&audio).unwrap();
+    let id = old.enqueue_slideshow(photos(), song(), 15).unwrap();
+    let persisted = std::fs::read(root.join("data/queue.json")).unwrap();
+    let wire = String::from_utf8_lossy(&persisted);
+    assert!(!wire.contains("fixture-song-private"));
+    assert!(!wire.contains("fixture-image-private.png"));
+
+    let new_root = common::directory("slideshow-reopen-copy");
+    std::fs::create_dir(new_root.join("data")).unwrap();
+    std::fs::write(new_root.join("data/queue.json"), persisted).unwrap();
+    let reopened = queue(&new_root);
+    let row = reopened.items().remove(0);
+    assert!(matches!(
+        row.job,
+        Job::Slideshow {
+            photo_count: 1,
+            max_audio_seconds: 15
+        }
+    ));
+    assert_eq!(row.state, State::Paused);
+    assert_eq!(
+        reopened.resume(&id).unwrap_err().to_string(),
+        "local_input_reselect"
+    );
+    assert!(
+        reopened
+            .reselect_slideshow(&id, Vec::new(), song())
+            .is_err()
+    );
+    assert!(reopened.reselect_conversion(&id, song()).is_err());
+    reopened.reselect_slideshow(&id, photos(), song()).unwrap();
+    reopened.resume(&id).unwrap();
+    finished(&reopened, &id).await;
+    assert_eq!(reopened.items()[0].state, State::Failed);
+    assert_eq!(std::fs::read(&image).unwrap(), b"synthetic photo bytes");
+    assert_eq!(std::fs::read(&audio).unwrap(), b"synthetic audio bytes");
+    old.shutdown().await;
+    reopened.shutdown().await;
+}
 #[cfg(windows)]
 #[tokio::test]
 async fn conversion_reports_pending_private_cleanup_as_a_warning_while_remaining_done() {

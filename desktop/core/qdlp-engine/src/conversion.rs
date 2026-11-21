@@ -23,14 +23,14 @@ use std::{
 };
 
 /// Construct only after an explicit native picker/drop selection. Never deserialize from IPC.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SelectedInput {
     path: PathBuf,
     source: InputSource,
     bytes: u64,
     modified: SystemTime,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum InputSource {
     Tracked(FileIdentity),
     Held(Arc<Mutex<File>>),
@@ -227,6 +227,20 @@ struct SlideshowSnapshot {
 }
 const SLIDESHOW_MAX_INPUT_BYTES: u64 = 256 * 1024 * 1024;
 
+pub(crate) fn validate_slideshow_request(
+    photo_count: usize,
+    max_audio_seconds: u32,
+) -> io::Result<()> {
+    if !(1..=SLIDESHOW_MAX_IMAGES).contains(&photo_count)
+        || !SLIDESHOW_SONG_LENGTHS
+            .iter()
+            .any(|&(seconds, _)| seconds == max_audio_seconds)
+    {
+        return Err(io::Error::other("invalid_slideshow"));
+    }
+    Ok(())
+}
+
 fn snapshot_path(path: &Path) -> io::Result<String> {
     path.to_str()
         .map(str::to_owned)
@@ -406,22 +420,36 @@ impl ConversionService {
         photos: &[SelectedInput],
         audio: &SelectedInput,
         max_audio_seconds: u32,
-        mut progress: impl FnMut(i32),
+        progress: impl FnMut(i32),
         before_move: impl FnMut(&crate::storage::Publication) -> io::Result<()>,
     ) -> io::Result<crate::storage::OwnedOutput> {
-        if photos.is_empty()
-            || photos.len() > SLIDESHOW_MAX_IMAGES
-            || !SLIDESHOW_SONG_LENGTHS
-                .iter()
-                .any(|&(seconds, _)| seconds == max_audio_seconds)
-        {
-            return Err(io::Error::other("invalid_slideshow"));
-        }
+        validate_slideshow_request(photos.len(), max_audio_seconds)?;
         let permit = self
             .0
             .slots
             .try_acquire()
             .ok_or_else(|| io::Error::other("conversion_busy"))?;
+        self.slideshow_reserved(
+            photos,
+            audio,
+            max_audio_seconds,
+            permit,
+            progress,
+            before_move,
+        )
+        .await
+    }
+
+    pub(crate) async fn slideshow_reserved(
+        &self,
+        photos: &[SelectedInput],
+        audio: &SelectedInput,
+        max_audio_seconds: u32,
+        permit: Permit,
+        mut progress: impl FnMut(i32),
+        before_move: impl FnMut(&crate::storage::Publication) -> io::Result<()>,
+    ) -> io::Result<crate::storage::OwnedOutput> {
+        validate_slideshow_request(photos.len(), max_audio_seconds)?;
         let snapshot = self.slideshow_snapshot(photos, audio, permit).await?;
         let result = self
             .render_slideshow(&snapshot, max_audio_seconds, &mut progress, before_move)
