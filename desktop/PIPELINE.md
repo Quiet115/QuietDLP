@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 23:02 Bogotá. M4 abrió un vídeo sintético desde Historial en el reproductor de Windows. Se vieron dos tramos y coincidieron las huellas del vídeo, la cola y los ajustes. [Apertura de archivos](docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
+
 Control 22:50 Bogotá. M2 superó la retirada de la copia de prueba conservando datos. Coinciden las huellas de 12 archivos, incluidos los ocho vídeos y la cola con sus diez trabajos. Se retiraron el acceso de Inicio, el protocolo y la entrada instalada. Queda la revisión de Claude. [Evidencia](docs/evidence/M2-INSTALACION-REAL.md).
 
 Control 22:21 Bogotá. M7 observó que Ajustes ya respondía a los 1.344 ms tras reabrir una copia aislada. La cifra incluye la latencia de observación. Queda repetir con perfiles nuevos. [Tiempo de arranque](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).

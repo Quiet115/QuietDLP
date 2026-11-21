@@ -42,7 +42,7 @@ Comentarios muestra el diagnóstico y el enlace antes de copiar. Sin acceso al p
 
 ## Pendientes relevantes
 
-Quedan galerías y fotos de perfil, presentaciones desde galerías, claves de sitios, subtítulos separados, división por capítulos y la instalación de actualizaciones de la app. También falta probar «Abrir archivo» con un reproductor, incorporar la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
+Quedan galerías y fotos de perfil, presentaciones desde galerías, claves de sitios, subtítulos separados, división por capítulos y la instalación de actualizaciones de la app. También queda incorporar la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
 
 La app separa las carpetas de datos y de trabajo. Retira una copia privada registrada cuando verifica la identidad de ambos archivos y confirma que su SHA-256 coincide. Si la verificación o la retirada falla, conserva la copia y muestra un aviso. [Pruebas de limpieza](docs/evidence/M4-LIMPIEZA-COPIAS-PRIVADAS.md).
 

@@ -17,3 +17,9 @@ Pasaron 44 pruebas nativas, Clippy y la inspección del ejecutable Windows. La c
 En el release `3327c6b0…f9ec086`, pulsé «Abrir archivo» sobre el MP4 sintético de `test-data/local-consent-gui-20261119`. El botón recibió el clic. No apareció una ventana de reproducción durante la observación. La app cerró con código cero y se mantuvieron los hashes del MP4, la cola y los ajustes. La reproducción en Windows sigue sin confirmar.
 
 La primera batería encontró una prueba intermitente del ejecutable sintético. Cerrar su tubería de salida reprodujo un pánico que podía aparecer como un diagnóstico espurio. El arnés ahora trata el cierre esperado de la tubería sin emitir ese diagnóstico. El ensayo directo terminó con código cero y cero diagnósticos. Pasaron las nueve pruebas de proceso y la batería completa. El cambio del arnés está en `1ac9727`.
+
+## Apertura en el reproductor de Windows
+
+20 de noviembre de 2026, 23:02 Bogotá. Abrí el MP4 sintético de 6 s desde Historial → Detalles → Abrir archivo, en la copia aislada de QuietDLP. Windows abrió Reproductor multimedia con el título «red (video)». Vi el cuadro rojo al comienzo y el azul tras mover el control al segundo 4. La prueba confirma la apertura y la decodificación de imágenes en ese reproductor. No medí el audio.
+
+La app cerró con código cero. El vídeo, la cola y los ajustes conservaron sus SHA-256 iniciales. Registro local spikes/evidence/m4-native-player-files-20261120.json. Quedan la Papelera y las rutas largas y de red en el Explorador.
