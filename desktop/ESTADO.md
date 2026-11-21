@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 23:20 Bogotá. M4 ejercitó el motor de galerías fijado con una página sintética. La consulta enumeró tres fotos y el rango elegido guardó dos, con sus huellas intactas. Queda conectar la prueba a la cola y a la ventana. [Galería de prueba](docs/evidence/M4-GALERIA-SINTETICA.md).
+
 - Control 23:14 Bogotá. M4/M7 verificaron que el Explorador selecciona un vídeo sintético con ruta local de 318 caracteres. La cola y el archivo conservaron sus huellas. [Prueba de ruta larga](docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
 
 - Control 23:12 Bogotá. M1/M6 conectaron la búsqueda de versiones de Windows al arranque con la preferencia de avisos. La búsqueda manual sigue disponible. Pasaron 592 pruebas y la inspección del ejecutable. Quedan la prueba con una publicación válida y la instalación verificada. [Consulta](docs/evidence/M1-M6-CONSULTA-APP.md).
