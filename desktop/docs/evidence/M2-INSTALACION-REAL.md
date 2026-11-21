@@ -43,3 +43,13 @@ Sebas completó la reinstalación autorizada. Se identificó en ejecución la co
 Se identificó la copia por la ruta exacta del binario instalado y se midieron el proceso principal y seis descendientes WebView2 durante 7,943 segundos. Los siete procesos conservaron identidad y fecha de inicio durante la muestra. CPU acumulada de 0,0156 segundos. Al finalizar, la suma de los conjuntos de trabajo fue 146280448 bytes (139,50 MiB) y la de memoria privada fue 174608384 bytes (166,52 MiB). Los conjuntos de trabajo pueden contar páginas compartidas varias veces. La memoria privada corresponde a memoria comprometida privada. La lectura se hizo sobre la copia preparada y no movió ni cerró su ventana. Quedan por medir el tiempo de apertura y el rendimiento bajo carga.
 
 2026-11-20. La copia fija todavía tiene `uninstall.exe`. El almacén aislado contiene diez trabajos y los ocho MP4 tienen el mismo SHA-256 que el vídeo original de prueba. Siguen pendientes la retirada manual con conservación de datos, el cotejo posterior y la revisión de Claude.
+
+## Retirada con conservación de datos · 2026-11-20
+
+A las 22:50 Bogotá, verifiqué el resultado de la retirada manual de la copia fija. Las capturas de Sebas muestran el destino test-data/installed-m2-20261118, la casilla «Delete the application data» desmarcada y la pantalla «Uninstallation Complete».
+
+Comprobé que desaparecieron la carpeta de instalación, el ejecutable, el desinstalador y el acceso en Inicio. No quedaban procesos del ejecutable instalado ni acceso de escritorio. La lectura directa del registro de usuario confirmó en las vistas de 32 y 64 bits que ya no figuran la entrada de aplicaciones instaladas ni el protocolo quietdlp. La clave de preferencias del fabricante sigue presente, como corresponde a la opción de conservar datos. La consulta inicial al registro estaba restringida y no era concluyente. La comprobación final se hizo con permisos de solo lectura.
+
+Cotejé el SHA-256 de los 12 archivos del registro previo, con coincidencia en todos. El almacén conserva los diez trabajos. Se conservan los ocho vídeos sintéticos, los ajustes, el seguimiento y las sesiones de prueba. La comprobación cubre la carpeta de datos aislada usada en el recorrido de M2.
+
+Registros locales spikes/evidence/m2-retention-preflight-20261120.json y m2-retention-result-20261120.json. Prueba superada. El cierre formal de M2 queda pendiente de la revisión de Claude.

@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 22:50 Bogotá. M2 superó la retirada de la copia de prueba conservando datos. Coinciden las huellas de 12 archivos, incluidos los ocho vídeos y la cola con sus diez trabajos. Se retiraron el acceso de Inicio, el protocolo y la entrada instalada. Queda la revisión de Claude. [Evidencia](docs/evidence/M2-INSTALACION-REAL.md).
+
 - Control 22:21 Bogotá. M7 observó que Ajustes ya respondía a los 1.344 ms tras reabrir una copia aislada. La cifra incluye la latencia de observación. Queda repetir con perfiles nuevos. [Tiempo de arranque](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
 
 - Control 22:15 Bogotá. M4/M7 verificaron cinco transferencias simultáneas con la ventana abierta. El grupo pausó cinco parciales y retomó desde el byte guardado de cada uno. Los cinco vídeos terminaron con la huella de la fuente. La tarea de control quedó igual. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md). [Consumo](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
@@ -335,7 +337,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | Hito | Estado y criterio todavía pendiente |
 | --- | --- |
 | M1 | Parcial: IPC/identidad/parser y apertura real con descarga local, teclado y persistencia comprobados; GUI autorizada (M1-M2-VENTANA-REAL). V1/E1 forzado/reanudación y registro OS/instalación ya ejecutados (M2-E1-CIERRE-FORZADO, M2-INSTALACION-REAL). Restan V2 invocación del protocolo/bandeja/avisos/desinstalación/rendimiento completo, sesiones V5 y avisos/licencias V6. V3 recomendado con límites; firma de prueba V4 comprobada. |
-| M2 | Parcial: recorrido real, E1 forzado/reanudación e instalación/descarga desde paquete comprobados. La copia de repetición ya está instalada. Queda la retirada manual con «borrar datos» desmarcado, cotejar el fixture y revisión de Claude. |
+| M2 | Parcial: recorrido real, E1 forzado/reanudación e instalación/descarga desde paquete comprobados. La retirada manual con «Borrar datos» desmarcado conservó el fixture. Queda la revisión de Claude antes del cierre formal. |
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento, presentación desde archivos locales y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |
 | M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, el buscador de Ajustes, el historial de 5.000 filas y el tamaño mínimo con zoom al 200 %. Quedan los recorridos completos de ambos modos, Narrator, alto contraste y escalado de Windows. |
@@ -356,7 +358,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Siguiente trabajo ejecutable
 
-M3 es el único hito cerrado. M2 está preparado para la retirada manual y el cotejo de datos. Mientras espera, continuar la ficha del motor de descargas y los criterios de `docs/M4-CIERRE-PENDIENTES.md`. La separación de raíces, el adaptador HTTPS y la limpieza de copias privadas ya tienen evidencia. Las reanudaciones únicas de 00:30 y 05:30 se consumieron. Revisar los mensajes de Claude antes de cada bloque grande.
+M3 es el único hito cerrado. La retirada y el cotejo de M2 están verificados. El cierre formal espera la revisión de Claude. Mientras espera, continuar la ficha del motor de descargas y los criterios de `docs/M4-CIERRE-PENDIENTES.md`. La separación de raíces, el adaptador HTTPS y la limpieza de copias privadas ya tienen evidencia. Las reanudaciones únicas de 00:30 y 05:30 se consumieron. Revisar los mensajes de Claude antes de cada bloque grande.
 
 - Control 2026-11-18 01:07 Bogotá: catálogo local Windows conectado a nombres ingleses de subtítulos, con respaldo puro y códigos originales intactos. Ejemplo OS y regresiones correctos; sin paquetes/lock/avisos nuevos. -Shell 216 Rust ordinarias/19 nativas/69 UI/12 herramientas/release/PE. docs/evidence/M3-M4-IDIOMAS-SUBTITULOS.md. Sin ventana, instalador previo y nueve hitos abiertos.
 
