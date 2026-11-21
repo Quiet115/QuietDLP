@@ -97,6 +97,7 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 .slideshow-photos li { padding-block: 6px; border-bottom: 1px solid var(--line) }
 .slideshow-photos li > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere }
 .slideshow-form :is(button,select) { scroll-margin-block: 8px }
+#gallery-preview { margin-top: 8px; overflow-wrap: anywhere }
 
 @property --update-ring-angle {
   syntax: "<angle>";

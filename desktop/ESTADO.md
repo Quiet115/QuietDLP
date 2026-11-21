@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 23:57 Bogotá. M4 conectó la vista previa de fotos en Avanzado. En Windows se verificaron el aviso de dirección local, la cancelación y la retirada del resultado al cambiar el enlace. Pasaron 594 pruebas. Quedan la descarga y la publicación desde la cola. [Galería](docs/evidence/M4-GALERIA-SINTETICA.md).
+
 - Control 23:20 Bogotá. M4 ejercitó el motor de galerías fijado con una página sintética. La consulta enumeró tres fotos y el rango elegido guardó dos, con sus huellas intactas. Queda conectar la prueba a la cola y a la ventana. [Galería de prueba](docs/evidence/M4-GALERIA-SINTETICA.md).
 
 - Control 23:14 Bogotá. M4/M7 verificaron que el Explorador selecciona un vídeo sintético con ruta local de 318 caracteres. La cola y el archivo conservaron sus huellas. [Prueba de ruta larga](docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
@@ -351,7 +353,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 | M5 | Parcial. En ventana se comprobaron las etiquetas, el teclado del flujo inicial, detalles y pausa, el buscador de Ajustes, el historial de 5.000 filas y el tamaño mínimo con zoom al 200 %. Quedan los recorridos completos de ambos modos, Narrator, alto contraste y escalado de Windows. |
 | M6 | Parcial. Perfil de ajustes y editor de paletas probados en ventana. Quedan restaurar historial y seguidos, actualizar la app y completar los recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
 | M7 | Parcial. Cinco descargas concurrentes con el motor real, recorrido de 5.000 filas en ventana y muestra de CPU y memoria en reposo. También pasaron cinco transferencias con la ventana activa, su pausa y reanudación. Se midió una primera interacción al reabrir. Quedan repetir el arranque en un entorno limpio, las pruebas de caos, la paridad y Narrator. |
-| M8 | Parcial. Requisitos base, notas bilingües y entrada de los 49 comandos Tauri cotejados. Quedan la revisión final de seguridad y la comprobación de avisos y notas contra la candidata instalada. |
+| M8 | Parcial. Requisitos base, notas bilingües y entrada de los 50 comandos Tauri cotejados. Quedan la revisión final de seguridad y la comprobación de avisos y notas contra la candidata instalada. |
 | M9 | Parcial. El instalador anterior conserva su SHA-256 y su firma de prueba. La simulación de publicación refleja los hitos abiertos. El instalador nuevo se generó en la carpeta de verificación con la receta de conservación y pasó la firma de prueba. Queda el ciclo de instalación, actualización y retirada. |
 
 ## Límites comprobados

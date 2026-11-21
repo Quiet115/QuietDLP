@@ -89,6 +89,8 @@ pub fn friendly_key(raw: &str) -> &'static str {
         "space_unknown",
         "errSpace",
         "probe_cleanup_failed",
+        "gallery_probe_failed",
+        "gallery_no_photos",
         "invalid_local_input",
         "local_input_changed",
         "input_identity_unavailable",

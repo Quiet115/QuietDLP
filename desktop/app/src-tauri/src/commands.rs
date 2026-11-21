@@ -548,6 +548,26 @@ pub async fn probe_link(
         .await
         .map_err(failure)
 }
+
+#[tauri::command]
+pub async fn probe_gallery(
+    window: tauri::WebviewWindow,
+    url: String,
+    allow_local_address: Option<bool>,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::probe::GalleryPreview, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    require_local_address_consent([url.as_str()], allow_local_address)?;
+    state.integrity.ensure().await?;
+    let proxy = state.settings.lock().map_err(failure)?.proxy();
+    state
+        .probes
+        .inspect_gallery(&url, proxy.as_deref())
+        .await
+        .map_err(failure)
+}
+
 #[tauri::command]
 #[expect(
     clippy::too_many_arguments,

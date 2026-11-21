@@ -26,6 +26,6 @@ Revisión del 20 de noviembre de 2026. El alcance es la app Windows x64. Las sec
 
 ## Comprobación de la capa Tauri
 
-Cotejé los 49 comandos declarados con los 49 registrados, incluidos los tres de la presentación local. Todos comienzan comprobando la ventana y el origen. La capacidad `main` limita los permisos integrados a `core:default` en esa ventana. El cotejo se hizo sobre el código. Quedan las pruebas de navegación y la revisión del actualizador y la entrega de sesiones cuando se conecten. [Comprobación del origen](../app/src-tauri/src/access.rs).
+Cotejé los 50 comandos declarados con los 50 registrados. La vista previa de fotos comprueba también el consentimiento de dirección local y la integridad del motor antes de ejecutarlo. Todos comienzan comprobando la ventana y el origen. La capacidad `main` limita los permisos integrados a `core:default` en esa ventana. El cotejo se hizo sobre el código. Quedan las pruebas de navegación y la revisión del actualizador y la entrega de sesiones cuando se conecten. [Comprobación del origen](../app/src-tauri/src/access.rs).
 
 M8 sigue abierto. Queda la revisión final sobre el código que se distribuya.
