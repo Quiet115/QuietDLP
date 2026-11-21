@@ -23,3 +23,9 @@ La primera batería encontró una prueba intermitente del ejecutable sintético.
 20 de noviembre de 2026, 23:02 Bogotá. Abrí el MP4 sintético de 6 s desde Historial → Detalles → Abrir archivo, en la copia aislada de QuietDLP. Windows abrió Reproductor multimedia con el título «red (video)». Vi el cuadro rojo al comienzo y el azul tras mover el control al segundo 4. La prueba confirma la apertura y la decodificación de imágenes en ese reproductor. No medí el audio.
 
 La app cerró con código cero. El vídeo, la cola y los ajustes conservaron sus SHA-256 iniciales. Registro local spikes/evidence/m4-native-player-files-20261120.json. Quedan la Papelera y las rutas largas y de red en el Explorador.
+
+## Ruta local de 318 caracteres
+
+20 de noviembre de 2026, 23:14 Bogotá. Preparé una copia del vídeo sintético en dos carpetas anidadas y verifiqué su identidad NTFS. Desde Historial → Detalles → Mostrar en el Explorador, el entorno restringido devolvió acceso denegado. La ruta larga sí se resolvió en la prueba de análisis del shell.
+
+En la repetición autorizada, el Explorador mostró la carpeta de prueba, el nombre «vídeo sintético.mp4» y «1 item selected». Cerré ambas ventanas y QuietDLP salió con código cero. La cola y el vídeo conservaron su SHA-256. Se verificó esta ruta local. Queda el recorrido con una ruta de red. Registros locales m4-long-explorer-fixture-20261120.json, m4-long-explorer-shell-20261120.json y m4-long-explorer-final-20261120.json.

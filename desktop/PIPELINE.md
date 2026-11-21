@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 23:14 Bogotá. M4/M7 verificaron que el Explorador selecciona un vídeo sintético con ruta local de 318 caracteres. La cola y el archivo conservaron sus huellas. [Prueba de ruta larga](docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
+
 Control 23:12 Bogotá. M1/M6 conectaron la búsqueda de versiones de Windows al arranque con la preferencia de avisos. La búsqueda manual sigue disponible. Pasaron 592 pruebas y la inspección del ejecutable. Quedan la prueba con una publicación válida y la instalación verificada. [Consulta](docs/evidence/M1-M6-CONSULTA-APP.md).
 
 Control 23:02 Bogotá. M4 abrió un vídeo sintético desde Historial en el reproductor de Windows. Se vieron dos tramos y coincidieron las huellas del vídeo, la cola y los ajustes. [Apertura de archivos](docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
