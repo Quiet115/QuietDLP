@@ -27,3 +27,13 @@ En un ensayo posterior, la ventana mostró «2 en curso» al admitir los dos enl
 20 de noviembre de 2026, 14:36 Bogotá. En el release `91046b3e…c46393e`, abrí una cola aislada con cinco trabajos de un grupo y un sexto fuera de él. Todos empezaron en pausa. En Detalles, «Reanudar las pausadas del grupo» informó de cinco solicitudes. La cola mostró «5 en curso» durante un intento y después informó de espera para reintentar.
 
 «Pausar grupo» informó de cinco solicitudes. Cotejé los seis trabajos guardados. Los cinco miembros quedaron en pausa y la tarea de control conservó todos sus campos. El servidor escuchaba en bucle invertido y recibió cero solicitudes. Una prueba TCP desde el entorno de la app a ese puerto devolvió acceso denegado. Queda medir cinco transferencias efectivas con la ventana abierta. Cerré la copia de prueba con código cero y detuve el servidor. El ensayo generó cero archivos de salida. Registro `spikes/evidence/m4-m7-active-group-20261120.json`.
+
+## Cinco descargas reales en la ventana
+
+20 de noviembre de 2026, 22:15 Bogotá. Abrí una copia aislada con cinco trabajos pausados del mismo grupo y una tarea de control. QuietDLP y el servidor de ensayo se ejecutaron con autorización. El servidor se limitó a 127.0.0.1 y sirvió un vídeo sintético de 1.165.896 bytes.
+
+Desde Detalles reanudé el grupo. El servidor observó cinco respuestas de vídeo enviando bytes a la vez y la ventana mostró «5 en curso». Pulsé «Pausar grupo» con los trabajos entre el 34 % y el 35 %. Quedaron cinco parciales de 357.232 a 361.256 bytes. Al reanudar, cada petición HTTP 206 empezó exactamente en el tamaño guardado de su parcial.
+
+Historial mostró «5 de 5 tareas» y las cinco al 100 %. Las cinco rutas son distintas, tienen identidad NTFS y los archivos conservan el SHA-256 118f75106a5a2064ddc167f7d4a35c5491c52588ea9b12511a25480d17d658a8 de la fuente. Los campos de la tarea de control quedaron iguales. La copia cerró con código cero y el servidor se detuvo.
+
+Registros m7-active-window-20261120.json, m7-active-window-partials-20261120.json y m7-active-window-summary-20261120.json en spikes/evidence. [Consumo durante la reanudación](M7-LECTURA-HISTORIAL-GRANDE.md).

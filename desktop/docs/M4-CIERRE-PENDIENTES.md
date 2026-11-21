@@ -1,5 +1,7 @@
 # M4 · Lista de cierre del motor y la cola
 
+Control 2026-11-20 22:15 Bogotá. La ventana pausó cinco transferencias activas y reanudó cada una desde el parcial guardado. Terminaron las cinco y la tarea de control quedó igual. [Acciones de grupo](evidence/M4-ACCIONES-DE-GRUPO.md).
+
 Control 2026-11-20 22:00 Bogotá. La presentación local ya pasa por los selectores de Windows y la cola. El ensayo de reapertura comprobó que seleccionar otra vez los archivos es obligatorio. Se comprobó un vídeo completo en la ventana y se conservaron las entradas. Queda conectar una galería. [Presentación](evidence/M4-PRESENTACION-SINTETICA.md).
 
 Control 2026-11-20 21:38 Bogotá. El adaptador local creó una presentación de cuatro fotos en formatos distintos con audio. Pasaron el orden, la conservación de originales, el fallo del registro, la colisión y las 585 pruebas ordinarias. Quedan la conexión a la cola y la selección en ventana. [Presentación](evidence/M4-PRESENTACION-SINTETICA.md).
