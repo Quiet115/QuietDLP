@@ -1,5 +1,7 @@
 # M4 · Lista de cierre del motor y la cola
 
+Control 2026-11-20 21:38 Bogotá. El adaptador local creó una presentación de cuatro fotos en formatos distintos con audio. Pasaron el orden, la conservación de originales, el fallo del registro, la colisión y las 585 pruebas ordinarias. Quedan la conexión a la cola y la selección en ventana. [Presentación](evidence/M4-PRESENTACION-SINTETICA.md).
+
 Control 2026-11-20 14:36 Bogotá. La ventana reanudó y pausó los cinco miembros del grupo sintético. La tarea de control conservó todos sus campos. El entorno denegó la conexión local. Queda que los cinco trabajos transfieran datos con la ventana abierta. [Acciones de grupo](evidence/M4-ACCIONES-DE-GRUPO.md).
 
 Control 2026-11-20. Pasó el ensayo de FFmpeg para una presentación de una y dos imágenes con audio sintético. Verifiqué duración, orden, márgenes, códecs y fundido. Quedan la selección, la cola y la publicación de esta función. [Presentación](evidence/M4-PRESENTACION-SINTETICA.md).

@@ -8,11 +8,15 @@ use qdlp_core::{
     gate::MIN_FREE_BYTES,
     local_media::{LOCAL_FORMATS, LocalMediaInfo},
     media::Kind,
-    processing::{conversion_name, convert_targets, ffmpeg_done, ffmpeg_percent},
+    processing::{
+        SLIDESHOW_MAX_IMAGE_PIXELS, SLIDESHOW_MAX_IMAGES, SLIDESHOW_SONG_LENGTHS, conversion_name,
+        convert_targets, cuts_song, ffmpeg_done, ffmpeg_percent, seconds_per_image,
+        slideshow_command, slideshow_image_input_options, slideshow_name, slideshow_total_ms,
+    },
 };
 use std::{
     fs::{File, OpenOptions},
-    io::{self, Seek, SeekFrom, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::{Duration, SystemTime},
@@ -61,6 +65,13 @@ impl LockedInput {
                 io::copy(&mut *file, output)
             }
         }
+    }
+    fn copy_to_file(&mut self, path: &Path, expected_bytes: u64) -> io::Result<()> {
+        let mut output = OpenOptions::new().write(true).create_new(true).open(path)?;
+        if self.copy_to(&mut output)? != expected_bytes {
+            return Err(io::Error::other("local_input_changed"));
+        }
+        output.sync_all()
     }
 }
 fn read_locked(path: &Path) -> io::Result<File> {
@@ -207,6 +218,77 @@ struct Snapshot {
     input: String,
     title: String,
 }
+struct SlideshowSnapshot {
+    directory: crate::scratch::ScratchDirectory,
+    _permit: Permit,
+    photos: Vec<String>,
+    audio: String,
+    title: String,
+}
+const SLIDESHOW_MAX_INPUT_BYTES: u64 = 256 * 1024 * 1024;
+
+fn snapshot_path(path: &Path) -> io::Result<String> {
+    path.to_str()
+        .map(str::to_owned)
+        .ok_or_else(|| io::Error::other("invalid_local_input"))
+}
+
+fn photo_extension(path: &Path) -> io::Result<&'static str> {
+    let mut header = [0; 12];
+    File::open(path)?
+        .read_exact(&mut header)
+        .map_err(|_| io::Error::other("slideshow_invalid_photo"))?;
+    if header.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Ok("png");
+    }
+    if header.starts_with(&[0xff, 0xd8, 0xff]) {
+        return Ok("jpg");
+    }
+    if header.starts_with(b"RIFF") && &header[8..] == b"WEBP" {
+        return Ok("webp");
+    }
+    if header.starts_with(b"BM") {
+        return Ok("bmp");
+    }
+    Err(io::Error::other("slideshow_invalid_photo"))
+}
+
+async fn photo_dimensions(ffprobe: &Path, photo: &str, work: &Path) -> io::Result<(u32, u32)> {
+    let mut args = vec![
+        "-v".into(),
+        "error".into(),
+        "-select_streams".into(),
+        "v:0".into(),
+        "-show_entries".into(),
+        "stream=width,height".into(),
+        "-of".into(),
+        "json".into(),
+    ];
+    args.extend(slideshow_image_input_options());
+    args.extend(["-i".into(), photo.into()]);
+    let (status, text) =
+        capture::metadata(ffprobe, &args, work, Duration::from_secs(30), |_| {}).await?;
+    if !status.success() {
+        return Err(io::Error::other("slideshow_invalid_photo"));
+    }
+    let result: serde_json::Value =
+        serde_json::from_str(&text).map_err(|_| io::Error::other("slideshow_invalid_photo"))?;
+    let dimension = |key| {
+        result["streams"][0][key]
+            .as_u64()
+            .and_then(|v| u32::try_from(v).ok())
+            .filter(|&v| v > 0)
+    };
+    match (dimension("width"), dimension("height")) {
+        (Some(w), Some(h))
+            if w.checked_mul(h)
+                .is_some_and(|size| size <= SLIDESHOW_MAX_IMAGE_PIXELS) =>
+        {
+            Ok((w, h))
+        }
+        _ => Err(io::Error::other("slideshow_invalid_photo")),
+    }
+}
 fn ensure_space(path: &Path, needed: u64) -> io::Result<()> {
     match crate::space::available_bytes(path) {
         None => Err(io::Error::other("space_unknown")),
@@ -279,22 +361,11 @@ impl ConversionService {
         // The blocking task owns cleanup and the permit even if its awaiting future is aborted.
         tokio::task::spawn_blocking(move || {
             let path = directory.path().join("input.media");
-            let mut output = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)?;
-            if input.copy_to(&mut output)? != expected_bytes {
-                return Err(io::Error::other("local_input_changed"));
-            }
-            output.sync_all()?;
-            drop(output);
+            input.copy_to_file(&path, expected_bytes)?;
             Ok(Snapshot {
                 directory,
                 _permit: permit,
-                input: path
-                    .to_str()
-                    .ok_or_else(|| io::Error::other("invalid_local_input"))?
-                    .into(),
+                input: snapshot_path(&path)?,
                 title,
             })
         })
@@ -329,6 +400,132 @@ impl ConversionService {
             .ok_or_else(|| io::Error::other("conversion_busy"))?;
         self.convert_reserved(selected, target_id, permit, progress, before_move)
             .await
+    }
+    pub async fn slideshow(
+        &self,
+        photos: &[SelectedInput],
+        audio: &SelectedInput,
+        max_audio_seconds: u32,
+        mut progress: impl FnMut(i32),
+        before_move: impl FnMut(&crate::storage::Publication) -> io::Result<()>,
+    ) -> io::Result<crate::storage::OwnedOutput> {
+        if photos.is_empty()
+            || photos.len() > SLIDESHOW_MAX_IMAGES
+            || !SLIDESHOW_SONG_LENGTHS
+                .iter()
+                .any(|&(seconds, _)| seconds == max_audio_seconds)
+        {
+            return Err(io::Error::other("invalid_slideshow"));
+        }
+        let permit = self
+            .0
+            .slots
+            .try_acquire()
+            .ok_or_else(|| io::Error::other("conversion_busy"))?;
+        let snapshot = self.slideshow_snapshot(photos, audio, permit).await?;
+        let result = self
+            .render_slideshow(&snapshot, max_audio_seconds, &mut progress, before_move)
+            .await;
+        let _ = snapshot.directory.finish();
+        result
+    }
+
+    async fn slideshow_snapshot(
+        &self,
+        photos: &[SelectedInput],
+        audio: &SelectedInput,
+        permit: Permit,
+    ) -> io::Result<SlideshowSnapshot> {
+        let bytes = photos.iter().fold(audio.bytes, |total, photo| {
+            total.saturating_add(photo.bytes)
+        });
+        if bytes > SLIDESHOW_MAX_INPUT_BYTES {
+            return Err(io::Error::other("slideshow_inputs_too_large"));
+        }
+        ensure_space(&self.0.work, bytes)?;
+        ensure_space(&self.0.destination, 0)?;
+        let title = photos[0].title();
+        let photographs = photos
+            .iter()
+            .map(|photo| Ok((photo.lock()?, photo.bytes)))
+            .collect::<io::Result<Vec<_>>>()?;
+        let mut audio_input = audio.lock()?;
+        let audio_bytes = audio.bytes;
+        let directory = self.0.scratch.create()?;
+        tokio::task::spawn_blocking(move || {
+            let mut photos = Vec::with_capacity(photographs.len());
+            for (index, (mut photo, bytes)) in photographs.into_iter().enumerate() {
+                let path = directory.path().join(format!("photo-{index}.media"));
+                photo.copy_to_file(&path, bytes)?;
+                let extension = photo_extension(&path)?;
+                let image = path.with_extension(extension);
+                std::fs::rename(path, &image)?;
+                photos.push(snapshot_path(&image)?);
+            }
+            let audio = directory.path().join("audio.media");
+            audio_input.copy_to_file(&audio, audio_bytes)?;
+            Ok(SlideshowSnapshot {
+                directory,
+                _permit: permit,
+                photos,
+                audio: snapshot_path(&audio)?,
+                title,
+            })
+        })
+        .await
+        .map_err(io::Error::other)?
+    }
+    async fn render_slideshow(
+        &self,
+        snapshot: &SlideshowSnapshot,
+        max_audio_seconds: u32,
+        progress: &mut impl FnMut(i32),
+        before_move: impl FnMut(&crate::storage::Publication) -> io::Result<()>,
+    ) -> io::Result<crate::storage::OwnedOutput> {
+        let directory = snapshot.directory.path();
+        let mut dimensions = None;
+        for photo in &snapshot.photos {
+            let size = photo_dimensions(&self.0.ffprobe, photo, directory).await?;
+            dimensions.get_or_insert(size);
+        }
+        let (width, height) = dimensions.ok_or_else(|| io::Error::other("invalid_slideshow"))?;
+        let (width, height) = qdlp_core::media::slideshow_canvas(width, height);
+        let audio = inspect_snapshot(
+            &self.0.ffprobe,
+            &snapshot.audio,
+            directory,
+            Duration::from_secs(60),
+        )
+        .await?;
+        let audio_ms = audio
+            .duration_ms
+            .and_then(|ms| i64::try_from(ms).ok())
+            .filter(|&ms| ms > 0)
+            .filter(|_| audio.has_audio)
+            .ok_or_else(|| io::Error::other("slideshow_invalid_audio"))?;
+        let seconds = seconds_per_image(audio_ms, snapshot.photos.len(), max_audio_seconds);
+        let duration = slideshow_total_ms(snapshot.photos.len(), seconds)
+            .ok_or_else(|| io::Error::other("invalid_slideshow"))?;
+        let output = directory.join("slideshow.mp4");
+        let args = slideshow_command(
+            &snapshot.photos,
+            &snapshot.audio,
+            &snapshot_path(&output)?,
+            width,
+            height,
+            seconds,
+            cuts_song(audio_ms, duration),
+        )
+        .map_err(io::Error::other)?;
+        if !run_ffmpeg(&self.0.ffmpeg, &args, directory, duration, progress).await? {
+            return Err(io::Error::other("slideshow_failed"));
+        }
+        self.publish_result(
+            &output,
+            &slideshow_name(&snapshot.title),
+            progress,
+            before_move,
+        )
     }
     pub(crate) async fn convert_reserved(
         &self,
@@ -390,48 +587,68 @@ impl ConversionService {
                 .ok_or_else(|| io::Error::other("invalid_destination"))?
                 .into(),
         ]);
-        let (sender, mut lines) = tokio::sync::mpsc::channel(32);
-        let mut child = crate::process::ManagedProcess::spawn(
+        let duration = info
+            .duration_ms
+            .and_then(|v| i64::try_from(v).ok())
+            .unwrap_or(0);
+        if !run_ffmpeg(
             &self.0.ffmpeg,
             &args,
             snapshot.directory.path(),
-            sender,
-        )?;
-        let mut reading = true;
-        let mut last = -2;
-        let mut on_line = |line: &str| {
-            if let Some(done) = ffmpeg_done(line) {
-                let percent = ffmpeg_percent(
-                    done,
-                    info.duration_ms
-                        .and_then(|v| i64::try_from(v).ok())
-                        .unwrap_or(0),
-                );
-                if percent != last {
-                    last = percent;
-                    progress(percent);
-                }
-            }
-        };
-        let status = loop {
-            tokio::select! {
-                line = lines.recv(), if reading => if let Some(line) = line { on_line(&line); } else { reading = false; },
-                result = child.wait() => break result?,
-            }
-        };
-        while let Ok(line) = lines.try_recv() {
-            on_line(&line);
-        }
-        if !status.success() {
+            duration,
+            progress,
+        )
+        .await?
+        {
             return Err(io::Error::other("conversion_failed"));
         }
-        ensure_space(&self.0.destination, std::fs::metadata(&output)?.len())?;
+        self.publish_result(&output, &name, progress, before_move)
+    }
+    fn publish_result(
+        &self,
+        output: &Path,
+        name: &str,
+        progress: &mut impl FnMut(i32),
+        before_move: impl FnMut(&crate::storage::Publication) -> io::Result<()>,
+    ) -> io::Result<crate::storage::OwnedOutput> {
+        ensure_space(&self.0.destination, std::fs::metadata(output)?.len())?;
         // The caller must durably save this journal before the destination move.
         let result =
-            crate::storage::publish_recorded(&output, &self.0.destination, &name, before_move)?;
+            crate::storage::publish_recorded(output, &self.0.destination, name, before_move)?;
         progress(100);
         Ok(result)
     }
+}
+async fn run_ffmpeg(
+    executable: &Path,
+    args: &[String],
+    directory: &Path,
+    duration_ms: i64,
+    progress: &mut impl FnMut(i32),
+) -> io::Result<bool> {
+    let (sender, mut lines) = tokio::sync::mpsc::channel(32);
+    let mut child = crate::process::ManagedProcess::spawn(executable, args, directory, sender)?;
+    let mut reading = true;
+    let mut last = -2;
+    let mut on_line = |line: &str| {
+        if let Some(done) = ffmpeg_done(line) {
+            let percent = ffmpeg_percent(done, duration_ms);
+            if percent != last {
+                last = percent;
+                progress(percent);
+            }
+        }
+    };
+    let status = loop {
+        tokio::select! {
+            line = lines.recv(), if reading => if let Some(line) = line { on_line(&line); } else { reading = false; },
+            result = child.wait() => break result?,
+        }
+    };
+    while let Ok(line) = lines.try_recv() {
+        on_line(&line);
+    }
+    Ok(status.success())
 }
 #[cfg(test)]
 mod tests {

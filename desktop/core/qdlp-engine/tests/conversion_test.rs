@@ -22,6 +22,227 @@ fn service(root: &Path) -> ConversionService {
     )
     .unwrap()
 }
+
+#[tokio::test]
+async fn slideshow_rejects_a_replaced_read_grant_before_starting_an_engine() {
+    let root = common::directory("slideshow-replaced-input");
+    let photo = source(&root);
+    let audio = root.join("song.wav");
+    std::fs::write(&audio, b"must not be opened by an engine").unwrap();
+    let selected = SelectedInput::from_native_selection(&photo).unwrap();
+    let audio_grant = SelectedInput::from_native_selection(&audio).unwrap();
+    std::fs::remove_file(&photo).unwrap();
+    std::fs::write(&photo, b"replacement").unwrap();
+    let result = service(&root)
+        .slideshow(
+            &[selected],
+            &audio_grant,
+            15,
+            |_| {},
+            |_| panic!("must not publish"),
+        )
+        .await;
+    assert_eq!(result.unwrap_err().to_string(), "local_input_changed");
+    assert_eq!(std::fs::read(&photo).unwrap(), b"replacement");
+    assert_eq!(std::fs::read_dir(root.join("outputs")).unwrap().count(), 0);
+    assert_eq!(std::fs::read_dir(root.join("work")).unwrap().count(), 0);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "uses the project's locally verified FFmpeg and FFprobe binaries"]
+async fn slideshow_renders_real_photos_and_audio_and_commits_an_owned_output() {
+    use std::process::Command;
+    let root = common::directory("slideshow-native-real");
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../app/src-tauri/resources/engines")
+        .canonicalize()
+        .unwrap();
+    let ffmpeg = assets.join("ffmpeg.exe");
+    let ffprobe = assets.join("ffprobe.exe");
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../../spec/engines.json")).unwrap();
+    for executable in [&ffmpeg, &ffprobe] {
+        let name = executable.file_name().unwrap().to_str().unwrap();
+        qdlp_engine::engines::verify_sha256(
+            &std::fs::read(executable).unwrap(),
+            manifest[name]["sha256"].as_str().unwrap(),
+        )
+        .unwrap();
+    }
+    let generate = |source: &str, extra: &[&str], file: &str| {
+        let result = Command::new(&ffmpeg)
+            .current_dir(&root)
+            .args([
+                "-hide_banner",
+                "-nostdin",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                source,
+            ])
+            .args(extra)
+            .arg(file)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    };
+    generate(
+        "color=red:s=320x180",
+        &["-frames:v", "1", "-update", "1", "-threads", "1"],
+        "red.png",
+    );
+    generate(
+        "color=blue:s=180x320",
+        &["-frames:v", "1", "-update", "1", "-threads", "1"],
+        "blue.jpg",
+    );
+    generate(
+        "color=yellow:s=180x180",
+        &["-frames:v", "1", "-update", "1", "-threads", "1"],
+        "yellow.webp",
+    );
+    generate(
+        "color=green:s=240x180",
+        &["-frames:v", "1", "-update", "1", "-threads", "1"],
+        "green.bmp",
+    );
+    generate("sine=frequency=550:duration=1", &[], "song.wav");
+    let sources = [
+        root.join("red.png"),
+        root.join("blue.jpg"),
+        root.join("yellow.webp"),
+        root.join("green.bmp"),
+        root.join("song.wav"),
+    ];
+    let expected = sources.each_ref().map(|file| std::fs::read(file).unwrap());
+    let (song_path, photo_paths) = sources.split_last().unwrap();
+    let photos: Vec<_> = photo_paths
+        .iter()
+        .map(|path| SelectedInput::from_native_selection(path).unwrap())
+        .collect();
+    let song = SelectedInput::from_native_selection(song_path).unwrap();
+    let output_root = root.join("outputs");
+    let service = ConversionService::open(
+        ffmpeg.clone(),
+        ffprobe.clone(),
+        root.join("work"),
+        output_root.clone(),
+        Gate::new(1),
+    )
+    .unwrap();
+    let used = output_root.join("red (video).mp4");
+    std::fs::write(&used, b"owned by someone else").unwrap();
+    let failure = service
+        .slideshow(
+            &photos,
+            &song,
+            0,
+            |_| {},
+            |_| Err(std::io::Error::other("blocked journal")),
+        )
+        .await;
+    assert_eq!(failure.unwrap_err().to_string(), "blocked journal");
+    assert_eq!(std::fs::read_dir(&output_root).unwrap().count(), 1);
+    let mut journal = None;
+    let mut progress = Vec::new();
+    let output = service
+        .slideshow(
+            &photos,
+            &song,
+            0,
+            |percent| progress.push(percent),
+            |entry| {
+                if entry.output.path.file_name() == used.file_name() {
+                    assert_eq!(std::fs::read(&used).unwrap(), b"owned by someone else");
+                } else {
+                    assert!(!entry.output.path.exists());
+                }
+                journal = Some(entry.clone());
+                Ok(())
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(output.path, journal.unwrap().output.path);
+    assert_ne!(output.path.file_name(), used.file_name());
+    assert!(output.strong_matches().unwrap());
+    assert_eq!(progress.last(), Some(&100));
+    assert_eq!(std::fs::read_dir(root.join("work")).unwrap().count(), 0);
+    assert_eq!(std::fs::read(used).unwrap(), b"owned by someone else");
+    assert_eq!(
+        sources.each_ref().map(|file| std::fs::read(file).unwrap()),
+        expected
+    );
+    let result = Command::new(ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_format",
+            "-show_streams",
+            "-of",
+            "json",
+        ])
+        .arg(&output.path)
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    let metadata: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(metadata["streams"][0]["codec_name"], "h264");
+    assert_eq!(metadata["streams"][0]["width"], 320);
+    assert_eq!(metadata["streams"][0]["height"], 180);
+    assert_eq!(metadata["streams"][1]["codec_name"], "aac");
+    let seconds = metadata["format"]["duration"]
+        .as_str()
+        .unwrap()
+        .parse::<f64>()
+        .unwrap();
+    assert!((11.95..=12.10).contains(&seconds), "duration was {seconds}");
+    let colors = ["0.6", "3.6", "6.6", "9.6"].map(|time| {
+        let frame = Command::new(&ffmpeg)
+            .args(["-hide_banner", "-v", "error", "-nostdin", "-ss", time, "-i"])
+            .arg(&output.path)
+            .args([
+                "-vf",
+                "crop=2:2:160:90",
+                "-frames:v",
+                "1",
+                "-threads",
+                "1",
+                "-pix_fmt",
+                "rgb24",
+                "-f",
+                "rawvideo",
+                "pipe:1",
+            ])
+            .output()
+            .unwrap();
+        assert!(frame.status.success());
+        assert_eq!(frame.stdout.len(), 12);
+        [frame.stdout[0], frame.stdout[1], frame.stdout[2]]
+    });
+    let [red, blue, yellow, green] = colors;
+    assert!(red[0] > 200 && red[1] < 30 && red[2] < 30, "{colors:?}");
+    assert!(blue[0] < 30 && blue[1] < 30 && blue[2] > 200, "{colors:?}");
+    assert!(
+        yellow[0] > 200 && yellow[1] > 200 && yellow[2] < 35,
+        "{colors:?}"
+    );
+    assert!(
+        green[0] < 30 && green[1] > 95 && green[2] < 30,
+        "{colors:?}"
+    );
+    println!(
+        "{}: 320x180 H.264 + AAC, {seconds:.3} seconds",
+        output.path.file_name().unwrap().to_string_lossy()
+    );
+}
 #[cfg(windows)]
 #[tokio::test]
 async fn published_conversion_stays_successful_when_private_input_cleanup_is_blocked() {

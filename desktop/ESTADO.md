@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 21:38 Bogotá. M4 verificó el procesamiento privado y la publicación de una presentación de cuatro fotos. La salida H.264/AAC duró 12 s, mantuvo el orden y conservó originales y archivo ajeno. Pasaron 585 pruebas ordinarias y el ensayo con FFmpeg y FFprobe verificados. [Presentación](docs/evidence/M4-PRESENTACION-SINTETICA.md).
+
 - Control 19:50 Bogotá. M6 añadió el editor de paletas y comprobó crear, rechazar por contraste y editar en dos copias de Windows. Enter guardó al 200 % de zoom y Escape conservó la paleta al cancelar su retirada. Pasaron 584 pruebas, formato, Clippy e inspección del ejecutable. [Editor](docs/evidence/M6-EDITOR-DE-PALETAS.md).
 
 - Control 14:57 Bogotá. M6 comprobó el aviso simulado en español oscuro e inglés claro. Pasaron el cambio de página, el cierre, la caducidad y la acción con Enter al 200 %. Las 578 pruebas pasaron. Windows tenía abierto el cargador de WebView2 habitual. Compilé y verifiqué el ejecutable en la carpeta de verificación. [Aviso](docs/evidence/M6-AVISO-DE-ACTUALIZACION.md).

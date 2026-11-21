@@ -138,6 +138,7 @@ pub fn ffmpeg_error(lines: &[&str]) -> String {
         .collect()
 }
 pub const SLIDESHOW_MAX_IMAGES: usize = 30;
+pub const SLIDESHOW_MAX_IMAGE_PIXELS: u32 = 50_000_000;
 /// English compatibility labels; application controls use translated resources.
 pub const SLIDESHOW_SONG_LENGTHS: &[(u32, &str)] =
     &[(0, "Whole song"), (45, "45 s"), (30, "30 s"), (15, "15 s")];
@@ -159,6 +160,23 @@ pub fn seconds_per_image(audio_ms: i64, count: usize, max_seconds: u32) -> f64 {
 }
 pub fn cuts_song(audio_ms: i64, video_ms: i64) -> bool {
     i128::from(audio_ms) > i128::from(video_ms) + 500
+}
+pub fn slideshow_image_input_options() -> Vec<String> {
+    [
+        "-protocol_whitelist",
+        "file,pipe",
+        "-format_whitelist",
+        "image2",
+        "-f",
+        "image2",
+        "-pattern_type",
+        "none",
+        "-max_pixels",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .chain([SLIDESHOW_MAX_IMAGE_PIXELS.to_string()])
+    .collect()
 }
 pub fn slideshow_command(
     images: &[String],
@@ -184,6 +202,7 @@ pub fn slideshow_command(
     }
     let mut args = vec!["-hide_banner".into(), "-nostdin".into(), "-y".into()];
     for image in images {
+        args.extend(slideshow_image_input_options());
         args.extend([
             "-loop".into(),
             "1".into(),
@@ -207,6 +226,10 @@ pub fn slideshow_command(
         + &(0..count).map(|i| format!("[v{i}]")).collect::<String>()
         + &format!("concat=n={count}:v=1:a=0[v]");
     args.extend([
+        "-protocol_whitelist".into(),
+        "file,pipe".into(),
+        "-format_whitelist".into(),
+        crate::local_media::LOCAL_FORMATS.into(),
         "-stream_loop".into(),
         "-1".into(),
         "-i".into(),
