@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 22:21 Bogotá. M7 observó que Ajustes ya respondía a los 1.344 ms tras reabrir una copia aislada. La cifra incluye la latencia de observación. Queda repetir con perfiles nuevos. [Tiempo de arranque](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
+
 Control 22:15 Bogotá. M4/M7 verificaron cinco transferencias simultáneas con la ventana abierta. El grupo pausó cinco parciales y retomó desde el byte guardado de cada uno. Los cinco vídeos terminaron con la huella de la fuente. La tarea de control quedó igual. [Grupos](docs/evidence/M4-ACCIONES-DE-GRUPO.md). [Consumo](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md).
 
 Control 22:12 Bogotá. M9 generó un instalador NSIS de prueba de 104,05 MiB en la carpeta de verificación. Pasaron la firma de actualización de prueba, la versión y el rechazo del archivo manipulado o truncado. Queda probar instalación, actualización y retirada. [Paquete](docs/evidence/M9-RECONSTRUCCION-20261119.md).

@@ -39,3 +39,9 @@ Las dos ejecuciones cerraron con código cero. La cola y los ajustes conservaron
 20 de noviembre de 2026. Al reanudar el grupo, medí 5,33 s con cinco transferencias de un servidor local sintético. La ventana aceptó Escape para cerrar Detalles durante el progreso. Los 17 procesos observados en ambos extremos sumaron el 32,84 % de un núcleo lógico durante ese intervalo. El recuento incluye diez procesos de yt-dlp para cinco descargas, además de QuietDLP y WebView2. Apareció un proceso adicional de WebView2 entre muestras. Los 18 procesos de la última muestra sumaron 534,79 MiB de memoria privada.
 
 Esta es una muestra de una ejecución en este PC. La cifra de CPU excluye al proceso que apareció durante la medición. Queda medir el tiempo hasta una ventana usable y repetir en un entorno limpio. Registros m7-active-window-processes-20261120.json y m7-active-window-summary-20261120.json en spikes/evidence. [Pausa y reanudación](M4-ACCIONES-DE-GRUPO.md).
+
+## Primera interacción observada
+
+20 de noviembre de 2026. En una reapertura de la copia aislada, Windows informó de su primer bucle de mensajes inactivo a los 52,4 ms. La herramienta de escritorio observó la ventana a los 173 ms, localizó el botón Ajustes a los 1.180 ms y confirmó a los 1.344 ms que pulsarlo había abierto «Buscar ajustes». La última cifra incluye el muestreo y la automatización, por lo que es un límite superior observado en esa ejecución. Se reutilizó el perfil WebView2 de la copia de prueba.
+
+Una primera apertura con perfil nuevo llegó a Ajustes y cerró con código cero, pero la herramienta no detectó el control a tiempo para medirlo. La última ventana quedó minimizada al detectarse actividad del usuario. Quedan varias muestras con perfil nuevo y una repetición en un entorno limpio. Registro spikes/evidence/m7-window-startup-20261120.json.
