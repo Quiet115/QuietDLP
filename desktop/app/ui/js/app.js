@@ -48,12 +48,22 @@ const updateNotice=createUpdateNotice({el,t,host:updateNoticeHost,
   announce:text=>updateAnnouncement.textContent=text,
   hasFocus:()=>updateNoticeHost.contains(document.activeElement),
   restoreFocus:()=>{
+    if(document.activeElement?.id==='settings-tab-updates')return;
     const target=document.querySelector('#simulate-app-update')??document.querySelector('nav [aria-current="page"]')??document.querySelector('#settings-button');
     target?.focus({preventScroll:true});
     target?.scrollIntoView({block:'nearest',inline:'nearest'});
   },
 });
-const appUpdate=createAppUpdate({el,t,check:()=>invoke('check_app_update'),
+const appUpdate=createAppUpdate({el,t,check:automatic=>invoke('check_app_update',{automatic}),
+  allowStartupCheck:()=>!isolated&&settings.app_update_check===true&&!shutdown.active(),
+  onStartupUpdate:()=>updateNotice.show(()=>{
+    if(shutdown.active())return;
+    page='settings';
+    settingsPage='updates';
+    query='';
+    render();
+    document.getElementById('settings-tab-updates')?.focus();
+  },'appUpdateNoticeDetails'),
   allowSimulation:()=>isolated,
   onSimulate:()=>{
     if(shutdown.active())return false;
@@ -730,6 +740,7 @@ if(invoke){
       receiveSnapshot(initial);
       render();
       status.textContent=[initial.recoveredBackup?'backup_recovered':null,initial.cleanupPending?'probe_cleanup_failed':null,initial.quarantinedScratch?'scratch_quarantined':null].filter(Boolean).map(t).join(' ');
+      void appUpdate.checkOnStartup();
       await readIncoming();
     }
   }

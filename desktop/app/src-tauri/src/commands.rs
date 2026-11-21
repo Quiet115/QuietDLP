@@ -1,7 +1,13 @@
 use qdlp_core::media::Quality;
 use qdlp_core::settings::Settings;
 use qdlp_engine::{queue::Queue, storage::AtomicStore};
-use std::{path::PathBuf, sync::Mutex};
+use std::{
+    path::PathBuf,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
@@ -21,6 +27,7 @@ struct Services {
     desktop_work: tokio::sync::watch::Sender<crate::desktop_work::Preferences>,
     recovered_settings: bool,
     app_update_gate: tokio::sync::Mutex<()>,
+    app_update_startup_checked: AtomicBool,
     local: crate::local::Selections,
     slideshows: crate::local::Selections<crate::local::SlideshowSelection>,
     integrity: std::sync::Arc<crate::integrity::Bundle>,
@@ -667,17 +674,29 @@ pub async fn check_app_update(
     window: tauri::WebviewWindow,
     startup: tauri::State<'_, crate::startup::Startup>,
     state: tauri::State<'_, Application>,
+    automatic: Option<bool>,
 ) -> Result<Option<AppUpdateInfo>, String> {
     crate::access::require_main(&window)?;
     if startup.data.is_some() {
         return Err("app_update_isolated".into());
     }
     let state = state.ready()?;
+    let avoid_metered = {
+        let settings = state.settings.lock().map_err(failure)?;
+        if automatic == Some(true)
+            && (settings.values()["app_update_check"] != true
+                || state
+                    .app_update_startup_checked
+                    .swap(true, Ordering::Relaxed))
+        {
+            return Ok(None);
+        }
+        settings.values()["win_metered"] == true
+    };
     let _check = state
         .app_update_gate
         .try_lock()
         .map_err(|_| "app_update_busy")?;
-    let avoid_metered = state.settings.lock().map_err(failure)?.values()["win_metered"] == true;
     let network = tokio::task::spawn_blocking(qdlp_engine::network::current_state)
         .await
         .map_err(|_| "app_update_failed")?;
@@ -1501,6 +1520,7 @@ fn open_services(
         desktop_work,
         recovered_settings,
         app_update_gate: tokio::sync::Mutex::new(()),
+        app_update_startup_checked: AtomicBool::new(false),
         local: crate::local::Selections::default(),
         slideshows: crate::local::Selections::default(),
         integrity: std::sync::Arc::new(crate::integrity::Bundle::new(engines)),

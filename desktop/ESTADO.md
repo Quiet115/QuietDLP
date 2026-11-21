@@ -4,6 +4,8 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 ## Ejecutado
 
+- Control 23:12 Bogotá. M1/M6 conectaron la búsqueda de versiones de Windows al arranque con la preferencia de avisos. La búsqueda manual sigue disponible. Pasaron 592 pruebas y la inspección del ejecutable. Quedan la prueba con una publicación válida y la instalación verificada. [Consulta](docs/evidence/M1-M6-CONSULTA-APP.md).
+
 - Control 23:02 Bogotá. M4 abrió un vídeo sintético desde Historial en el reproductor de Windows. Se vieron dos tramos y coincidieron las huellas del vídeo, la cola y los ajustes. [Apertura de archivos](docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
 
 - Control 22:50 Bogotá. M2 superó la retirada de la copia de prueba conservando datos. Coinciden las huellas de 12 archivos, incluidos los ocho vídeos y la cola con sus diez trabajos. Se retiraron el acceso de Inicio, el protocolo y la entrada instalada. Queda la revisión de Claude. [Evidencia](docs/evidence/M2-INSTALACION-REAL.md).
@@ -338,7 +340,7 @@ Actualizado el 2026-11-20. Rama `codex/desktop`. Objetivo: M1–M9 completos; M3
 
 | Hito | Estado y criterio todavía pendiente |
 | --- | --- |
-| M1 | Parcial: IPC/identidad/parser y apertura real con descarga local, teclado y persistencia comprobados; GUI autorizada (M1-M2-VENTANA-REAL). V1/E1 forzado/reanudación y registro OS/instalación ya ejecutados (M2-E1-CIERRE-FORZADO, M2-INSTALACION-REAL). Restan V2 invocación del protocolo/bandeja/avisos/desinstalación/rendimiento completo, sesiones V5 y avisos/licencias V6. V3 recomendado con límites; firma de prueba V4 comprobada. |
+| M1 | Parcial: IPC/identidad/parser y apertura real con descarga local, teclado y persistencia comprobados; GUI autorizada (M1-M2-VENTANA-REAL). V1/E1 forzado/reanudación y registro OS/instalación ya ejecutados (M2-E1-CIERRE-FORZADO, M2-INSTALACION-REAL). V2 ya tiene retirada con datos, cinco transferencias en ventana y una medición de arranque al reabrir. Restan invocación del protocolo, bandeja, barra de tareas, avisos y arranque en entorno limpio, además de sesiones V5 y avisos/licencias V6. V3 recomendado con límites; firma de prueba V4 comprobada. |
 | M2 | Parcial: recorrido real, E1 forzado/reanudación e instalación/descarga desde paquete comprobados. La retirada manual con «Borrar datos» desmarcado conservó el fixture. Queda la revisión de Claude antes del cierre formal. |
 | M3 | Cerrado 2026-11-18: módulos/vectores y adaptaciones comprobados; docs/M3-CIERRE.md. Integración pendiente se controla en M4–M6. |
 | M4 | Parcial: grupos, duplicados, comprobación de espacio, seguimiento, presentación desde archivos locales y limpieza de copias privadas comprobados. Motor de descargas con selección verificada y comprobación automática en validación. Restan acciones de archivos y Papelera, entrega de sesiones, galería y resto de formatos, más pruebas de aceptación. |

@@ -4,6 +4,8 @@ Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
+Control 23:12 Bogotá. M1/M6 conectaron la búsqueda de versiones de Windows al arranque con la preferencia de avisos. La búsqueda manual sigue disponible. Pasaron 592 pruebas y la inspección del ejecutable. Quedan la prueba con una publicación válida y la instalación verificada. [Consulta](docs/evidence/M1-M6-CONSULTA-APP.md).
+
 Control 23:02 Bogotá. M4 abrió un vídeo sintético desde Historial en el reproductor de Windows. Se vieron dos tramos y coincidieron las huellas del vídeo, la cola y los ajustes. [Apertura de archivos](docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md).
 
 Control 22:50 Bogotá. M2 superó la retirada de la copia de prueba conservando datos. Coinciden las huellas de 12 archivos, incluidos los ocho vídeos y la cola con sus diez trabajos. Se retiraron el acceso de Inicio, el protocolo y la entrada instalada. Queda la revisión de Claude. [Evidencia](docs/evidence/M2-INSTALACION-REAL.md).

@@ -53,6 +53,59 @@ test('a failed explicit check shows the failure and clears stale release notes',
   assert.ok(!walk(view).some(node=>node.attributes.text==='Previous notes'));
 });
 
+test('startup checks once, honors the live preference, and leaves manual checks available',async()=>{
+  let view,allowed=false,checks=0,resolve;
+  const notices=[];
+  const show=()=>{view=el('main');controller.render(view);};
+  const controller=createAppUpdate({el,t:key=>key,requestRender:show,
+    check:automatic=>{
+      checks++;
+      return automatic?new Promise(done=>{resolve=done;}):Promise.resolve(null);
+    },
+    allowStartupCheck:()=>allowed,onStartupUpdate:result=>notices.push(result.version)});
+  show();
+  await controller.checkOnStartup();
+  assert.equal(checks,0);
+  allowed=true;
+  const pending=controller.checkOnStartup();
+  await controller.checkOnStartup();
+  assert.equal(checks,1);
+  allowed=false;
+  resolve({version:'0.2.0',notes:[]});
+  await pending;
+  assert.deepEqual(notices,[]);
+  assert.ok(!walk(view).some(node=>node.attributes.text?.includes('0.2.0')));
+  await walk(view).find(node=>node.attributes.id==='check-app-update').attributes.onclick();
+  assert.equal(checks,2);
+  assert.ok(walk(view).some(node=>node.attributes.text==='appUpdateCurrent'));
+});
+
+test('a background candidate makes its notes available but a later explicit check wins',async()=>{
+  let view,resolveStartup;
+  const notices=[];
+  const show=()=>{view=el('main');controller.render(view);};
+  const controller=createAppUpdate({el,t:key=>key,requestRender:show,
+    check:automatic=>automatic?new Promise(done=>{resolveStartup=done;}):Promise.resolve(null),
+    allowStartupCheck:()=>true,onStartupUpdate:result=>notices.push(result.version)});
+  show();
+  const pending=controller.checkOnStartup();
+  await walk(view).find(node=>node.attributes.id==='check-app-update').attributes.onclick();
+  resolveStartup({version:'0.2.0',notes:[{type:'code',text:'New version notes'}]});
+  await pending;
+  assert.deepEqual(notices,[]);
+  assert.ok(walk(view).some(node=>node.attributes.text==='appUpdateCurrent'));
+  assert.ok(!walk(view).some(node=>node.attributes.text==='New version notes'));
+
+  const ready=createAppUpdate({el,t:key=>key,requestRender:()=>{},
+    check:async()=>({version:'0.2.0',notes:[{type:'code',text:'New version notes'}]}),
+    allowStartupCheck:()=>true,onStartupUpdate:result=>notices.push(result.version)});
+  await ready.checkOnStartup();
+  const startupView=el('main');
+  ready.render(startupView);
+  assert.deepEqual(notices,['0.2.0']);
+  assert.ok(walk(startupView).some(node=>node.attributes.text==='New version notes'));
+});
+
 function noticeFixture(){
   let clock=100,language='es',pending=null;
   const host=el('div');
@@ -123,6 +176,18 @@ test('an overdue install click dismisses the notice when its timer has not run y
   button.attributes.onclick();
   assert.equal(f.installCount,0);
   assert.deepEqual(f.host.children,[]);
+});
+
+test('an informational update notice uses its own action label in both languages',()=>{
+  const f=noticeFixture();
+  let opened=0;
+  f.notice.show(()=>opened++,'appUpdateNoticeDetails');
+  const action=walk(f.host).find(node=>node.attributes.id==='install-from-app-update-notice');
+  assert.equal(action.textContent,'Ver actualización');
+  f.updateLanguage('en');
+  assert.equal(action.textContent,'View update');
+  action.attributes.onclick();
+  assert.equal(opened,1);
 });
 
 test('the settings simulation is unavailable unless the snapshot permits it',()=>{

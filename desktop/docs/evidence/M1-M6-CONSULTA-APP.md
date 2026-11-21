@@ -13,3 +13,13 @@ Pasaron 122 pruebas de interfaz y 45 de la aplicación. Las pruebas de interfaz 
 En la ventana Windows en inglés con ambos interruptores apagados, el botón manual quedó disponible. Pulsarlo recibió la respuesta esperada de la instancia aislada y mostró que esa copia no consulta GitHub. El caso de notas disponibles se verificó con el controlador simulado. Pasaron Clippy, la compilación y la inspección del ejecutable `99930451…4ab67b6`. Log `spikes/evidence/m1-m6-app-update-release-20261120.log`.
 
 Quedan la consulta real con una publicación Windows válida, el aviso al arrancar, su simulación, la descarga y verificación por firma y el recorrido de instalación. Siguen abiertos M1 y M6.
+
+## Consulta al arrancar
+
+20 de noviembre de 2026. Después de cargar los ajustes, la app inicia una consulta de metadatos en segundo plano si está activado «Avisarme cuando haya una actualización». Rust vuelve a comprobar la preferencia y admite una sola consulta automática por proceso. Se aplica la misma política de red de la consulta manual. La copia de ensayo bloquea la consulta externa. Una consulta fallida o sin candidata deja la pantalla inicial intacta. La búsqueda manual sigue disponible con los avisos apagados.
+
+Si hay una versión elegible y la preferencia sigue activa al recibirla, se muestran el aviso de 20 s y sus notas en Actualizaciones. «Ver actualización» lleva a esas notas. Para cumplir el texto y la acción previstos por el estándar queda enlazar la descarga, la comprobación de firma y la instalación. La simulación para copias aisladas conserva su botón propio.
+
+Las regresiones del controlador comprobaron que no se repite la consulta, que apagar el ajuste durante una consulta evita el aviso y que una búsqueda manual posterior tiene prioridad. También verificaron que la candidata deja sus notas disponibles y que el aviso informativo muestra su acción en español e inglés. Pasaron 385 pruebas de núcleo y motor, 49 nativas, 137 de interfaz y 21 de herramientas. Log local spikes/evidence/m6-startup-update-check-20261120.log. Queda observar el aviso automático con una publicación válida.
+
+Pasaron formato, Clippy, compilación e inspección PE. El ejecutable tiene SHA-256 8a80b7fc6b600543c271b311cf9e4a989743bdc472b1fe8b298a94b8d0eadd79. En la ventana en español abrí Actualizaciones con «Avisarme cuando haya una actualización» desactivado. El botón manual estaba disponible y recibió el aviso esperado de que la copia de prueba no consulta GitHub. La app cerró con código cero.

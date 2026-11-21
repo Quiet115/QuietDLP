@@ -39,8 +39,11 @@ function renderNotes(el,blocks){
   return nodes;
 }
 
-export function createAppUpdate({el,t,check,requestRender,announce=()=>{},allowSimulation=()=>false,onSimulate=()=>false}){
+export function createAppUpdate({el,t,check,requestRender,announce=()=>{},allowSimulation=()=>false,onSimulate=()=>false,
+  allowStartupCheck=()=>false,onStartupUpdate=()=>{},
+}){
   let busy=false,result,error=null,renderCount=0,simulated=false;
+  let startupChecked=false,manualChecks=0;
   const statusText=()=>{
     if(busy)return t('appUpdateChecking');
     if(error)return t(error);
@@ -51,16 +54,27 @@ export function createAppUpdate({el,t,check,requestRender,announce=()=>{},allowS
     requestRender();
     announce(statusText());
   }
+  async function checkOnStartup(){
+    if(startupChecked||manualChecks||!allowStartupCheck())return;
+    startupChecked=true;
+    let candidate;
+    try{candidate=await check(true);}catch{return;}
+    if(!candidate||manualChecks||!allowStartupCheck())return;
+    result=candidate;
+    requestRender();
+    onStartupUpdate(candidate);
+  }
   function render(target){
     const view=++renderCount;
     const checkButton=el('button',{id:'check-app-update',type:'button',text:t('appUpdateCheckNow'),'aria-disabled':String(busy),onclick:async()=>{
       if(busy||view!==renderCount||target.isConnected===false)return;
+      manualChecks++;
       busy=true;
       result=undefined;
       error=null;
       announceState();
       try{
-        result=await check();
+        result=await check(false);
       }catch(reason){
         error=checkErrors.has(reason)?reason:'app_update_failed';
       }finally{
@@ -87,7 +101,7 @@ export function createAppUpdate({el,t,check,requestRender,announce=()=>{},allowS
     }
     target.append(section);
   }
-  return {render};
+  return {render,checkOnStartup};
 }
 
 export function createUpdateNotice({
@@ -120,12 +134,12 @@ export function createUpdateNotice({
       return;
     }
     visible.title.textContent=t('appUpdateNoticeAvailable');
-    visible.install.textContent=t('appUpdateNoticeInstall');
+    visible.install.textContent=t(visible.actionLabel);
     visible.close.textContent=t('close');
     visible.ring.setAttribute('aria-label',t('appUpdateNoticeTimer'));
   }
 
-  function show(installAction){
+  function show(installAction,actionLabel='appUpdateNoticeInstall'){
     if(started!==null)return false;
     started=now();
     const title=el('p',{id:'app-update-notice-title'});
@@ -135,7 +149,7 @@ export function createUpdateNotice({
       dismiss(expired?undefined:installAction);
     }});
     const close=el('button',{id:'close-app-update-notice',type:'button',onclick:()=>dismiss()});
-    visible={title,ring,install,close};
+    visible={title,ring,install,close,actionLabel};
     host.replaceChildren(el('section',{class:'update-notice','aria-labelledby':'app-update-notice-title'},[
       el('div',{class:'update-notice-message'},[ring,title]),
       el('div',{class:'update-notice-actions'},[install,close]),

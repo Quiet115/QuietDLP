@@ -37,6 +37,7 @@ export default {
   appUpdateSimulate:'Simular un aviso de actualización',
   appUpdateNoticeAvailable:'¡Hay una actualización disponible!',
   appUpdateNoticeInstall:'Descargar e instalar',
+  appUpdateNoticeDetails:'Ver actualización',
   appUpdateNoticeTimer:'El aviso se cierra después de 20 segundos.',
   appUpdateSimulationComplete:'Terminó la simulación del aviso.',
   appUpdateCheckNow:'Buscar actualizaciones de la app',
