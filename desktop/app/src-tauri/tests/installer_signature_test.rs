@@ -22,6 +22,7 @@ async fn official_updater_verifies_the_test_installer_and_rejects_modified_evide
         .plugin(tauri_plugin_updater::Builder::new().build())
         .build(context)
         .unwrap();
+    let mut verified_package = None;
     for (scenario, success) in [
         ("good", true),
         ("bad-signature", false),
@@ -43,11 +44,33 @@ async fn official_updater_verifies_the_test_installer_and_rejects_modified_evide
         let update = updater.check().await.unwrap().expect("fixture manifest");
         let bytes = update.download(|_, _| {}, || {}).await;
         assert_eq!(bytes.is_ok(), success, "{scenario}");
+        // The application can use its bounded HTTPS transport, then hand the bytes
+        // to the updater rather than downloading the installer twice.
+        let restored = updater
+            .restore_update(update.raw_json)
+            .unwrap()
+            .expect("restored fixture manifest");
         if let Ok(bytes) = bytes {
             assert_eq!(bytes.len() as u64, metadata["bytes"].as_u64().unwrap());
             qdlp_engine::engines::verify_sha256(&bytes, metadata["sha256"].as_str().unwrap())
                 .unwrap();
-            assert_eq!(update.version, metadata["version"].as_str().unwrap());
+            assert_eq!(restored.version, metadata["version"].as_str().unwrap());
+            restored.verify(&bytes).unwrap();
+            verified_package = Some(bytes);
+        } else {
+            let valid = verified_package
+                .as_deref()
+                .expect("previously verified fixture");
+            match scenario {
+                "bad-signature" | "inflated-version" => assert!(restored.verify(valid).is_err()),
+                "tampered" => {
+                    let mut tampered = valid.to_vec();
+                    tampered[0] ^= 1;
+                    assert!(restored.verify(&tampered).is_err());
+                }
+                "cut" => assert!(restored.verify(&valid[..valid.len() - 1]).is_err()),
+                _ => unreachable!("unexpected failing scenario"),
+            }
         }
     }
 }

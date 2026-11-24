@@ -11,9 +11,15 @@ fn manifest() -> serde_json::Value {
         .expect("bundled engine manifest")
 }
 pub fn bundled_downloader_version() -> String {
-    manifest()["yt-dlp.exe"]["version"]
+    bundled_version("yt-dlp.exe")
+}
+pub fn bundled_gallery_version() -> String {
+    bundled_version("gallery-dl.exe")
+}
+fn bundled_version(name: &str) -> String {
+    manifest()[name]["version"]
         .as_str()
-        .expect("bundled download engine version")
+        .expect("bundled engine version")
         .to_owned()
 }
 impl Bundle {

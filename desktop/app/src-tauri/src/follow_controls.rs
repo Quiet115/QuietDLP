@@ -5,7 +5,10 @@ use qdlp_core::{
 };
 use qdlp_engine::following::{FollowSnapshot, FollowStore};
 use serde::Serialize;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::atomic::{AtomicU64, Ordering},
+};
 #[derive(Serialize)]
 pub struct PageView {
     id: String,
@@ -16,6 +19,7 @@ pub struct PageView {
     days: f64,
     last_check: i64,
     last_error: Option<String>,
+    needs_baseline: bool,
     counter: i32,
     pending_count: usize,
     pending_local_links: bool,
@@ -25,32 +29,37 @@ pub struct PageView {
 }
 impl From<FollowSnapshot> for PageView {
     fn from(snapshot: FollowSnapshot) -> Self {
-        Self::with_new_downloads(snapshot, &Default::default())
+        Self::with_new_downloads(&snapshot.page, snapshot.needs_baseline, &BTreeSet::new())
     }
 }
 impl PageView {
-    pub fn with_new_downloads(
-        snapshot: FollowSnapshot,
-        accepted: &std::collections::BTreeSet<String>,
+    fn with_new_downloads(
+        page: &FollowedPage,
+        needs_baseline: bool,
+        accepted: &BTreeSet<String>,
     ) -> Self {
-        let page = snapshot.page;
-        let new_count = {
-            let mut urls: std::collections::BTreeSet<_> =
-                page.pending.iter().map(|entry| &entry.url).collect();
-            urls.extend(accepted.iter());
-            urls.len()
+        // A stored page already has unique pending URLs.
+        let pending_also_accepted = if accepted.is_empty() {
+            0
+        } else {
+            page.pending
+                .iter()
+                .filter(|entry| accepted.contains(&entry.url))
+                .count()
         };
         Self {
-            id: page.id,
-            url: page.url,
-            title: page.title,
-            quality: page.quality,
+            id: page.id.clone(),
+            url: page.url.clone(),
+            title: page.title.clone(),
+            quality: page.quality.clone(),
             automatic: page.auto,
             days: page.days,
             last_check: page.last_check,
             last_error: page
                 .last_error
+                .as_deref()
                 .map(|key| safe_error(std::io::Error::other(key))),
+            needs_baseline,
             counter: page.counter,
             pending_count: page.pending.len(),
             pending_local_links: page
@@ -58,8 +67,8 @@ impl PageView {
                 .iter()
                 .any(|entry| qdlp_core::input::is_local_web_url(&entry.url)),
             new_downloads: accepted.len(),
-            new_count,
-            overflow: snapshot.overflow,
+            new_count: page.pending.len() + accepted.len() - pending_also_accepted,
+            overflow: page.pending_overflow(),
         }
     }
 }
@@ -70,27 +79,23 @@ pub struct Overview {
     pub pages_with_new: usize,
 }
 fn overview(
-    snapshots: Vec<FollowSnapshot>,
-    new: &std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
-) -> Overview {
-    let pages: Vec<_> = snapshots
-        .into_iter()
-        .map(|page| {
-            let empty = Default::default();
-            let accepted = new.get(&page.page.id).unwrap_or(&empty);
-            PageView::with_new_downloads(page, accepted)
-        })
-        .collect();
-    Overview {
+    store: &FollowStore,
+    new: &BTreeMap<String, BTreeSet<String>>,
+) -> std::io::Result<Overview> {
+    let empty = BTreeSet::new();
+    let pages = store.project_pages(|page, needs_baseline| {
+        let accepted = new.get(&page.id).unwrap_or(&empty);
+        PageView::with_new_downloads(page, needs_baseline, accepted)
+    })?;
+    Ok(Overview {
         pages_with_new: pages.iter().filter(|page| page.new_count > 0).count(),
         new_downloads: new.values().map(|urls| urls.len()).sum(),
         pages,
-    }
+    })
 }
 pub fn pages(store: &FollowStore, queue: &qdlp_engine::queue::Queue) -> Result<Overview, String> {
-    let snapshots = store.snapshot().map_err(safe_error)?;
     let new = queue.follow_new_entries().map_err(safe_error)?;
-    Ok(overview(snapshots, &new))
+    overview(store, &new).map_err(safe_error)
 }
 pub fn safe_error(error: impl std::fmt::Display) -> String {
     let key = error.to_string();
@@ -232,60 +237,65 @@ mod tests {
             counter: 7,
             pending: (0..501)
                 .map(|n| qdlp_core::selection::PlaylistEntry {
-                    url: format!("https://example.invalid/private/{n}"),
+                    url: if n == 500 {
+                        "http://127.0.0.1/private/final".into()
+                    } else {
+                        format!("https://example.invalid/private/{n}")
+                    },
                     title: format!("Private title {n}"),
                     thumbnail: None,
                 })
                 .collect(),
         };
-        let all_new = std::collections::BTreeMap::from([
+        let all_new = BTreeMap::from([
             (
                 page.id.clone(),
-                std::collections::BTreeSet::from([
+                BTreeSet::from([
                     "https://example.invalid/private/0".into(),
                     "https://example.invalid/already-queued".into(),
                 ]),
             ),
             (
                 "retired-page".into(),
-                std::collections::BTreeSet::from(["https://example.invalid/former".into()]),
+                BTreeSet::from(["https://example.invalid/former".into()]),
             ),
         ]);
-        let counts = overview(
-            vec![FollowSnapshot {
-                page: page.clone(),
-                seen_count: 10,
-                overflow: true,
-            }],
-            &all_new,
-        );
-        assert_eq!(counts.pages_with_new, 1);
-        assert_eq!(counts.new_downloads, 3);
-        assert_eq!(counts.pages[0].new_count, 502);
-        let no_pages = overview(vec![], &all_new);
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-fixtures")
+            .join(format!(
+                "follow-overview-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+        std::fs::create_dir_all(&root).unwrap();
+        let store = FollowStore::open(&root).unwrap();
+        let no_pages = overview(&store, &all_new).unwrap();
         assert_eq!(no_pages.pages_with_new, 0);
         assert_eq!(no_pages.new_downloads, 3);
-        let value = serde_json::to_value(PageView::with_new_downloads(
-            qdlp_engine::following::FollowSnapshot {
-                page,
-                seen_count: 10,
-                overflow: true,
-            },
-            &[
-                "https://example.invalid/private/0".into(),
-                "https://example.invalid/already-queued".into(),
-            ]
-            .into_iter()
-            .collect(),
-        ))
-        .unwrap();
+        store.add(page, &[]).unwrap();
+        let counts = overview(&store, &all_new).unwrap();
+        assert_eq!(counts.pages_with_new, 1);
+        assert_eq!(counts.new_downloads, 3);
+        let value = serde_json::to_value(&counts.pages[0]).unwrap();
         assert_eq!(value["pending_count"], 501);
         assert_eq!(value["counter"], 7);
         assert_eq!(value["overflow"], true);
         assert_eq!(value["quality"]["kind"], "video");
         assert_eq!(value["new_downloads"], 2);
         assert_eq!(value["new_count"], 502);
+        assert_eq!(value["pending_local_links"], true);
         assert!(!value.to_string().contains("private"));
+        assert_eq!(
+            store
+                .pending_page("synthetic-page", 500, 100)
+                .unwrap()
+                .entries[0]
+                .title,
+            "Private title 500"
+        );
         assert_eq!(value["last_error"], serde_json::Value::Null);
         assert_eq!(
             safe_error(std::io::Error::other("C:/synthetic secret")),

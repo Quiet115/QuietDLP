@@ -80,12 +80,13 @@ export function createConversion({el,button,label,select,t,action,requestRender,
 }
 
 export function createSlideshow({el,button,label,select,t,action,requestRender,onOpen,onQueued,focus}){
-  let choice=null,resuming=null,order=[],length=0,busy=false;
+  let choice=null,resuming=null,galleryId=null,order=[],length=0,busy=false;
 
   async function choose(item=null){
     if(busy)return;
     const previous=choice?.token;
     choice=null;
+    galleryId=null;
     resuming=item;
     length=item?.job?.max_audio_seconds??0;
     busy=true;
@@ -97,10 +98,44 @@ export function createSlideshow({el,button,label,select,t,action,requestRender,o
     requestRender();
     focus(choice?'slideshow-review':'choose-slideshow');
   }
+  async function chooseGallery(galleryPhotoId,closeDetails){
+    if(busy)return null;
+    busy=true;
+    let selected;
+    try{
+      selected=await action('pick_slideshow',{galleryPhotoId});
+    }finally{
+      busy=false;
+    }
+    if(!selected)return selected;
+    choice=selected;
+    galleryId=galleryPhotoId;
+    order=choice.photos.map((_,index)=>index);
+    resuming=null;
+    length=0;
+    closeDetails();
+    onOpen();
+    focus('slideshow-review');
+    return selected;
+  }
+  async function changeGalleryMusic(){
+    if(busy||!galleryId||!choice?.uses_original_audio)return;
+    busy=true;
+    requestRender();
+    try{
+      const selected=await action('pick_slideshow',{galleryPhotoId:galleryId,pickLocalAudio:true});
+      if(selected)choice=selected;
+    }finally{
+      busy=false;
+      requestRender();
+      focus(choice.uses_original_audio?'slideshow-change-music':'slideshow-review');
+    }
+  }
   async function clear(){
     if(busy)return;
     const token=choice?.token;
     choice=null;
+    galleryId=null;
     order=[];
     resuming=null;
     requestRender();
@@ -125,6 +160,7 @@ export function createSlideshow({el,button,label,select,t,action,requestRender,o
     busy=false;
     if(id){
       choice=null;
+      galleryId=null;
       order=[];
       resuming=null;
       onQueued();
@@ -158,8 +194,12 @@ export function createSlideshow({el,button,label,select,t,action,requestRender,o
         length,value=>{length=Number(value);});
       duration.disabled=busy||Boolean(resuming);
       const wrongCount=resuming&&order.length!==resuming.job.photo_count;
-      children.push(el('p',{text:t('slideshowAudio').replace('{name}',choice.audio)}),
-        label('slideshowLength',duration));
+      const audioLabel=choice.uses_original_audio?'slideshowOriginalAudio':'slideshowAudio';
+      children.push(el('p',{text:t(audioLabel).replace('{name}',choice.audio)}));
+      if(choice.uses_original_audio){
+        children.push(button(t('slideshowChangeMusic'),changeGalleryMusic,{id:'slideshow-change-music',disabled:busy}));
+      }
+      children.push(label('slideshowLength',duration));
       if(wrongCount)children.push(el('p',{role:'status',text:t('slideshowWrongCount')}));
       children.push(el('div',{class:'actions'},[
         button(t(resuming?'resume':'slideshowQueue'),start,{id:'queue-slideshow',class:'primary',disabled:busy||Boolean(wrongCount)}),
@@ -168,5 +208,5 @@ export function createSlideshow({el,button,label,select,t,action,requestRender,o
     }
     main.append(el('section',{class:'conversion-form slideshow-form','aria-labelledby':'slideshow-title','aria-busy':String(busy)},children));
   }
-  return {render,choose};
+  return {render,choose,chooseGallery};
 }

@@ -13,6 +13,7 @@ export function createFeedback({el,button,label,t,getLanguage,prepare,copy,open,
     const build=async kind=>{
       if(active!==view||view.generation!==generation||busy)return;
       lock();
+      report=null;
       try{
         const result=await prepare(kind);
         if(active!==view||view.generation!==generation)return;

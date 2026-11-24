@@ -1,7 +1,15 @@
 import en from './strings-en.js';
 import es from './strings-es.js';
 export const languages={en,es};
-export function rowStateText(item,t){return t(rowStatusKey(item))+(item.progress?' · '+Math.round(item.progress)+'%':'')+(item.fresh===true&&item.follow_id?' · '+t('followNew'):'')+(item.history_hidden?' · '+t('historyEntryHidden'):'');}
+export function rowStateText(item,t){
+  const recycled={in_progress:'history_output_recycle_pending',recycled:'outputRecycled',review:'outputRecycleReviewStatus'}[item.recycled_output];
+  return t(rowStatusKey(item))
+    +(item.progress?' · '+Math.round(item.progress)+'%':'')
+    +(item.state==='done'&&item.subtitles_missing===true?' · '+t('subtitlesMissing'):'')
+    +(item.fresh===true&&item.follow_id?' · '+t('followNew'):'')
+    +(item.history_hidden?' · '+t('historyEntryHidden'):'')
+    +(typeof recycled==='string'?' · '+t(recycled):'');
+}
 // Invalidations share one request, with at most one pending refresh; no idle polling.
 export function createFollowSummary(request,onCount,onError){
   let running=null,again=false;
@@ -77,6 +85,7 @@ export function createFilenamePreview(prepare,show){
 export function processingPreferences(settings,kind){
   return {cover:kind==='audio'?settings.cover_audio===true:kind==='video'&&settings.cover_video===true,music:kind==='audio'&&settings.music_names===true};
 }
+export const MAX_VISIBLE_SUBTITLE_TRACKS=200;
 export function subtitleTracksView(info){
   const tracks=info?.media?.subtitles;if(!Array.isArray(tracks))return [];
   const seen=new Set();
@@ -84,6 +93,15 @@ export function subtitleTracksView(info){
     if(!track||typeof track.code!=='string'||!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(track.code)||['all','live_chat'].includes(track.code)||seen.has(track.code))return false;
     seen.add(track.code);return true;
   }).map(track=>({code:track.code,name:typeof track.name==='string'?track.name:track.code,auto:track.auto===true}));
+}
+export function rememberedSubtitleSelection(info,settings){
+  const saved=settings.last_subtitles;
+  if(settings.remember_subtitles!==true||!['inside','mkv','file'].includes(saved?.mode)||!Array.isArray(saved.codes)){
+    return {mode:'off',codes:[]};
+  }
+  const available=new Set(subtitleTracksView(info).slice(0,MAX_VISIBLE_SUBTITLE_TRACKS).map(track=>track.code));
+  const codes=saved.codes.filter(code=>available.has(code));
+  return {mode:codes.length?saved.mode:'off',codes};
 }
 export function parseGroupLinks(text){
   if(typeof text!=='string'||text.length>262144)throw Error('invalid_group');
@@ -96,19 +114,35 @@ export function parseGroupLinks(text){
     if(seen.has(url.href))throw Error('duplicate_group_link');seen.add(url.href);return url.href;
   });
 }
+export function droppedMediaLink(transfer){
+  if(!transfer||Array.from(transfer.types??[]).includes('Files'))return null;
+  const list=transfer.getData('text/uri-list');
+  if(list.length>32768)return null;
+  const links=list
+    ?list.split(/\r?\n/).map(line=>line.trim()).filter(line=>line&&!line.startsWith('#'))
+    :[transfer.getData('text/plain').trim()];
+  if(links.length!==1||!/^https?:\/\//i.test(links[0])||/[\x00-\x1f\x7f]/.test(links[0]))return null;
+  try{return parseGroupLinks(links[0])[0];}
+  catch{return null;}
+}
 export function playlistSelection(list,indexes){
   if(!list||!Array.isArray(list.entries)||list.entries.length>1000||!Array.isArray(indexes)||!indexes.length||new Set(indexes).size!==indexes.length||indexes.some(index=>!Number.isSafeInteger(index)||index<0||index>=list.entries.length))throw Error('invalid_playlist_selection');
   const selected=new Set(indexes),rows=list.entries.filter((_,index)=>selected.has(index));
   const urls=parseGroupLinks(rows.map(row=>row.url).join('\n'));
   return {urls,title:typeof list.title==='string'?list.title.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,200):'',overflow:list.overflow===true};
 }
-export function videoProcessingRequest(advanced,kind,inspection,address,{mode,codes,embedChapters},trimming=false){
+export function videoProcessingRequest(advanced,kind,inspection,address,{mode,codes,embedChapters,splitChapters},trimming=false){
   if(!advanced||kind!=='video'||trimming)return {};
+  if(splitChapters){
+    if(embedChapters||mode!=='off')throw Error('chapter_split_conflict');
+    return {split_chapters:true};
+  }
   const result={embed_chapters:embedChapters===true};
   if(mode==='off')return result;
   const info=currentInspection(inspection,address);if(!info)throw Error('subtitle_metadata_required');
   const tracks=subtitleTracksView(info);
-  if(!['inside','mkv'].includes(mode)||!Array.isArray(codes)||codes.length<1||codes.length>8||new Set(codes).size!==codes.length||codes.some(code=>!tracks.some(track=>track.code===code)))throw Error('invalid_subtitle_choice');
+  if(!['inside','mkv','file'].includes(mode)||!Array.isArray(codes)||codes.length<1||codes.length>8||new Set(codes).size!==codes.length||codes.some(code=>!tracks.some(track=>track.code===code)))throw Error('invalid_subtitle_choice');
+  if(mode==='file'&&new Set(codes.map(code=>code.toLowerCase())).size!==codes.length)throw Error('invalid_subtitle_choice');
   result.subtitles={codes:[...codes],mode,include_auto:codes.some(code=>tracks.some(track=>track.code===code&&track.auto))};return result;
 }
 export function processingRequest(advanced,quality,cover,music,filename=null){
@@ -153,6 +187,7 @@ export function startupFailure(snapshot){
 export function incomingView(current,batch){if(!Number.isSafeInteger(batch?.sequence)||batch.sequence<current.sequence||!Array.isArray(batch.urls))return current;const pending=batch.urls.slice();return {link:current.link.trim()?current.link:(pending[0]??''),pending,error:batch.error??null,sequence:batch.sequence};}
 export const afterSubmittedLink=(current,submitted)=>current.trim()===submitted.trim()?'':current;
 export function rowActions(item){
+  if(item.job?.kind==='imported')return [item.history_hidden?'show_history_entry':'hide_history_entry'];
   if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];
   const actions=[];
   if(['paused','failed','canceled'].includes(item.state)){
@@ -161,22 +196,38 @@ export function rowActions(item){
     if(!item.pending_publication&&item.state!=='canceled')actions.push('cancel');
   }
   if(!item.pending_publication){
-    if(item.state==='done'&&item.output?.created_by_app===true)actions.push('open_output_file','copyOutputPath','reveal_output_file');
+    if(item.state==='done'){
+      if(item.chapter_files?.length>1)actions.push('open_chapter_folder');
+      if(item.recycled_output==='recycled')actions.push('verify_restored_output');
+      if(!item.recycled_output&&item.output?.created_by_app===true)actions.push('open_output_file','copyOutputPath','reveal_output_file','recycle_output_file');
+    }
     if(['done','failed','canceled'].includes(item.state))actions.push(item.history_hidden?'show_history_entry':'hide_history_entry');
   }
   return actions;
 }
-export function groupActions(items,id){
+export function groupActions(items,id,allowSlideshow=false){
   const available=new Set();
+  let galleryCount=0;
+  let galleryReady=allowSlideshow;
+  let firstMember;
   for(const item of items){
-    if(item.group?.id!==id||item.pending_publication||['conversion','slideshow'].includes(item.job?.kind))continue;
+    if(item.group?.id!==id)continue;
+    firstMember??=item;
+    const photo=item.job?.kind==='photo';
+    const originalAudio=item.job?.kind==='download'&&item.quality?.kind==='audio'
+      &&item.quality.audio_format==='best'&&item.quality.audio_bitrate===0&&!item.trim;
+    if(photo)galleryCount++;
+    galleryReady=galleryReady&&item.url===firstMember.url&&
+      (photo?item.state==='done'&&!item.pending_publication&&item.output?.created_by_app===true:originalAudio);
+    if(item.pending_publication||['conversion','slideshow'].includes(item.job?.kind))continue;
     const keys=rowActions(item);
     if(keys.includes('pause'))available.add('pause_group');
     if(item.state==='paused')available.add('resume_group');
     if(keys.includes('cancel'))available.add('cancel_group');
     if(available.size===3)break;
   }
-  return ['pause_group','resume_group','cancel_group'].filter(key=>available.has(key));
+  if(galleryReady&&galleryCount>0)available.add('slideshowFromGallery');
+  return ['pause_group','resume_group','cancel_group','slideshowFromGallery'].filter(key=>available.has(key));
 }
 export function applyQueueSnapshot(current,snapshot){const sequence=snapshot?.sequence??snapshot?.queueSequence;return Number.isSafeInteger(sequence)&&sequence>=current.sequence&&Array.isArray(snapshot.items)?{sequence,items:snapshot.items,needsRefresh:false}:current;}
 export function applyQueueChange(current,event){if(!Number.isSafeInteger(event?.sequence)||event.sequence<=current.sequence||!event.item)return current;if(current.sequence<0||event.sequence!==current.sequence+1)return {...current,needsRefresh:true};return {sequence:event.sequence,items:mergeDownloadChange(current.items,event.item),needsRefresh:false};}
@@ -184,7 +235,7 @@ export function mergeDownloadChange(items,change){if(!change||typeof change.id!=
 export function downloadAnnouncement(previous,item){if(!item)return null;if(item.state==='queued'&&previous?.message!==item.message&&['waiting_retry','waiting_connection','waiting_unmetered','network_cost_unknown','network_status_unknown'].includes(item.message))return {title:item.title,state:item.message};if(previous?.state!==item.state&&['queued','paused','done','failed','canceled'].includes(item.state))return {title:item.title,state:item.state};if(!['downloading','processing'].includes(item.state))return null;const bucket=value=>Number.isFinite(value)?Math.max(0,Math.min(75,Math.floor(value/25)*25)):0;const after=bucket(item.progress);return after>bucket(previous?.progress)?{title:item.title,percent:after}:null;}
 export function availableVideoHeights(info){const heights=info?.media?.heights;return Array.isArray(heights)?[...new Set(heights.filter(n=>Number.isSafeInteger(n)&&n>=144&&n<=16384))].sort((a,b)=>b-a):[];}
 export function currentInspection(inspected,address){return inspected?.url===address.trim()?inspected.info:null;}
-export const defaults={sponsor_mode:'off',sponsor_cats:'sponsor,selfpromo,interaction',name_template:'{title}',win_proxy:'',win_speed_kib:0,cover_audio:true,cover_video:false,music_names:true,site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',win_tray:false,win_tray_confirmed:false,win_taskbar_progress:false,win_keep_awake:true,max_parallel:3,win_metered:true,app_update_check:true,auto_update:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0};
+export const defaults={sponsor_mode:'off',sponsor_cats:'sponsor,selfpromo,interaction',name_template:'{title}',win_proxy:'',win_speed_kib:0,cover_audio:true,cover_video:false,music_names:true,site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',win_tray:false,win_tray_confirmed:false,win_taskbar_progress:false,win_keep_awake:true,max_parallel:3,win_metered:true,app_update_check:true,auto_update:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0,remember_subtitles:false,last_subtitles:null};
 
 export function engineUpdateMessage(update, translate){
   switch(update?.phase){
@@ -226,9 +277,11 @@ export const REGISTRY=[
   {id:'site_rules',page:'sites',title:'siteRules',kind:'siteRules',keywords:'site domain rules quality sitio dominio reglas calidad'},
   {id:'mode',page:'downloads',group:'settingsQualityGroup',title:'defaultDownload',help:'defaultDownloadHelp',kind:'downloadMode',keywords:'default quality mode predeterminada calidad video audio'},
   {id:'remember_last',page:'downloads',group:'settingsQualityGroup',title:'rememberLast',help:'rememberLastHelp',kind:'boolean',keywords:'remember last quality recordar ultima calidad predeterminada'},
+  {id:'remember_subtitles',page:'downloads',group:'settingsMediaFilesGroup',title:'rememberSubtitles',help:'rememberSubtitlesHelp',kind:'boolean',advanced:true,keywords:'remember subtitle languages captions recordar subtítulos subtitulos idiomas pistas formato'},
   {id:'max_parallel',page:'network',group:'settingsQueueGroup',title:'maxParallel',kind:'number',min:1,max:8,keywords:'parallel simultaneous simultaneas cola'},
   {id:'win_metered',page:'network',group:'settingsConnectionGroup',title:'metered',help:'meteredHelp',kind:'boolean',keywords:'wifi data datos tarifa network'},
   {id:'win_keep_awake',page:'network',group:'settingsQueueGroup',title:'keepAwake',help:'keepAwakeHelp',kind:'boolean',keywords:'sleep awake power suspensión suspender energia descarga'},
+  {id:'phone_receiver',page:'network',group:'settingsConnectionGroup',title:'phoneReceiver',kind:'phoneReceiver',keywords:'phone mobile smartphone receiver pair share android teléfono telefono móvil movil celular vincular compartir android'},
   {id:'palette',page:'appearance',group:'settingsColoursGroup',title:'palette',kind:'palette',keywords:'theme colors tema colores'},
   {id:'follow_system_mode',page:'appearance',group:'settingsColoursGroup',title:'followSystem',kind:'boolean',keywords:'dark light oscuro claro sistema'},
   {id:'win_taskbar_progress',page:'appearance',group:'settingsDesktopGroup',title:'taskbarProgress',help:'taskbarProgressHelp',kind:'boolean',keywords:'taskbar windows progress barra tareas progreso'},
@@ -267,6 +320,8 @@ export function settingsGroups(registry,page){
 export function searchSettings(query,advanced=false){const registry=settingsRegistry(advanced);const entries=registry.map(item=>({id:item.id,titles:[en[item.title],es[item.title],en[item.page],es[item.page]],keywords:[item.keywords]}));return searchEntries(query,entries).map(entry=>registry.find(item=>item.id===entry.id));}
 export const FEATURES=[
   ['downloads','featureDownload'],
+  ['featureGalleryTitle','featureGallery'],
+  ['featureProfilePhotosTitle','featureProfilePhotos'],
   ['featureZoomTitle','featureZoom'],
   ['following','featureFollowing'],
   ['sessions','featureCookieImport'],
@@ -297,6 +352,7 @@ export const FEATURES=[
   ['trim','featureTrim'],
   ['featureAudioTitle','featureAudioQuality'],
   ['convert','featureConversion'],
+  ['phoneReceiver','featurePhoneReceiver'],
   ['slideshow','featureSlideshow'],
   ['featureIncomingTitle','featureIncoming'],
   ['featurePrivacyTitle','featurePrivacy'],
@@ -314,11 +370,14 @@ export function describeSettingsProfile(preview,t){
     if(count)details.push(t('profileChanges').replace('{section}',t(label)).replace('{count}',count));
   }
   const hasChanges=details.length>0;
+  const hasRecords=preview.history>0||preview.follows>0;
   if(preview.palette_fallbacks)details.push(t('profilePaletteFallback'));
   if(preview.history||preview.follows||preview.history_omitted){
     details.push(t('profileOtherData').replace('{history}',preview.history).replace('{follows}',preview.follows).replace('{omitted}',preview.history_omitted));
   }
-  return {title:'profileReview',help:hasChanges?'profileReviewHelp':'profileNoChanges',details,confirm:hasChanges?'profileImportSettings':null};
+  if(hasRecords)details.push(t('profileRestoreNextStart'));
+  return {title:'profileReview',help:hasChanges?'profileReviewHelp':'profileNoChanges',details,
+    confirm:hasChanges?'profileImportSettings':null,...(hasRecords?{alternate:'profileImportWithRecords'}:{})};
 }
 export function paletteCatalog(custom=[]){
   return {...palettes,...Object.fromEntries(custom.map(palette=>[palette.id,palette]))};

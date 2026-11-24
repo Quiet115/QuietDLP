@@ -8,8 +8,74 @@ import {audioOptionsForMode,simpleAudioId,videoHeightForMode} from '../../ui/js/
 import {videoHeightForChoices} from '../../ui/js/model.js';
 import {trimRequest} from '../../ui/js/model.js';
 import {processingRequest} from '../../ui/js/model.js';
-import {rowStateText,createFollowSummary} from '../../ui/js/model.js';
+import {rememberedSubtitleSelection,videoProcessingRequest} from '../../ui/js/model.js';
+import {rowActions,rowStateText,createFollowSummary} from '../../ui/js/model.js';
+
+test('history offers recycling only for a verified output and keeps unresolved moves visible',()=>{
+  const saved={state:'done',progress:100,output:{created_by_app:true}};
+  assert.ok(rowActions(saved).includes('recycle_output_file'));
+  assert.ok(!rowActions({...saved,pending_publication:true}).includes('recycle_output_file'));
+  assert.ok(!rowActions({...saved,job:{kind:'imported'}}).includes('recycle_output_file'));
+  assert.deepEqual(rowActions({...saved,output:null,recycled_output:'recycled'}),['verify_restored_output','hide_history_entry']);
+  assert.deepEqual(rowActions({...saved,recycled_output:'review'}),['hide_history_entry']);
+  for(const strings of Object.values(languages)){
+    const t=key=>strings[key];
+    assert.match(rowStateText({...saved,recycled_output:'review'},t),new RegExp(strings.outputRecycleReviewStatus+'$'));
+  }
+});
 import {paletteCatalog} from '../../ui/js/model.js';
+import * as model from '../../ui/js/model.js';
+
+test('a Windows drop only offers one complete web link to the media field', () => {
+  const transfer = (values, types = Object.keys(values)) => ({
+    types,
+    getData(type) { return values[type] ?? ''; },
+  });
+  const original = 'https://example.invalid/video?name=A%2FB&start=15';
+  assert.equal(model.droppedMediaLink(transfer({
+    'text/uri-list': '# title\r\n' + original + '\r\n',
+    'text/plain': 'Ignored display text',
+  })), original);
+  assert.equal(model.droppedMediaLink(transfer({'text/plain': '  ' + original + '  '})), original);
+  for (const text of ['', 'file:///C:/fixture.mp4', 'https://name@example.invalid/watch',
+    'javascript:alert(1)', 'https:example.invalid', 'https://example.invalid/a b',
+    original + '\nhttps://example.invalid/other', 'https://example.invalid/' + 'x'.repeat(8192)]) {
+    assert.equal(model.droppedMediaLink(transfer({'text/plain': text})), null, text.slice(0, 70));
+  }
+  assert.equal(model.droppedMediaLink(transfer({'text/plain': original}, ['Files', 'text/plain'])), null);
+});
+
+test('Windows allows the WebView to receive link drops in HTML', () => {
+  const config = JSON.parse(readFileSync(new URL('../../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+  assert.equal(config.app.windows.find(window => window.label === 'main').dragDropEnabled, false);
+});
+
+test('remembered subtitle choices require opt-in and keep only languages in the current inspection',()=>{
+  const info={media:{subtitles:[{code:'es-419',auto:true},{code:'fr',auto:false}]}};
+  const saved={mode:'mkv',codes:['es-419','en'],include_auto:false};
+  const settings={remember_subtitles:true,last_subtitles:saved};
+  assert.deepEqual(rememberedSubtitleSelection(info,{...settings,remember_subtitles:false}),{mode:'off',codes:[]});
+  assert.deepEqual(rememberedSubtitleSelection({media:{subtitles:[]}},settings),{mode:'off',codes:[]});
+  const overflow={media:{subtitles:[...Array.from({length:200},(_,index)=>({code:'q-'+index})),{code:'es-419'}]}};
+  assert.deepEqual(rememberedSubtitleSelection(overflow,settings),{mode:'off',codes:[]});
+  const selected=rememberedSubtitleSelection(info,settings);
+  assert.deepEqual(selected,{mode:'mkv',codes:['es-419']});
+  const inspected={url:'https://example.test/post',info};
+  assert.deepEqual(videoProcessingRequest(true,'video',inspected,inspected.url,selected).subtitles,
+    {mode:'mkv',codes:['es-419'],include_auto:true});
+  const savedFile={...settings,last_subtitles:{...saved,mode:'file'}};
+  const chosenFile=rememberedSubtitleSelection(info,savedFile);
+  assert.deepEqual(videoProcessingRequest(true,'video',inspected,inspected.url,chosenFile).subtitles,
+    {mode:'file',codes:['es-419'],include_auto:true});
+});
+
+test('imported history can be hidden or shown without exposing local file or retry actions',()=>{
+  for(const state of ['done','failed','canceled']){
+    const item={state,job:{kind:'imported'}};
+    assert.deepEqual(rowActions(item),['hide_history_entry']);
+    assert.deepEqual(rowActions({...item,history_hidden:true}),['show_history_entry']);
+  }
+});
 
 test('followed new markers remain visible in queue and history status without losing progress or hidden state',()=>{
   for(const strings of Object.values(languages)){
@@ -18,6 +84,17 @@ test('followed new markers remain visible in queue and history status without lo
     assert.equal(rowStateText({state:'queued',fresh:true,follow_id:'page',message:'waiting_connection'},t),strings.waitingConnectionShort+' · '+strings.followNew);
     assert.equal(rowStateText({state:'downloading',progress:42,fresh:true,follow_id:'page'},t),strings.downloading+' · 42% · '+strings.followNew);
     assert.equal(rowStateText({state:'done'},t),strings.done);
+  }
+});
+
+test('a finished video with missing subtitles shows its warning in either language', () => {
+  const warnings = {en: 'Missing subtitles', es: 'Faltan subtítulos'};
+  for (const [language, strings] of Object.entries(languages)) {
+    const t = key => strings[key];
+    const item = {state: 'done', progress: 100, subtitles_missing: true};
+    assert.equal(rowStateText(item, t), strings.done + ' · 100% · ' + warnings[language]);
+    assert.equal(rowStateText({...item, subtitles_missing: false}, t), strings.done + ' · 100%');
+    assert.equal(rowStateText({...item, state: 'failed', progress: 0}, t), strings.failed);
   }
 });
 
@@ -128,6 +205,50 @@ import {mergeDownloadChange,downloadAnnouncement} from '../../ui/js/model.js';
 import {applyQueueSnapshot,applyQueueChange} from '../../ui/js/model.js';
 test('a stale snapshot cannot replace a newer terminal state',()=>{const current={sequence:5,items:[{id:'a',state:'done'}]};assert.equal(applyQueueSnapshot(current,{sequence:3,items:[{id:'a',state:'downloading'}]}),current);const next=applyQueueSnapshot(current,{queueSequence:7,items:[{id:'a',state:'paused'}]});assert.equal(next.sequence,7);assert.equal(next.items[0].state,'paused');});
 test('missing queue events request a snapshot and duplicates cannot regress rows',()=>{const current={sequence:5,items:[{id:'a',state:'paused'}]};const gap=applyQueueChange(current,{sequence:7,item:{id:'a',state:'done'}});assert.ok(gap.needsRefresh);assert.equal(gap.items,current.items);const next=applyQueueChange(current,{sequence:6,item:{id:'a',state:'done'}});assert.equal(next.sequence,6);assert.equal(next.items[0].state,'done');assert.equal(applyQueueChange(next,{sequence:5,item:{id:'a',state:'downloading'}}),next);});
+
+test('queue and history converge after repeated missed and delayed events',()=>{
+  const source=new Map();
+  let view={sequence:0,items:[],needsRefresh:false};
+  let seed=0x51444c50;
+  let previousEvent;
+  let missed=0;
+  const states=['queued','downloading','paused','canceled','done','failed'];
+  for(let sequence=1;sequence<=120;sequence++){
+    seed^=seed<<13;
+    seed^=seed>>>17;
+    seed^=seed<<5;
+    const id=String((seed>>>0)%12);
+    const state=states[(seed>>>16)%states.length];
+    const item={id,state,history_hidden:state==='done'&&Boolean(seed&1)};
+    const change={sequence,item};
+    source.set(id,item);
+    if(sequence%5===0){
+      missed++;
+      continue;
+    }
+    const oldView=view;
+    view=applyQueueChange(view,change);
+    if(previousEvent){
+      assert.equal(applyQueueChange(view,previousEvent),view, 'a delayed event changed the visible rows');
+    }
+    if(view.needsRefresh){
+      assert.equal(view.items,oldView.items);
+      view=applyQueueSnapshot(view,{sequence,items:[...source.values()]});
+    }
+    assert.equal(view.sequence,sequence);
+    assert.equal(view.needsRefresh,false);
+    for(const page of ['queue','history']){
+      const expected=visibleRows([...source.values()],page).map(row=>row.id).sort();
+      const actual=visibleRows(view.items,page).map(row=>row.id).sort();
+      assert.deepEqual(actual,expected);
+    }
+    assert.equal(new Set(view.items.map(row=>row.id)).size,view.items.length);
+    previousEvent=change;
+  }
+  assert.equal(missed,24);
+  view=applyQueueSnapshot(view,{sequence:120,items:[...source.values()]});
+  assert.deepEqual(view,{sequence:120,items:[...source.values()],needsRefresh:false});
+});
 test('one item event preserves history order without mutating the previous snapshot',()=>{const old=[{id:'a',progress:1},{id:'b',progress:2}];const next=mergeDownloadChange(old,{id:'b',progress:25});assert.deepEqual(next,[old[0],{id:'b',progress:25}]);assert.equal(old[1].progress,2);assert.deepEqual(mergeDownloadChange(next,{id:'c',progress:0}).map(x=>x.id),['c','a','b']);assert.equal(mergeDownloadChange(old,null),old);});
 test('progress announcements occur only at new milestones and wait for completion at one hundred',()=>{const item=n=>({id:'a',title:'A',state:'downloading',progress:n});assert.deepEqual(downloadAnnouncement(item(1),item(26)),{title:'A',percent:25});assert.equal(downloadAnnouncement(item(26),item(49)),null);assert.deepEqual(downloadAnnouncement(item(49),item(51)),{title:'A',percent:50});assert.equal(downloadAnnouncement(item(90),item(100)),null);assert.equal(downloadAnnouncement(item(25),item(NaN)),null);});
 test('terminal and pause announcements are emitted once per transition',()=>{const before={id:'a',title:'A',state:'downloading',progress:90};for(const state of ['done','failed','canceled','paused']){const after={...before,state};assert.deepEqual(downloadAnnouncement(before,after),{title:'A',state});assert.equal(downloadAnnouncement(after,after),null);}assert.deepEqual(downloadAnnouncement(null,{id:'a',title:'A',state:'queued'}),{title:'A',state:'queued'});});
@@ -238,7 +359,11 @@ test('profile review describes changed settings and counts other content without
     assert.match(changes.details[1],/31.*47.*59/);
     const unchanged=describeSettingsProfile({...profile,groups:{}},translate);
     assert.equal(unchanged.confirm,null);
-    assert.equal(unchanged.details.length,1);
+    assert.equal(unchanged.details.length,2);
+    assert.equal(unchanged.alternate,'profileImportWithRecords');
+    assert.ok(unchanged.details.includes(strings.profileRestoreNextStart));
+    const settingsOnly=describeSettingsProfile({...profile,history:0,follows:0},translate);
+    assert.equal(settingsOnly.alternate,undefined);
     const withFallback=describeSettingsProfile({...profile,palette_fallbacks:2},translate);
     assert.ok(withFallback.details.includes(strings.profilePaletteFallback));
   }

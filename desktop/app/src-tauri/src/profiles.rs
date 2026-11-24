@@ -29,6 +29,7 @@ struct Prepared {
     token: String,
     baseline: Settings,
     next: Settings,
+    profile: Profile,
 }
 
 #[derive(Default)]
@@ -58,6 +59,7 @@ impl PendingImports {
             token,
             baseline: current.clone(),
             next,
+            profile,
         });
         Ok(preview)
     }
@@ -99,6 +101,72 @@ impl PendingImports {
         }
         Ok(value.take().expect("locked profile was reviewed").next)
     }
+
+    pub fn schedule_restore(
+        &self,
+        token: &str,
+        current: &Settings,
+        store: &qdlp_engine::storage::AtomicStore,
+    ) -> Result<(), &'static str> {
+        let mut value = self
+            .value
+            .lock()
+            .map_err(|_| "profile_import_unavailable")?;
+        let prepared = value
+            .as_ref()
+            .filter(|prepared| prepared.token == token)
+            .ok_or("profile_import_expired")?;
+        if prepared.baseline.values() != current.values() {
+            *value = None;
+            return Err("profile_import_changed");
+        }
+        prepared
+            .profile
+            .records_for_restore()
+            .map_err(|_| "profile_import_invalid")?;
+        let prior = store
+            .load::<Option<Profile>>()
+            .map_err(|_| "settings_save_failed")?;
+        if prior.is_some_and(|entry| entry.recovered || entry.value.is_some()) {
+            return Err("profile_restore_already_pending");
+        }
+        store
+            .save(&Some(prepared.profile.clone()))
+            .map_err(|_| "settings_save_failed")?;
+        *value = None;
+        Ok(())
+    }
+}
+
+pub fn recover_restore(
+    store: &qdlp_engine::storage::AtomicStore,
+    settings_store: &qdlp_engine::storage::AtomicStore,
+    mut settings: Settings,
+    queue: &qdlp_engine::queue::Queue,
+    follows: &qdlp_engine::following::FollowStore,
+) -> std::io::Result<Settings> {
+    let Some(entry) = store.load::<Option<Profile>>()? else {
+        return Ok(settings);
+    };
+    // A backup might be an earlier intent that had already completed.
+    if entry.recovered {
+        return Err(std::io::Error::other("profile_restore_journal_invalid"));
+    }
+    if let Some(profile) = entry.value {
+        let invalid = |_| std::io::Error::other("profile_restore_journal_invalid");
+        let (next, _) = profile.prepare_settings(&settings).map_err(invalid)?;
+        let (history, followed_pages) = profile
+            .records_for_restore()
+            .map_err(|_| std::io::Error::other("profile_restore_journal_invalid"))?;
+        queue.merge_profile_history(&history)?;
+        follows.merge_profile_pages(&followed_pages)?;
+        if settings.values() != next.values() {
+            settings_store.save(&next)?;
+            settings = next;
+        }
+        store.save(&Option::<Profile>::None)?;
+    }
+    Ok(settings)
 }
 
 /// Only call with the result of the application-owned native file chooser.
@@ -126,12 +194,276 @@ pub fn read_selected(path: &Path) -> Result<Profile, &'static str> {
     })
 }
 
+pub fn export_selected(
+    path: &Path,
+    settings: &Settings,
+    history: Option<&qdlp_engine::queue::Queue>,
+    follows: Option<&qdlp_engine::following::FollowStore>,
+) -> std::io::Result<()> {
+    let history = history
+        .map(qdlp_engine::queue::Queue::profile_history)
+        .transpose()?
+        .unwrap_or_default();
+    let follows = follows
+        .map(qdlp_engine::following::FollowStore::snapshot)
+        .transpose()?
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| row.page)
+        .collect::<Vec<_>>();
+    qdlp_engine::storage::write_new_profile_with_records(path, settings, &history, &follows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use qdlp_engine::storage::{AtomicStore, write_new_profile};
     use serde_json::json;
     use std::fs;
+
+    #[tokio::test]
+    async fn full_restore_recovers_after_the_second_store_fails_without_duplicating_records() {
+        use qdlp_core::follow::decode_pages;
+        use qdlp_engine::{
+            following::FollowStore,
+            queue::{Queue, State},
+        };
+        let root = directory().canonicalize().unwrap();
+        let open_queue = || {
+            Queue::open(
+                root.join("data"),
+                root.join("output"),
+                root.join("unused"),
+                1,
+            )
+            .unwrap()
+        };
+        let queue = open_queue();
+        let follow_root = root.join("following");
+        let follows = FollowStore::open(&follow_root).unwrap();
+        let existing = decode_pages(r#"[{"id":"local","url":"https://example.test/existing","title":"Local name","auto":true}]"#)
+            .unwrap().pages.remove(0);
+        follows.add(existing, &[]).unwrap();
+        let settings_file = AtomicStore::new(&root, "settings").unwrap();
+        let restore_file = AtomicStore::new(&root, "profile_restore").unwrap();
+        let current: Settings = serde_json::from_value(json!({"site_key":"local-only"})).unwrap();
+        settings_file.save(&current).unwrap();
+        let profile = Profile::check(&json!({
+            "app":"QuietDLP", "format":1, "settings":{"language":"es","max_parallel":5},
+            "history":[
+                {"id":"one","url":"https://example.test/record","title":"Saved elsewhere","kind":"VIDEO","state":"DONE","cover":true,"savedUris":["file:///private-foreign"]},
+                {"id":"two","url":"quietdlp-convert:private-foreign","title":"Prior conversion","kind":"AUDIO","state":"DOWNLOADING"}
+            ],
+            "follows":[
+                {"id":"foreign1","url":"https://example.test/existing","title":"Overwrite attempt","auto":false},
+                {"id":"foreign2","url":"https://example.test/new","title":"New page","auto":true,"pending":[{"url":"https://example.test/private-pending","title":"Pending"}],"counter":2}
+            ]
+        }).to_string()).unwrap();
+        let pending = PendingImports::default();
+        let preview = pending.review(profile.clone(), &current).unwrap();
+        pending
+            .schedule_restore(&preview.token, &current, &restore_file)
+            .unwrap();
+        assert!(queue.items().is_empty());
+        assert_eq!(follows.snapshot().unwrap().len(), 1);
+        assert_eq!(load(&settings_file).values(), current.values());
+        let repeated = pending.review(profile, &current).unwrap();
+        assert_eq!(
+            pending.schedule_restore(&repeated.token, &current, &restore_file),
+            Err("profile_restore_already_pending")
+        );
+        assert!(
+            !fs::read_to_string(root.join("profile_restore.json"))
+                .unwrap()
+                .contains("private-")
+        );
+
+        let obstruction = follow_root.join("follows.bak");
+        fs::create_dir(&obstruction).unwrap();
+        assert!(
+            recover_restore(
+                &restore_file,
+                &settings_file,
+                current.clone(),
+                &queue,
+                &follows
+            )
+            .is_err()
+        );
+        assert_eq!(queue.items().len(), 2);
+        assert_eq!(follows.snapshot().unwrap().len(), 1);
+        assert_eq!(load(&settings_file).values(), current.values());
+        assert!(
+            restore_file
+                .load::<Option<Profile>>()
+                .unwrap()
+                .unwrap()
+                .value
+                .is_some()
+        );
+        fs::remove_dir(&obstruction).unwrap();
+        drop((queue, follows));
+
+        let queue = open_queue();
+        let follows = FollowStore::open(&follow_root).unwrap();
+        let next = recover_restore(
+            &restore_file,
+            &settings_file,
+            load(&settings_file),
+            &queue,
+            &follows,
+        )
+        .unwrap();
+        assert_eq!(next.values()["language"], "es");
+        assert_eq!(next.values()["max_parallel"], 5);
+        assert_eq!(next.values()["site_key"], "local-only");
+        assert_eq!(load(&settings_file).values(), next.values());
+        let rows = queue.items();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].state, State::Done);
+        assert!(rows[0].output.is_none());
+        assert!(rows[0].processing.cover);
+        assert_eq!(rows[1].state, State::Failed);
+        assert!(queue.resume(&rows[1].id).is_err());
+        assert!(queue.cancel(&rows[1].id).await.is_err());
+        assert_eq!(queue.profile_history().unwrap()[0].id, "one");
+        assert_eq!(queue.profile_history().unwrap()[1].url, "quietdlp-convert:");
+        let pages = follows.snapshot().unwrap();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages[0].page.title, "Local name");
+        assert!(pages[0].page.auto);
+        assert!(!pages[1].page.auto);
+        assert!(pages[1].page.pending.is_empty());
+        assert_eq!(pages[1].page.counter, 0);
+        let now = 1_000_000_000;
+        follows.discover(&pages[0].page.id, &[], now).unwrap();
+        let follows = std::sync::Arc::new(follows);
+        let probes = qdlp_engine::probe::ProbeService::open(
+            root.join("unused.exe"),
+            root.join("probe-work"),
+        )
+        .unwrap();
+        let scheduler = qdlp_engine::follow_scheduler::FollowScheduler::new(
+            follows.clone(),
+            probes.clone(),
+            queue.clone(),
+        );
+        let pass = scheduler
+            .tick(now, &next, qdlp_core::connectivity::NetworkState::Unmetered)
+            .await
+            .unwrap();
+        assert_eq!(pass.checked, 0);
+        let imported_id = &pages[1].page.id;
+        assert!(follows.get(imported_id).unwrap().needs_baseline);
+        assert!(
+            follows
+                .check_with_probe(imported_id, now, &probes, None)
+                .await
+                .is_err()
+        );
+        assert!(follows.get(imported_id).unwrap().needs_baseline);
+        let entry = |suffix: &str| qdlp_core::selection::PlaylistEntry {
+            url: format!("https://example.test/{suffix}"),
+            title: suffix.into(),
+            thumbnail: None,
+        };
+        let baseline = follows
+            .discover(imported_id, &[entry("existing-episode")], now + 1)
+            .unwrap();
+        assert!(!baseline.needs_baseline);
+        assert_eq!(baseline.seen_count, 1);
+        assert!(baseline.page.pending.is_empty());
+        let later = follows
+            .discover(
+                imported_id,
+                &[entry("existing-episode"), entry("new-episode")],
+                now + 2,
+            )
+            .unwrap();
+        assert_eq!(later.page.pending, [entry("new-episode")]);
+        assert!(
+            restore_file
+                .load::<Option<Profile>>()
+                .unwrap()
+                .unwrap()
+                .value
+                .is_none()
+        );
+        recover_restore(&restore_file, &settings_file, next, &queue, &follows).unwrap();
+        assert_eq!(queue.items().len(), 2);
+        assert_eq!(follows.snapshot().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn exporting_selected_profile_records_enables_each_collection_independently() {
+        use qdlp_core::{follow::decode_pages, selection::PlaylistEntry};
+        use qdlp_engine::{following::FollowStore, queue::Queue};
+        let root = directory().canonicalize().unwrap();
+        let queue_root = root.join("queue-state");
+        let queue_data = AtomicStore::new(&queue_root, "queue").unwrap();
+        queue_data.save(&json!([
+            {"id":"finished","url":"https://example.test/finished","title":"Finished","quality":{"kind":"video"},
+             "state":"done","progress":100.0,"message":null,"output":null},
+            {"id":"paused","url":"https://example.test/paused","title":"Paused","quality":{"kind":"video"},
+             "state":"paused","progress":20.0,"message":null,"output":null}
+        ])).unwrap();
+        let queue = Queue::open(queue_root, root.join("output"), root.join("unused"), 1).unwrap();
+        let follows = FollowStore::open(&root.join("follow-state")).unwrap();
+        let mut pages = decode_pages(
+            r#"[{"id":"one","url":"https://example.test/channel","title":"Channel","auto":false}]"#,
+        )
+        .unwrap()
+        .pages;
+        let mut page = pages.remove(0);
+        page.pending.push(PlaylistEntry {
+            url: "https://example.test/private-pending".into(),
+            title: "Pending".into(),
+            thumbnail: None,
+        });
+        follows
+            .add(page, &["https://example.test/private-seen".into()])
+            .unwrap();
+        let settings = Settings::default()
+            .updated(&json!({"language":"es"}))
+            .unwrap();
+
+        for (include_history, include_follows) in
+            [(false, false), (true, false), (false, true), (true, true)]
+        {
+            let target = root.join(format!("profile-{include_history}-{include_follows}.json"));
+            export_selected(
+                &target,
+                &settings,
+                include_history.then_some(&queue),
+                include_follows.then_some(&follows),
+            )
+            .unwrap();
+            let exported = fs::read_to_string(&target).unwrap();
+            let preview = read_selected(&target).unwrap();
+            assert_eq!(preview.settings["language"], "es");
+            assert_eq!(preview.history.len(), usize::from(include_history));
+            assert_eq!(preview.follows.len(), usize::from(include_follows));
+            if let Some(item) = preview.history.first() {
+                assert_eq!(item["id"], "finished");
+                assert_eq!(item["savedUris"], json!([]));
+            }
+            if let Some(page) = preview.follows.first() {
+                assert_eq!(page["id"], "one");
+                assert_eq!(page["auto"], false);
+            }
+            assert!(!exported.contains("private-"));
+            assert!(!exported.contains("https://example.test/paused"));
+            assert_eq!(
+                export_selected(&target, &settings, None, None)
+                    .unwrap_err()
+                    .kind(),
+                std::io::ErrorKind::AlreadyExists
+            );
+            assert_eq!(fs::read_to_string(&target).unwrap(), exported);
+        }
+        assert_eq!(queue.items().len(), 2);
+        assert_eq!(follows.snapshot().unwrap()[0].page.pending.len(), 1);
+    }
 
     #[test]
     fn an_android_profile_with_an_unavailable_palette_can_import_its_other_settings() {

@@ -80,6 +80,48 @@ test('only one visible-view timer polls and a hidden view cannot poll or show st
   await all(many.current,'button').find(node=>node.textContent===languages.en.followShowMore.replace('{count}',1)).click();
   assert.equal(all(many.current,'article').length,51);assert.equal(many.timers.length,1);many.controller.hide();
 });
+test('a successful list refresh clears a temporary error without losing an action error',async()=>{
+  const snapshot={pages:[page],service:{}};
+  let unavailable=false;
+  const f=fixture(async command=>{
+    if(command!=='followed_pages')return {error:'history_save_failed'};
+    return unavailable?{error:'follow_action_failed'}:{value:snapshot};
+  });
+  const shows=key=>all(f.current,'p').some(node=>node.textContent===languages.en[key]);
+  f.render();await settle();
+  unavailable=true;
+  await f.click('followRefresh');
+  assert.ok(shows('follow_action_failed'));
+  unavailable=false;
+  await f.click('followRefresh');
+  assert.equal(shows('follow_action_failed'),false);
+  assert.ok(all(f.current,'h2').some(node=>node.textContent===page.title));
+
+  await f.click('followCheck');
+  assert.ok(shows('history_save_failed'));
+  await f.click('followRefresh');
+  assert.ok(shows('history_save_failed'));
+  f.controller.hide();
+});
+test('returning to the list while a check finishes enables the current controls without restoring old focus',async()=>{
+  let resolve;
+  const snapshot={pages:[page],service:{}};
+  const f=fixture(command=>command==='followed_pages'?{value:snapshot}:new Promise(done=>resolve=done));
+  const checkButton=()=>all(f.current,'button').find(node=>node.textContent===languages.en.followCheck);
+  f.render();await settle();
+  const checking=checkButton().click();
+  f.controller.hide();
+  f.render();await settle();
+  assert.equal(checkButton().disabled,true);
+
+  resolve({error:'history_save_failed'});
+  await checking;await settle();
+  assert.equal(checkButton().disabled,false);
+  assert.equal(checkButton().focused,undefined);
+  assert.deepEqual(f.announcements,[]);
+  assert.equal(all(f.current,'p').some(node=>node.textContent===languages.en.history_save_failed),false);
+  f.controller.hide();
+});
 test('quality edits require explicit save, retain the failed draft and send only page id and preset',async()=>{
   const f=fixture(async command=>command==='followed_pages'?{value:{pages:[page],service:{}}}:{error:'follow_action_failed'});
   f.render();await settle();

@@ -62,8 +62,40 @@ test('double submission, detached selection controls and late reads cannot affec
   let first;
   const late=fixture((command,args)=>args.id==='old'?new Promise(done=>first=done):{value:{offset:0,total:1,entries:entries(100,1)}});
   const reading=late.controller.open({id:'old',title:'Old'});late.controller.hide();await late.controller.open({id:'new',title:'New'});
+  const newHeading=all(late.current,'h1')[0];
+  newHeading.focused=false;
   first({value:{offset:0,total:1,entries:entries(0,1)}});await reading;
-  assert.ok(JSON.stringify(late.current).includes('item/100'));assert.equal(JSON.stringify(late.current).includes('item/0'),false);late.controller.hide();
+  assert.ok(JSON.stringify(late.current).includes('item/100'));assert.equal(JSON.stringify(late.current).includes('item/0'),false);
+  assert.equal(newHeading.focused,false);
+  late.controller.hide();
+});
+test('a reloaded selection cannot move focus after the user opens another review',async()=>{
+  for(const expired of [false,true]){
+    let reads=0,resolveReload,signalReload;
+    const reloadStarted=new Promise(done=>signalReload=done);
+    const f=fixture((command,args)=>{
+      if(command==='release_follow_selection'){
+        return expired?{error:'follow_selection_expired'}:{value:{accepted:1,remaining:0}};
+      }
+      if(args.id==='old'&&++reads===2){
+        return new Promise(done=>{resolveReload=done;signalReload();});
+      }
+      return {value:{offset:0,total:1,entries:entries(args.id==='old'?0:100,1)}};
+    });
+    await f.controller.open({id:'old',title:'Old'});
+    all(f.current,'input')[0].attributes.onchange({target:{checked:true}});
+    const download=f.click('followDownloadSelected');
+    await reloadStarted;
+    f.controller.hide();
+    await f.controller.open({id:'new',title:'New'});
+    const newHeading=all(f.current,'h1')[0];
+    newHeading.focused=false;
+    resolveReload({value:{offset:0,total:0,entries:[]}});
+    await download;
+    assert.equal(newHeading.focused,false);
+    assert.equal(all(f.current,'input').length,1);
+    f.controller.hide();
+  }
 });
 test('the selection limit is explicit and selecting an extra page never silently submits a partial batch',async()=>{
   const f=fixture(async(command,args)=>({value:{offset:args.offset,total:1100,entries:entries(args.offset,100)}}));

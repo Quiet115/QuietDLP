@@ -4,6 +4,7 @@ const colorFields=[
   ['accent','paletteAccent'],
   ['accent2','paletteSecondAccent'],
 ];
+const maxNameCharacters=20;
 const initialColors={
   dark:{background:'#0D0D0F',surface:'#18181C',accent:'#E2B857',accent2:'#D98E73'},
   light:{background:'#F4F6F8',surface:'#FFFFFF',accent:'#0B7A71',accent2:'#5B5BD6'},
@@ -77,7 +78,7 @@ export function createPaletteEditor({el,button,label,t,definitions,request,confi
     return el('div',{class:'palette-color-field'},[label(caption,input),picker]);
   }
   function form(){
-    const name=el('input',{type:'text',value:draft.name,maxlength:40,disabled:busy,required:'',
+    const name=el('input',{type:'text',value:draft.name,maxlength:maxNameCharacters*2,disabled:busy,required:'',
       oninput:event=>draft.name=event.target.value});
     const presets=buttonLabel=>button(t(buttonLabel),()=>{
       Object.assign(draft,buttonLabel==='paletteStartDark'?initialColors.dark:initialColors.light);
@@ -85,6 +86,11 @@ export function createPaletteEditor({el,button,label,t,definitions,request,confi
     },{disabled:busy});
     return el('form',{class:'palette-editor-form','aria-busy':String(busy),onsubmit:event=>{
       event.preventDefault();
+      if([...draft.name.trim()].length>maxNameCharacters){
+        feedback='paletteNameTooLong';
+        refresh('palette-editor-message');
+        return;
+      }
       const {id,...values}=draft;
       return submit({kind:'save',id,draft:values});
     }},[

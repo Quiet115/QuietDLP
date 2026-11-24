@@ -4,7 +4,7 @@ use qdlp_engine::{queue::Queue, storage::AtomicStore};
 use std::{
     path::PathBuf,
     sync::{
-        Mutex,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -21,16 +21,20 @@ struct Services {
     cookie_imports: std::sync::Arc<crate::sessions::PendingImports>,
     follow_worker: std::sync::Arc<crate::following::Worker>,
     probes: qdlp_engine::probe::ProbeService,
-    settings: Mutex<Settings>,
+    settings: Arc<Mutex<Settings>>,
     settings_store: AtomicStore,
     profile_imports: crate::profiles::PendingImports,
+    profile_restore_store: AtomicStore,
     desktop_work: tokio::sync::watch::Sender<crate::desktop_work::Preferences>,
     recovered_settings: bool,
     app_update_gate: tokio::sync::Mutex<()>,
     app_update_startup_checked: AtomicBool,
     local: crate::local::Selections,
     slideshows: crate::local::Selections<crate::local::SlideshowSelection>,
+    galleries: crate::local::Selections<qdlp_engine::probe::GallerySelection>,
+    trim_storyboards: crate::local::Selections<Option<qdlp_engine::storyboard::TrimStoryboard>>,
     integrity: std::sync::Arc<crate::integrity::Bundle>,
+    phone: crate::phone_control::PhoneControl,
     managed_engine: std::sync::Arc<qdlp_engine::engines::EngineManager>,
     network: Mutex<Option<qdlp_engine::network::NetworkMonitor>>,
 }
@@ -53,6 +57,9 @@ impl Application {
     }
     fn ready(&self) -> Result<&Services, String> {
         self.services.as_ref().map_err(|key| (*key).to_owned())
+    }
+    pub(crate) fn phone_control(&self) -> Result<&crate::phone_control::PhoneControl, String> {
+        Ok(&self.ready()?.phone)
     }
     pub fn queue(&self) -> Option<&Queue> {
         self.services.as_ref().ok().map(|state| &state.queue)
@@ -218,10 +225,18 @@ pub async fn follow_page(
 pub async fn check_followed_page(
     window: tauri::WebviewWindow,
     id: String,
+    allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<crate::follow_controls::PageView, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
+    let page = state
+        .follows
+        .get(&id)
+        .map_err(crate::follow_controls::safe_error)?;
+    if page.needs_baseline {
+        require_local_address_consent([page.page.url.as_str()], allow_local_address)?;
+    }
     let settings = state
         .settings
         .lock()
@@ -511,61 +526,266 @@ pub fn snapshot(
 }
 
 fn snapshot_payload(state: &Services) -> Result<serde_json::Value, String> {
-    let queue = state.queue.snapshot();
-    let settings = state.settings.lock().map_err(failure)?.clone();
-    let site_rules = settings.site_rules();
+    let queue = state.queue.snapshot_ui();
+    let preferences = {
+        let settings = state.settings.lock().map_err(failure)?;
+        AppliedSettings::from_settings(&settings)
+    };
     let following = state.follow_worker.snapshot();
     let sessions = state.sessions.metadata().map_err(failure)?;
     let engine_update = state.follow_worker.engine_update_status();
-    Ok(
-        serde_json::json!({"items":queue.items,"queueSequence":queue.sequence,"audioChoices":qdlp_core::selection::audio_by_tier(),"filenamePresets":qdlp_core::names::TEMPLATE_PRESETS,"downloadModes":qdlp_core::selection::download_modes(),"siteRules":site_rules,"settings":settings,"customPalettes":settings.custom_desktop_palettes(),"editablePalettes":settings.editable_palettes(),"following":following,"sessions":sessions,"engineUpdate":engine_update,"version":"0.1.0","cleanupPending":state.probes.cleanup_pending()||state.queue.cleanup_pending(),"quarantinedScratch":state.probes.quarantined_scratch()||state.queue.quarantined_scratch(),"recoveredBackup":state.recovered_settings||state.queue.recovered_from_backup()||state.follows.recovered_from_backup()||state.sessions.recovered_from_backup()}),
-    )
+    Ok(serde_json::json!({
+        "items": queue.items,
+        "queueSequence": queue.sequence,
+        "audioChoices": qdlp_core::selection::audio_by_tier(),
+        "filenamePresets": qdlp_core::names::TEMPLATE_PRESETS,
+        "downloadModes": qdlp_core::selection::download_modes(),
+        "siteRules": preferences.site_rules,
+        "settings": preferences.settings,
+        "customPalettes": preferences.custom_palettes,
+        "editablePalettes": preferences.editable_palettes,
+        "following": following,
+        "sessions": sessions,
+        "engineUpdate": engine_update,
+        "version": env!("CARGO_PKG_VERSION"),
+        "cleanupPending": state.probes.cleanup_pending() || state.queue.cleanup_pending(),
+        "quarantinedScratch": state.probes.quarantined_scratch() || state.queue.quarantined_scratch(),
+        "recoveredBackup": state.recovered_settings || state.queue.recovered_from_backup()
+            || state.follows.recovered_from_backup() || state.sessions.recovered_from_backup(),
+    }))
 }
+
+fn window_preferences(settings: &Settings) -> serde_json::Map<String, serde_json::Value> {
+    // The on-disk settings preserve legacy and device-only fields. The window needs
+    // only its controls and defaults, with rules and palettes sent as typed values.
+    const WINDOW_KEYS: &[&str] = &[
+        "advanced",
+        "app_update_check",
+        "auto_update",
+        "cover_audio",
+        "cover_video",
+        "follow_system_mode",
+        "language",
+        "last_audio_bitrate",
+        "last_audio_format",
+        "last_height",
+        "last_kind",
+        "last_subtitles",
+        "max_parallel",
+        "mode",
+        "music_names",
+        "name_template",
+        "palette",
+        "palette_dark",
+        "palette_light",
+        "remember_last",
+        "remember_subtitles",
+        "sponsor_cats",
+        "sponsor_mode",
+        "win_keep_awake",
+        "win_metered",
+        "win_proxy",
+        "win_speed_kib",
+        "win_taskbar_progress",
+        "win_tray",
+    ];
+    WINDOW_KEYS
+        .iter()
+        .filter_map(|&key| {
+            settings
+                .values()
+                .get(key)
+                .map(|value| (key.into(), value.clone()))
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub async fn probe_link(
     window: tauri::WebviewWindow,
     url: String,
     playlist: bool,
+    try_gallery: Option<bool>,
     allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
-) -> Result<qdlp_engine::probe::ProbeInfo, String> {
+) -> Result<LinkInspection, String> {
     crate::access::require_main(&window)?;
+    use qdlp_engine::probe::{MediaInspection, ProbeMode};
     let state = state.ready()?;
     require_local_address_consent([url.as_str()], allow_local_address)?;
     state.integrity.ensure().await?;
-    let proxy = state.settings.lock().map_err(failure)?.proxy();
-    state
+    let (proxy, photos_enabled) = {
+        let settings = state.settings.lock().map_err(failure)?;
+        (settings.proxy(), settings.photos_enabled())
+    };
+    if try_gallery == Some(true) && !playlist && photos_enabled {
+        let _picking = state.galleries.begin_pick()?;
+        return match state
+            .probes
+            .inspect_media_or_gallery(&url, proxy.as_deref())
+            .await
+            .map_err(failure)?
+        {
+            MediaInspection::Media(info) => {
+                LinkInspection::media(&state.trim_storyboards, info, &url, proxy.as_deref(), false)
+            }
+            MediaInspection::Gallery(selection) => {
+                state.trim_storyboards.store(None)?;
+                Ok(LinkInspection::Photos {
+                    gallery: GalleryChoice::store(&state.galleries, selection)?,
+                })
+            }
+        };
+    }
+    let info = state
         .probes
         .inspect_with_proxy(
             &url,
             if playlist {
-                qdlp_engine::probe::ProbeMode::Playlist
+                ProbeMode::Playlist
             } else {
-                qdlp_engine::probe::ProbeMode::Single
+                ProbeMode::Single
             },
             proxy.as_deref(),
         )
         .await
+        .map_err(failure)?;
+    LinkInspection::media(
+        &state.trim_storyboards,
+        info,
+        &url,
+        proxy.as_deref(),
+        playlist,
+    )
+}
+
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum LinkInspection {
+    Media {
+        #[serde(flatten)]
+        info: qdlp_engine::probe::ProbeInfo,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        trim_storyboard_token: Option<String>,
+    },
+    Photos {
+        gallery: GalleryChoice,
+    },
+}
+
+impl LinkInspection {
+    fn media(
+        trim_storyboards: &crate::local::Selections<
+            Option<qdlp_engine::storyboard::TrimStoryboard>,
+        >,
+        mut info: qdlp_engine::probe::ProbeInfo,
+        address: &str,
+        proxy: Option<&str>,
+        playlist: bool,
+    ) -> Result<Self, String> {
+        let storyboard = info
+            .media
+            .as_mut()
+            .and_then(serde_json::Value::as_object_mut)
+            .and_then(|media| {
+                let value = media.remove("storyboard")?;
+                if playlist {
+                    return None;
+                }
+                let duration = i32::try_from(media.get("duration")?.as_i64()?).ok()?;
+                qdlp_engine::storyboard::TrimStoryboard::new(address, proxy, duration, value)
+            });
+        let available = storyboard.is_some();
+        let token = trim_storyboards.store(storyboard)?;
+        Ok(Self::Media {
+            info,
+            trim_storyboard_token: available.then_some(token),
+        })
+    }
+}
+
+#[tauri::command]
+pub async fn trim_frames(
+    window: tauri::WebviewWindow,
+    token: String,
+    start: String,
+    end: String,
+    state: tauri::State<'_, Application>,
+) -> Result<Vec<qdlp_engine::storyboard::TrimFrame>, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let selected = state.trim_storyboards.get(&token)?;
+    let storyboard = selected.as_ref().as_ref().ok_or("trim_frame_unavailable")?;
+    state.integrity.ensure().await?;
+    state
+        .probes
+        .trim_frames(storyboard, &start, &end)
+        .await
         .map_err(failure)
+}
+
+#[derive(serde::Serialize)]
+pub struct GalleryChoice {
+    token: String,
+    #[serde(flatten)]
+    preview: qdlp_engine::probe::GalleryPreview,
+}
+impl GalleryChoice {
+    fn store(
+        galleries: &crate::local::Selections<qdlp_engine::probe::GallerySelection>,
+        selection: qdlp_engine::probe::GallerySelection,
+    ) -> Result<Self, String> {
+        let preview = selection.preview();
+        let token = galleries.store(selection)?;
+        Ok(Self { token, preview })
+    }
 }
 
 #[tauri::command]
 pub async fn probe_gallery(
     window: tauri::WebviewWindow,
     url: String,
+    target: Option<qdlp_engine::probe::GalleryTarget>,
     allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
-) -> Result<qdlp_engine::probe::GalleryPreview, String> {
+) -> Result<GalleryChoice, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     require_local_address_consent([url.as_str()], allow_local_address)?;
+    let _picking = state.galleries.begin_pick()?;
     state.integrity.ensure().await?;
     let proxy = state.settings.lock().map_err(failure)?.proxy();
-    state
+    let selection = state
         .probes
-        .inspect_gallery(&url, proxy.as_deref())
+        .inspect_gallery_target(&url, proxy.as_deref(), target.unwrap_or_default())
         .await
-        .map_err(failure)
+        .map_err(failure)?;
+    GalleryChoice::store(&state.galleries, selection)
+}
+
+#[tauri::command]
+pub async fn enqueue_gallery(
+    window: tauri::WebviewWindow,
+    token: String,
+    count: usize,
+    include_original_audio: Option<bool>,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::queue::GroupAccepted, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let _picking = state.galleries.begin_pick()?;
+    let selection = state.galleries.get(&token)?;
+    state.integrity.ensure().await?;
+    let accepted = if include_original_audio == Some(true) {
+        state
+            .queue
+            .enqueue_gallery_with_original_audio(&selection, count)
+    } else {
+        state.queue.enqueue_gallery(&selection, count)
+    }
+    .map_err(failure)?;
+    state.galleries.clear(&token)?;
+    Ok(accepted)
 }
 
 #[tauri::command]
@@ -616,18 +836,22 @@ pub async fn enqueue(
     }
     require_local_address_consent([url.as_str()], allow_local_address)?;
     state.integrity.ensure().await?;
+    let subtitles = processing.subtitles.clone();
     let id = state
         .queue
         .enqueue_configured(&url, quality.clone(), trim, processing)
         .map_err(failure)?;
-    let (remembered, warning) = match remember_quality(state, &quality) {
-        Ok(remembered) => (remembered, None),
-        Err(_) => (None, Some("quality_not_remembered")),
-    };
+    let (remembered, remembered_subtitles, warning) =
+        match remember_download_choices(state, &quality, subtitles.as_ref()) {
+            Ok((remembered, remembered_subtitles)) => (remembered, remembered_subtitles, None),
+            Err(_) if subtitles.is_some() => (None, None, Some("download_choices_not_remembered")),
+            Err(_) => (None, None, Some("quality_not_remembered")),
+        };
     Ok(Enqueued::Accepted {
         id,
         warning,
         remembered,
+        remembered_subtitles,
     })
 }
 #[derive(serde::Serialize)]
@@ -637,6 +861,8 @@ pub enum Enqueued {
         id: String,
         warning: Option<&'static str>,
         remembered: Option<Quality>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        remembered_subtitles: Option<serde_json::Value>,
     },
     Duplicate {
         existing: qdlp_engine::queue::Duplicate,
@@ -875,10 +1101,25 @@ pub async fn enqueue_group(
         .map_err(|_| "group_queue_failed".to_owned())?
         .map_err(failure)
 }
-fn remember_quality(state: &Services, quality: &Quality) -> Result<Option<Quality>, String> {
+fn remember_download_choices(
+    state: &Services,
+    quality: &Quality,
+    subtitles: Option<&qdlp_core::options::SubtitleChoice>,
+) -> Result<(Option<Quality>, Option<serde_json::Value>), String> {
     let mut current = state.settings.lock().map_err(failure)?;
-    let Some(next) = current.remember_quality(quality).map_err(failure)? else {
-        return Ok(None);
+    let quality_settings = current.remember_quality(quality).map_err(failure)?;
+    let base = quality_settings.as_ref().unwrap_or(&current);
+    let subtitle_settings = subtitles
+        .map(|choice| base.remember_subtitles(choice))
+        .transpose()
+        .map_err(failure)?
+        .flatten();
+    let remembered_quality = quality_settings.is_some().then(|| quality.clone());
+    let remembered_subtitles = subtitle_settings
+        .as_ref()
+        .map(|settings| settings.values()["last_subtitles"].clone());
+    let Some(next) = subtitle_settings.or(quality_settings) else {
+        return Ok((None, None));
     };
     state
         .settings_store
@@ -886,7 +1127,7 @@ fn remember_quality(state: &Services, quality: &Quality) -> Result<Option<Qualit
         .map_err(|_| "settings_save_failed".to_owned())?;
     state.follow_worker.update_settings(next.clone());
     *current = next;
-    Ok(Some(quality.clone()))
+    Ok((remembered_quality, remembered_subtitles))
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1026,60 +1267,81 @@ pub struct SlideshowChoice {
     token: String,
     photos: Vec<String>,
     audio: String,
+    uses_original_audio: bool,
 }
 
 #[tauri::command]
 pub async fn pick_slideshow(
     window: tauri::WebviewWindow,
+    gallery_photo_id: Option<String>,
+    pick_local_audio: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<Option<SlideshowChoice>, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     let _picking = state.local.begin_pick()?;
-    let (send, receive) = tokio::sync::oneshot::channel();
-    window
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .add_filter(
-            "PNG / JPEG / WebP / BMP",
-            &["png", "jpg", "jpeg", "webp", "bmp"],
-        )
-        .pick_files(move |files| {
-            let _ = send.send(files);
-        });
-    let Some(files) = receive.await.map_err(|_| "local_selection_unavailable")? else {
-        return Ok(None);
-    };
-    if !(1..=qdlp_core::processing::SLIDESHOW_MAX_IMAGES).contains(&files.len()) {
-        return Err("invalid_slideshow".into());
-    }
-    let photos = tokio::task::spawn_blocking(move || {
-        files
-            .into_iter()
-            .map(selected_file)
-            .collect::<Result<Vec<_>, _>>()
-    })
-    .await
-    .map_err(|_| "local_selection_unavailable")??;
-    let (send, receive) = tokio::sync::oneshot::channel();
-    window
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .add_filter(
-            "WAV / MP3 / FLAC / M4A / AAC / OGG / Opus",
-            &["wav", "mp3", "flac", "m4a", "aac", "ogg", "opus"],
-        )
-        .pick_file(move |file| {
-            let _ = send.send(file);
-        });
-    let Some(file) = receive.await.map_err(|_| "local_selection_unavailable")? else {
-        return Ok(None);
-    };
-    let audio = tokio::task::spawn_blocking(move || selected_file(file))
+    let (photos, original_audio) = if let Some(id) = gallery_photo_id {
+        let queue = state.queue.clone();
+        let gallery = tokio::task::spawn_blocking(move || queue.gallery_slideshow_inputs(&id))
+            .await
+            .map_err(|_| "local_selection_unavailable")?
+            .map_err(failure)?;
+        let audio = gallery
+            .original_audio
+            .filter(|_| pick_local_audio != Some(true));
+        (gallery.photos, audio)
+    } else {
+        let (send, receive) = tokio::sync::oneshot::channel();
+        window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter(
+                "PNG / JPEG / WebP / BMP",
+                &["png", "jpg", "jpeg", "webp", "bmp"],
+            )
+            .pick_files(move |files| {
+                let _ = send.send(files);
+            });
+        let Some(files) = receive.await.map_err(|_| "local_selection_unavailable")? else {
+            return Ok(None);
+        };
+        if !(1..=qdlp_core::processing::SLIDESHOW_MAX_IMAGES).contains(&files.len()) {
+            return Err("invalid_slideshow".into());
+        }
+        let photos = tokio::task::spawn_blocking(move || {
+            files
+                .into_iter()
+                .map(selected_file)
+                .collect::<Result<Vec<_>, _>>()
+        })
         .await
         .map_err(|_| "local_selection_unavailable")??;
+        (photos, None)
+    };
+    let uses_original_audio = original_audio.is_some();
+    let audio = if let Some(audio) = original_audio {
+        audio
+    } else {
+        let (send, receive) = tokio::sync::oneshot::channel();
+        window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .add_filter(
+                "WAV / MP3 / FLAC / M4A / AAC / OGG / Opus",
+                &["wav", "mp3", "flac", "m4a", "aac", "ogg", "opus"],
+            )
+            .pick_file(move |file| {
+                let _ = send.send(file);
+            });
+        let Some(file) = receive.await.map_err(|_| "local_selection_unavailable")? else {
+            return Ok(None);
+        };
+        tokio::task::spawn_blocking(move || selected_file(file))
+            .await
+            .map_err(|_| "local_selection_unavailable")??
+    };
     let photo_names = photos
         .iter()
         .map(qdlp_engine::conversion::SelectedInput::title)
@@ -1093,6 +1355,7 @@ pub async fn pick_slideshow(
         token,
         photos: photo_names,
         audio: audio_name,
+        uses_original_audio,
     }))
 }
 
@@ -1182,6 +1445,20 @@ pub async fn reveal_output_file(
         })
 }
 #[tauri::command]
+pub async fn open_chapter_folder(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    let queue = state.ready()?.queue.clone();
+    tokio::task::spawn_blocking(move || queue.open_chapter_folder(&id))
+        .await
+        .map_err(|_| "chapter_folder_open_failed".to_owned())?
+        .map_err(failure)
+}
+
+#[tauri::command]
 pub async fn open_output_file(
     window: tauri::WebviewWindow,
     id: String,
@@ -1199,17 +1476,52 @@ pub async fn open_output_file(
         })
 }
 #[tauri::command]
+pub async fn recycle_output_file(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    let queue = state.ready()?.queue.clone();
+    tokio::task::spawn_blocking(move || queue.recycle_output_file(&id))
+        .await
+        .map_err(|_| "history_output_recycle_review".to_owned())?
+        .map_err(|error| match error.to_string().as_str() {
+            "history_output_unavailable" => "history_output_unavailable".into(),
+            "history_output_recycle_review" => "history_output_recycle_review".into(),
+            _ => "history_output_recycle_failed".into(),
+        })
+}
+
+#[tauri::command]
+pub async fn verify_restored_output(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::queue::QueueSnapshotUi, String> {
+    crate::access::require_main(&window)?;
+    let queue = state.ready()?.queue.clone();
+    tokio::task::spawn_blocking(move || {
+        queue.verify_restored_output(&id)?;
+        Ok::<_, std::io::Error>(queue.snapshot_ui())
+    })
+    .await
+    .map_err(|_| "history_output_restore_unconfirmed".to_owned())?
+    .map_err(failure)
+}
+
+#[tauri::command]
 pub async fn set_history_hidden(
     window: tauri::WebviewWindow,
     id: String,
     hidden: bool,
     state: tauri::State<'_, Application>,
-) -> Result<qdlp_engine::queue::QueueSnapshot, String> {
+) -> Result<qdlp_engine::queue::QueueSnapshotUi, String> {
     crate::access::require_main(&window)?;
     let queue = state.ready()?.queue.clone();
     tokio::task::spawn_blocking(move || {
         queue.set_history_hidden(&id, hidden)?;
-        Ok::<_, std::io::Error>(queue.snapshot())
+        Ok::<_, std::io::Error>(queue.snapshot_ui())
     })
     .await
     .map_err(failure)?
@@ -1267,6 +1579,8 @@ pub async fn control_download_group(
 #[tauri::command]
 pub async fn export_settings_profile(
     window: tauri::WebviewWindow,
+    include_history: Option<bool>,
+    include_follows: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<bool, String> {
     crate::access::require_main(&window)?;
@@ -1297,18 +1611,27 @@ pub async fn export_settings_profile(
         return Ok(false);
     };
     let path = chosen.into_path().map_err(|_| "profile_export_name")?;
-    tokio::task::spawn_blocking(move || qdlp_engine::storage::write_new_profile(&path, &settings))
-        .await
-        .map_err(|_| "profile_export_failed")?
-        .map_err(|error| {
-            let key = match error.kind() {
-                std::io::ErrorKind::AlreadyExists => "profile_export_exists",
-                std::io::ErrorKind::InvalidInput => "profile_export_name",
-                _ if error.to_string() == "profile_export_too_large" => "profile_export_too_large",
-                _ => "profile_export_failed",
-            };
-            key.to_owned()
-        })?;
+    let queue = state.queue.clone();
+    let follows = state.follows.clone();
+    tokio::task::spawn_blocking(move || {
+        crate::profiles::export_selected(
+            &path,
+            &settings,
+            (include_history == Some(true)).then_some(&queue),
+            (include_follows == Some(true)).then_some(follows.as_ref()),
+        )
+    })
+    .await
+    .map_err(|_| "profile_export_failed")?
+    .map_err(|error| {
+        let key = match error.kind() {
+            std::io::ErrorKind::AlreadyExists => "profile_export_exists",
+            std::io::ErrorKind::InvalidInput => "profile_export_name",
+            _ if error.to_string() == "profile_export_too_large" => "profile_export_too_large",
+            _ => "profile_export_failed",
+        };
+        key.to_owned()
+    })?;
     Ok(true)
 }
 #[tauri::command]
@@ -1359,19 +1682,21 @@ pub async fn pick_settings_profile(
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppliedSettings {
-    settings: Settings,
+    settings: serde_json::Map<String, serde_json::Value>,
     site_rules: Vec<qdlp_core::selection::SiteRule>,
     custom_palettes: Vec<qdlp_core::palettes::DesktopPalette>,
     editable_palettes: Vec<qdlp_core::palettes::Palette>,
+    restore_scheduled: bool,
 }
 
 impl AppliedSettings {
     fn from_settings(settings: &Settings) -> Self {
         Self {
-            settings: settings.clone(),
+            settings: window_preferences(settings),
             site_rules: settings.site_rules(),
             custom_palettes: settings.custom_desktop_palettes(),
             editable_palettes: settings.editable_palettes(),
+            restore_scheduled: false,
         }
     }
 }
@@ -1415,6 +1740,7 @@ fn persist_palette(
 pub fn confirm_settings_profile(
     window: tauri::WebviewWindow,
     token: String,
+    with_records: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<AppliedSettings, String> {
     crate::access::require_main(&window)?;
@@ -1424,6 +1750,15 @@ pub fn confirm_settings_profile(
         .settings
         .lock()
         .map_err(|_| "profile_import_unavailable")?;
+    if with_records == Some(true) {
+        state
+            .profile_imports
+            .schedule_restore(&token, &current, &state.profile_restore_store)?;
+        return Ok(AppliedSettings {
+            restore_scheduled: true,
+            ..AppliedSettings::from_settings(&current)
+        });
+    }
     let next = state.profile_imports.apply(&token, &current, |next| {
         state
             .settings_store
@@ -1496,8 +1831,7 @@ fn open_services(
     let loaded_settings = settings_store.load::<Settings>()?;
     let recovered_settings = loaded_settings.as_ref().is_some_and(|v| v.recovered);
     let settings = loaded_settings.map(|v| v.value).unwrap_or_default();
-    let desktop_work =
-        tokio::sync::watch::channel(crate::desktop_work::Preferences::from_settings(&settings)).0;
+    let profile_restore_store = AtomicStore::new(&roots.state_root, "profile_restore")?;
     let follows = std::sync::Arc::new(qdlp_engine::following::FollowStore::open(
         &roots.state_root,
     )?);
@@ -1508,9 +1842,15 @@ fn open_services(
         qdlp_engine::engines::EngineManager::new(roots.work_dir("engine/yt-dlp")?)?
             .with_bundled_version(&crate::integrity::bundled_downloader_version())?,
     );
+    let managed_gallery = std::sync::Arc::new(
+        qdlp_engine::engines::EngineManager::new(roots.work_dir("engine/gallery-dl")?)?
+            .with_bundled_version(&crate::integrity::bundled_gallery_version())?,
+    );
     let engine = engines.join("yt-dlp.exe");
     let probes = qdlp_engine::probe::ProbeService::open(engine.clone(), roots.work_dir("probes")?)?
-        .with_managed_engine(managed_engine.clone())?;
+        .with_managed_engine(managed_engine.clone())?
+        .with_managed_gallery(managed_gallery)?;
+    let phone_root = roots.state_root.clone();
     let queue = Queue::open_with_conversion_at(
         roots.state_root,
         roots.work_root,
@@ -1521,12 +1861,30 @@ fn open_services(
         settings.max_parallel(),
     )?
     .with_managed_engine(managed_engine.clone())?;
+    let settings = crate::profiles::recover_restore(
+        &profile_restore_store,
+        &settings_store,
+        settings,
+        &queue,
+        &follows,
+    )?;
+    queue.set_parallel(settings.max_parallel());
+    let desktop_work =
+        tokio::sync::watch::channel(crate::desktop_work::Preferences::from_settings(&settings)).0;
     let follow_worker = std::sync::Arc::new(crate::following::Worker::new(
         follows.clone(),
         probes.clone(),
         queue.clone(),
         settings.clone(),
     ));
+    let settings = Arc::new(Mutex::new(settings));
+    let integrity = Arc::new(crate::integrity::Bundle::new(engines));
+    let phone = crate::phone_control::PhoneControl::new(
+        phone_root,
+        queue.clone(),
+        settings.clone(),
+        integrity.clone(),
+    );
     Ok(Services {
         queue,
         follows,
@@ -1534,16 +1892,20 @@ fn open_services(
         cookie_imports: std::sync::Arc::new(crate::sessions::PendingImports::default()),
         follow_worker,
         probes,
-        settings: Mutex::new(settings),
+        settings,
         settings_store,
         profile_imports: crate::profiles::PendingImports::default(),
+        profile_restore_store,
         desktop_work,
         recovered_settings,
         app_update_gate: tokio::sync::Mutex::new(()),
         app_update_startup_checked: AtomicBool::new(false),
         local: crate::local::Selections::default(),
         slideshows: crate::local::Selections::default(),
-        integrity: std::sync::Arc::new(crate::integrity::Bundle::new(engines)),
+        galleries: crate::local::Selections::default(),
+        trim_storyboards: crate::local::Selections::default(),
+        integrity,
+        phone,
         managed_engine,
         network: Mutex::new(None),
     })
@@ -1579,6 +1941,22 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             services.settings.lock().map_err(failure)?.values()["win_metered"] == true,
             qdlp_core::connectivity::NetworkState::Unknown,
         );
+        let phone = services.phone.clone();
+        let mut phone_notices = phone.subscribe();
+        let phone_window = app.handle().clone();
+        tauri::async_runtime::spawn(async move {
+            use qdlp_engine::phone_receiver::PhoneNotice;
+            use tokio::sync::broadcast::error::RecvError;
+            loop {
+                let notice = match phone_notices.recv().await {
+                    Ok(notice) => notice,
+                    Err(RecvError::Lagged(_)) => PhoneNotice::ReviewChanged,
+                    Err(RecvError::Closed) => break,
+                };
+                let _ = phone_window.emit_to("main", "phone-notice", notice);
+            }
+        });
+        tauri::async_runtime::spawn(async move { phone.resume().await });
         let queue = services.queue.clone();
         services.follow_worker.start(services.integrity.clone())?;
         // Isolated fixtures must never contact update endpoints on startup.
@@ -1624,14 +2002,14 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         loop {
             match updates.recv().await {
                 Ok(item) => {
-                    let _ = handle.emit_to("main", "queue-item-changed", item);
+                    let _ = handle.emit_to("main", "queue-item-changed", item.for_ui());
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
                     updates = updates.resubscribe();
                     if let Some(state) = handle.try_state::<Application>()
                         && let Some(queue) = state.queue()
                     {
-                        let _ = handle.emit_to("main", "queue-reset", queue.snapshot());
+                        let _ = handle.emit_to("main", "queue-reset", queue.snapshot_ui());
                     }
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
@@ -1643,6 +2021,47 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn trim_preview_grants_expire_and_the_window_never_gets_sheet_addresses() {
+        use qdlp_engine::probe::ProbeInfo;
+        use serde_json::json;
+
+        let selections = crate::local::Selections::default();
+        let address = "https://example.test/video";
+        let info = |media| ProbeInfo {
+            media,
+            playlist: None,
+            warnings: String::new(),
+        };
+        let preview = super::LinkInspection::media(
+            &selections,
+            info(Some(json!({
+                "duration": 12,
+                "storyboard": {
+                    "width": 160, "height": 90, "columns": 2, "rows": 2,
+                    "fragments": [{"url":"https://example.test/frames.jpg?value=synthetic", "duration":12.0}]
+                }
+            }))),
+            address,
+            None,
+            false,
+        ).unwrap();
+        let wire = serde_json::to_value(preview).unwrap();
+        let token = wire["trim_storyboard_token"].as_str().unwrap();
+        assert!(wire["media"].get("storyboard").is_none());
+        assert!(!wire.to_string().contains("frames.jpg"));
+        assert!(selections.get(token).unwrap().is_some());
+        let next =
+            super::LinkInspection::media(&selections, info(None), address, None, false).unwrap();
+        assert!(
+            serde_json::to_value(next)
+                .unwrap()
+                .get("trim_storyboard_token")
+                .is_none()
+        );
+        assert!(selections.get(token).is_err());
+    }
+
     #[test]
     fn slideshow_order_selects_each_native_grant_exactly_once() {
         use qdlp_engine::conversion::SelectedInput;
@@ -1718,17 +2137,17 @@ mod tests {
         fs::remove_dir(root.join("settings.bak")).unwrap();
         let result = persist_palette(&services, &change).unwrap();
         assert_eq!(result.custom_palettes[0].name, "Mar de noche");
-        assert_eq!(
-            result.editable_palettes[0].id,
-            result.settings.values()["palette"]
-        );
+        assert_eq!(result.editable_palettes[0].id, result.settings["palette"]);
         let reopened = services
             .settings_store
             .load::<Settings>()
             .unwrap()
             .unwrap()
             .value;
-        assert_eq!(reopened.values(), result.settings.values());
+        assert_eq!(
+            reopened.values(),
+            services.settings.lock().unwrap().values()
+        );
         assert_eq!(reopened.values()["language"], "es");
     }
 
@@ -1915,12 +2334,12 @@ mod tests {
         }
     }
     #[test]
-    fn remembering_quality_preserves_memory_and_disk_on_save_failure_and_reopens_on_success() {
+    fn remembering_download_choices_preserves_both_preferences_on_save_failure() {
         for fail in [false, true] {
             let root = fixture();
             let store = super::AtomicStore::new(&root, "settings").unwrap();
             let settings = super::Settings::default()
-                .updated(&serde_json::json!({"remember_last":true,"language":"es"}))
+                .updated(&serde_json::json!({"remember_last":true,"remember_subtitles":true,"language":"es"}))
                 .unwrap();
             store.save(&settings).unwrap();
             let before = std::fs::read(root.join("settings.json")).unwrap();
@@ -1935,12 +2354,15 @@ mod tests {
                 std::fs::create_dir(root.join("settings.bak")).unwrap();
             }
             let quality = qdlp_core::media::Quality {
-                kind: qdlp_core::media::Kind::Audio,
-                height: 0,
-                audio_format: "mp3".into(),
-                audio_bitrate: 192,
+                height: 720,
+                ..Default::default()
             };
-            let result = super::remember_quality(&services, &quality);
+            let subtitles = qdlp_core::options::SubtitleChoice {
+                mode: "mkv".into(),
+                codes: vec!["es-419".into()],
+                include_auto: true,
+            };
+            let result = super::remember_download_choices(&services, &quality, Some(&subtitles));
             if fail {
                 assert_eq!(result.unwrap_err(), "settings_save_failed");
                 assert_eq!(std::fs::read(root.join("settings.json")).unwrap(), before);
@@ -1948,14 +2370,21 @@ mod tests {
                     services.settings.lock().unwrap().last_quality().unwrap(),
                     qdlp_core::media::Quality::default()
                 );
+                assert!(services.settings.lock().unwrap().values()["last_subtitles"].is_null());
             } else {
-                assert_eq!(result.unwrap(), Some(quality.clone()));
+                let expected =
+                    serde_json::json!({"mode":"mkv","codes":["es-419"],"include_auto":false});
+                assert_eq!(
+                    result.unwrap(),
+                    (Some(quality.clone()), Some(expected.clone()))
+                );
                 assert_eq!(
                     services.settings.lock().unwrap().last_quality().unwrap(),
                     quality
                 );
                 let saved = store.load::<super::Settings>().unwrap().unwrap().value;
                 assert_eq!(saved.last_quality().unwrap(), quality);
+                assert_eq!(saved.values()["last_subtitles"], expected);
                 assert_eq!(saved.values()["language"], "es");
             }
         }
@@ -1971,8 +2400,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            remember_quality(&services, &Quality::default()).unwrap(),
-            None
+            remember_download_choices(&services, &Quality::default(), None).unwrap(),
+            (None, None)
         );
         assert!(!root.join("settings.json").exists());
     }
@@ -2108,6 +2537,97 @@ mod tests {
         }
     }
     #[test]
+    fn window_responses_keep_legacy_fields_out_of_preference_payloads() {
+        let root = fixture();
+        let settings: Settings = serde_json::from_value(serde_json::json!({
+            "language": "es",
+            "win_speed_kib": 64,
+            "site_key": "synthetic-legacy-value",
+            "future_setting": {"local": "synthetic-local-data"},
+            "photos_enabled": false,
+            "site_rules": "[{\"host\":\"example.test\",\"kind\":\"VIDEO\",\"height\":720}]"
+        }))
+        .unwrap();
+        let store = AtomicStore::new(&root, "settings").unwrap();
+        store.save(&settings).unwrap();
+        let before = fs::read(root.join("settings.json")).unwrap();
+        let services = open_services(
+            root.clone(),
+            root.with_file_name("work"),
+            root.with_file_name("engines"),
+            root.with_file_name("outputs"),
+        )
+        .unwrap();
+        let startup = snapshot_payload(&services).unwrap();
+        let applied = serde_json::to_value(AppliedSettings::from_settings(&settings)).unwrap();
+        for payload in [startup, applied] {
+            let visible = payload["settings"].as_object().unwrap();
+            assert_eq!(visible["language"], "es");
+            assert_eq!(visible["win_speed_kib"], 64);
+            assert_eq!(payload["siteRules"][0]["host"], "example.test");
+            for key in ["site_key", "future_setting", "photos_enabled", "site_rules"] {
+                assert!(!visible.contains_key(key), "unexpected preference: {key}");
+            }
+        }
+        assert_eq!(fs::read(root.join("settings.json")).unwrap(), before);
+        let reopened = store.load::<Settings>().unwrap().unwrap().value;
+        assert_eq!(reopened.values()["site_key"], "synthetic-legacy-value");
+        assert!(!reopened.photos_enabled());
+    }
+
+    #[test]
+    fn importing_a_profile_keeps_window_palettes_and_rules_without_local_fields() {
+        use qdlp_core::palettes::{DesktopPaletteChange, DesktopPaletteDraft};
+
+        let root = fixture();
+        let current: Settings =
+            serde_json::from_value(serde_json::json!({"site_key":"synthetic-existing-value"}))
+                .unwrap();
+        let foreign: Settings = serde_json::from_value(serde_json::json!({
+            "site_rules":"[{\"host\":\"example.test\",\"kind\":\"VIDEO\",\"height\":720}]"
+        }))
+        .unwrap();
+        let foreign = foreign
+            .edit_desktop_palette(&DesktopPaletteChange::Save {
+                id: None,
+                draft: DesktopPaletteDraft {
+                    name: "Mar de prueba".into(),
+                    background: "#101820".into(),
+                    surface: "#17212b".into(),
+                    accent: "#75dfd5".into(),
+                    accent2: "#8f9bff".into(),
+                },
+            })
+            .unwrap();
+        let source = root.join("source-profile.json");
+        crate::profiles::export_selected(&source, &foreign, None, None).unwrap();
+        let store = AtomicStore::new(&root, "settings").unwrap();
+        store.save(&current).unwrap();
+        let imports = crate::profiles::PendingImports::default();
+        let preview = imports
+            .review(crate::profiles::read_selected(&source).unwrap(), &current)
+            .unwrap();
+        let applied = imports
+            .apply(&preview.token, &current, |next| {
+                store.save(next).map_err(|_| "settings_save_failed")
+            })
+            .unwrap();
+        let visible = serde_json::to_value(AppliedSettings::from_settings(&applied)).unwrap();
+        assert_eq!(visible["settings"]["palette"], foreign.values()["palette"]);
+        assert_eq!(visible["editablePalettes"][0]["name"], "Mar de prueba");
+        assert_eq!(visible["customPalettes"][0]["name"], "Mar de prueba");
+        assert_eq!(visible["siteRules"][0]["host"], "example.test");
+        assert!(visible["settings"].get("site_key").is_none());
+        assert!(visible["settings"].get("custom_palettes").is_none());
+
+        let saved = store.load::<Settings>().unwrap().unwrap().value;
+        assert_eq!(saved.values()["site_key"], "synthetic-existing-value");
+        let exported = root.join("exported-profile.json");
+        crate::profiles::export_selected(&exported, &saved, None, None).unwrap();
+        assert_eq!(fs::read(&exported).unwrap(), fs::read(&source).unwrap());
+    }
+
+    #[test]
     #[ignore = "explicit large-history measurement; includes local filesystem performance"]
     fn five_thousand_history_rows_reach_the_application_snapshot() {
         let root = fixture();
@@ -2145,6 +2665,11 @@ mod tests {
         let json_ready = start.elapsed();
         let result = snapshot["items"].as_array().unwrap();
         assert_eq!(result.len(), rows.len());
+        assert!(
+            payload.len() < 2_000_000,
+            "unexpected size for 5,000 default rows: {}",
+            payload.len()
+        );
         for (actual, expected) in result.iter().zip(rows.iter()) {
             for field in [
                 "id", "url", "title", "quality", "state", "progress", "output",

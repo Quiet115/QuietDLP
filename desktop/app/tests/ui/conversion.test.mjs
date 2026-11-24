@@ -15,7 +15,7 @@ test('a pending publication is recovered before asking for another source select
     ['reselectSlideshow','cancel','hide_history_entry']);
 });
 
-function slideshowFixture(){
+function slideshowFixture(galleryChoice){
   const el=(tag,attrs={},children=[])=>({tag,attrs,children,append(...nodes){children.push(...nodes);}});
   const list=node=>[node,...node.children.flatMap(list)];
   let view,queued=0;
@@ -27,7 +27,9 @@ function slideshowFixture(){
     t:key=>languages.es[key],focus:()=>{},onOpen:render,requestRender:render,onQueued:()=>queued++,
     action:async(command,args)=>{
       calls.push({command,args});
-      if(command==='pick_slideshow')return {token:'local-1',photos:['Rojo','Azul'],audio:'Tono'};
+      if(command==='pick_slideshow')return args?.galleryPhotoId
+        ?(args.pickLocalAudio?{token:'replacement',photos:galleryChoice.photos,audio:'Otra canción'}:galleryChoice)
+        :{token:'local-1',photos:['Rojo','Azul'],audio:'Tono'};
       if(command==='queue_slideshow')return 'job-1';
     },
   });
@@ -60,6 +62,34 @@ test('resuming a slideshow keeps its duration and requires the original photo co
   assert.equal(f.nodes.find(node=>node.tag==='select').attrs.value,45);
   await f.find('queue-slideshow').attrs.onclick();
   assert.deepEqual(f.calls.at(-1),{command:'queue_slideshow',args:{token:'local-1',order:[0,1],maxAudioSeconds:45,id:'previous'}});
+});
+
+test('a slideshow from History reviews the gallery order and keeps an existing draft on cancel',async()=>{
+  const f=slideshowFixture({token:'gallery-2',photos:['Ámbar','Violeta'],audio:'Tono'});
+  await f.slideshow.chooseGallery('registered-photo',()=>{});
+  assert.deepEqual(f.calls,[{command:'pick_slideshow',args:{galleryPhotoId:'registered-photo'}}]);
+  assert.deepEqual(f.nodes.filter(node=>node.tag==='li').map(node=>node.children[0].children[0].attrs.text),['Ámbar','Violeta']);
+  await f.find('queue-slideshow').attrs.onclick();
+  assert.deepEqual(f.calls.at(-1),{command:'queue_slideshow',args:{token:'gallery-2',order:[0,1],maxAudioSeconds:0,id:null}});
+  const canceled=slideshowFixture(null);
+  await canceled.slideshow.choose();
+  assert.equal(await canceled.slideshow.chooseGallery('registered-photo',()=>assert.fail('Canceled picker changed page')),null);
+  await canceled.find('queue-slideshow').attrs.onclick();
+  assert.equal(canceled.calls.at(-1).args.token,'local-1');
+});
+
+test('the gallery reviews its original music and can replace it without losing photo order',async()=>{
+  const f=slideshowFixture({token:'original',photos:['Ámbar','Violeta'],audio:'Canción',uses_original_audio:true});
+  await f.slideshow.chooseGallery('registered-photo',()=>{});
+  assert.ok(f.nodes.some(node=>node.attrs.text==='Música original · Canción'));
+  f.find('slideshow-up-1').attrs.onclick();
+  await f.find('slideshow-change-music').attrs.onclick();
+  assert.deepEqual(f.calls.slice(1),[
+    {command:'pick_slideshow',args:{galleryPhotoId:'registered-photo',pickLocalAudio:true}},
+  ]);
+  assert.ok(f.nodes.some(node=>node.attrs.text==='Música · Otra canción'));
+  await f.find('queue-slideshow').attrs.onclick();
+  assert.deepEqual(f.calls.at(-1),{command:'queue_slideshow',args:{token:'replacement',order:[1,0],maxAudioSeconds:0,id:null}});
 });
 test('conversion labels keep codec copying distinct from re-encoding in both languages',()=>{
   for(const strings of Object.values(languages)){

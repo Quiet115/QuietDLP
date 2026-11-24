@@ -6,7 +6,7 @@
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "label": "main", "title": "QuietDLP", "width": 1120, "height": 760, "minWidth": 800, "minHeight": 560, "zoomHotkeysEnabled": true }],
+    "windows": [{ "label": "main", "title": "QuietDLP", "width": 1120, "height": 760, "minWidth": 800, "minHeight": 560, "zoomHotkeysEnabled": true, "dragDropEnabled": false }],
     "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'" }
   },
   "bundle": {
@@ -21,8 +21,11 @@
       "../../AVISOS-RUST-WINDOWS.md": "licenses/RUST-WINDOWS.md",
       "../../docs/evidence/windows-license-files.json": "licenses/RUST-WINDOWS-SOURCES.json",
       "../../docs/licenses/webview2-sdk-1.0.3800.47.txt": "licenses/WebView2-Loader-SDK-1.0.3800.47.txt",
+      "../../docs/licenses/webview2-sdk-1.0.3800.47-NOTICE.txt": "licenses/WebView2-Loader-SDK-1.0.3800.47-NOTICE.txt",
       "../../docs/licenses/ffmpeg-9.0.2-essentials-LICENSE.txt": "licenses/ffmpeg-9.0.2-essentials-LICENSE.txt",
       "../../docs/licenses/gallery-dl-1.32.20-LICENSE.txt": "licenses/gallery-dl-1.32.20-LICENSE.txt",
+      "../../docs/licenses/gallery-dl-1.32.20-MarkupSafe-3.0.4.txt": "licenses/gallery-dl-1.32.20-MarkupSafe-3.0.4.txt",
+      "../../docs/licenses/gallery-dl-1.32.20-websockets-16.1.1.txt": "licenses/gallery-dl-1.32.20-websockets-16.1.1.txt",
       "../../docs/licenses/quickjs-ng-0.18.0-MIT.txt": "licenses/quickjs-ng-0.18.0-MIT.txt",
       "../../docs/licenses/yt-dlp-2026.10.26-Unlicense.txt": "licenses/yt-dlp-2026.10.26-Unlicense.txt",
       "../../docs/licenses/yt-dlp-2026.10.26-THIRD-PARTY-LICENSES.txt": "licenses/yt-dlp-2026.10.26-THIRD-PARTY-LICENSES.txt",

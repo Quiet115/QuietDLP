@@ -22,6 +22,7 @@ fn packaged_frontend_contains_only_product_assets() {
             "/js/job-details.js",
             "/js/model.js",
             "/js/palette-editor.js",
+            "/js/phone-settings.js",
             "/js/sessions.js",
             "/js/shutdown.js",
             "/js/site-rules.js",

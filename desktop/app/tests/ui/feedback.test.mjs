@@ -39,6 +39,19 @@ test('untrusted destination or failed preparation never becomes a report or clip
     const f=fixture(async()=>response),view=f.render();await click(view,'prepareBug');assert.equal(all(f.current,'textarea').length,0);assert.deepEqual(f.copied,[]);
   }
 });
+test('a failed replacement clears the previous report and its actions',async()=>{
+  const f=fixture(async kind=>kind==='suggestion'?{value:report}:{error:'feedback_unavailable'});
+  await click(f.render(),'prepareSuggestion');
+  const previous=f.current;
+  assert.ok(button(previous,'feedbackOpenBrowser'));
+  await click(previous,'prepareBug');
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.feedback_unavailable));
+  assert.equal(all(f.current,'textarea').length,0);
+  assert.equal(button(f.current,'feedbackOpenBrowser'),undefined);
+  assert.equal(button(f.current,'copyReportLink'),undefined);
+  await click(previous,'feedbackOpenBrowser');
+  assert.deepEqual(f.opened,[]);
+});
 test('opening requires an explicit click after review and uses the captured kind and link',async()=>{
   const f=fixture(),first=f.render();
   await click(first,'prepareSuggestion');

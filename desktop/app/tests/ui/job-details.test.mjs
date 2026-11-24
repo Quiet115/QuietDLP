@@ -43,6 +43,26 @@ test('group membership shows its full descriptive name and original position',()
   assert.equal(f.dialogs[0].children[10].textContent,languages.es.groupSummary.replace('{title}','Música y vídeo').replace('{index}',3));
 });
 
+test('only Advanced offers a slideshow from a completely saved photo gallery',()=>{
+  const group={id:'gallery'};
+  const photo={state:'done',job:{kind:'photo'},output:{created_by_app:true},group};
+  const gallery=[photo,{...photo}];
+  assert.deepEqual(groupActions(gallery,group.id,true),['slideshowFromGallery']);
+  assert.deepEqual(groupActions(gallery,group.id,false),[]);
+  assert.deepEqual(groupActions([photo,{...photo,job:{kind:'imported'}}],group.id,true),[]);
+  assert.equal(groupActions([photo,{...photo,state:'failed',output:null}],group.id,true).includes('slideshowFromGallery'),false);
+});
+
+test('optional original audio does not block a completed gallery slideshow',()=>{
+  const group={id:'gallery'};
+  const url='https://example.test/post';
+  const photo={url,state:'done',job:{kind:'photo'},output:{created_by_app:true},group};
+  const audio={url,state:'failed',job:{kind:'download'},quality:{kind:'audio',audio_format:'best',audio_bitrate:0},group};
+  assert.ok(groupActions([photo,audio],group.id,true).includes('slideshowFromGallery'));
+  assert.ok(!groupActions([photo,{...audio,url:'https://example.test/another'}],group.id,true).includes('slideshowFromGallery'));
+  assert.ok(!groupActions([audio],group.id,true).includes('slideshowFromGallery'));
+});
+
 test('details offer group actions only for eligible members and revoke a stale group button',async()=>{
   const f=fixture('es');
   f.set({...f.get(),state:'paused',job:{kind:'download'},group:{id:'group-a',title:'Original',index:0}});

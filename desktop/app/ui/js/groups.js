@@ -3,28 +3,28 @@ import {playlistSelection} from './model.js';
 
 export function createPlaylistSelection({el,button,label,t,inspect,requestRender,onSelection}){
   let address='',list=null,selected=[],loading=false,error=null,version=0,active=null;
-  function hide(){version++;active=null;}
+  function hide(){version++;active=null;loading=false;}
   function render(target){
-    const view={version:++version};active=view;
-    const source=el('input',{type:'url',value:address,maxlength:8192,'aria-describedby':'playlist-help',oninput:event=>{
-      if(active!==view)return;address=event.target.value;list=null;selected=[];error=null;version++;view.version=version;
+    const view={};active=view;
+    const source=el('input',{type:'url',value:address,maxlength:8192,disabled:loading,'aria-describedby':'playlist-help',oninput:event=>{
+      if(active!==view||loading)return;address=event.target.value;list=null;selected=[];error=null;
       view.results.replaceChildren();view.feedback.textContent='';view.load.disabled=loading||!address.trim();
     }});
     const load=button(t(loading?'playlistLoading':'inspectPlaylist'),async()=>{
       if(active!==view||loading||!address.trim())return;
       let url;try{const urls=parseGroupLinks(address);if(urls.length!==1)throw Error('invalid_group');[url]=urls;}catch(problem){error=problem.message;view.feedback.textContent=t(error);return;}
-      const token=++version;view.version=token;loading=true;error=null;view.feedback.textContent='';source.disabled=true;load.disabled=true;
+      const token=++version;loading=true;error=null;view.feedback.textContent='';source.disabled=true;load.disabled=true;
       try{
         const result=await inspect(url);
-        if(token!==version||active!==view)return;
+        if(token!==version)return;
         if(result?.error)error=result.error;
         else{
           const value=result?.value?.playlist;
           if(!value||!Array.isArray(value.entries)||value.entries.length<2||value.entries.length>1000)error='playlistUnavailable';
           else{playlistSelection(value,[0]);list=value;selected=[];}
         }
-      }catch(problem){if(token===version&&active===view)error=problem.message==='invalid_group'?'playlistUnavailable':'unknownError';}
-      finally{loading=false;if(active)requestRender();}
+      }catch(problem){if(token===version)error=problem.message==='invalid_group'?'playlistUnavailable':'unknownError';}
+      finally{if(token===version){loading=false;requestRender();}}
     },{disabled:loading||!address.trim()});
     const feedback=el('p',{role:'alert',text:error?t(error):''}),results=el('div');
     view.load=load;view.feedback=feedback;view.results=results;

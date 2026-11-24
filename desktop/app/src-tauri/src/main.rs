@@ -8,6 +8,7 @@ mod follow_controls;
 mod following;
 mod integrity;
 mod local;
+mod phone_control;
 mod profiles;
 mod sessions;
 mod startup;
@@ -62,6 +63,7 @@ fn main() {
             commands::pick_session_import,
             commands::confirm_session_import,
             commands::clear_session_import,
+            phone_control::phone_receiver,
             commands::save_site_rule,
             commands::remove_site_rule,
             commands::prepare_filename,
@@ -71,7 +73,9 @@ fn main() {
             commands::incoming,
             commands::ack_incoming,
             commands::probe_link,
+            commands::trim_frames,
             commands::probe_gallery,
+            commands::enqueue_gallery,
             commands::enqueue,
             commands::enqueue_group,
             commands::pick_local_input,
@@ -84,6 +88,9 @@ fn main() {
             commands::verified_output_path,
             commands::open_output_file,
             commands::reveal_output_file,
+            commands::recycle_output_file,
+            commands::verify_restored_output,
+            commands::open_chapter_folder,
             commands::set_history_hidden,
             commands::pause,
             commands::cancel,

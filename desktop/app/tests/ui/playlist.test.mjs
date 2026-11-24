@@ -40,6 +40,36 @@ test('leaving the screen discards an old inspection and revokes its controls',as
   const pending=click(first,'inspectPlaylist');f.controller.hide();resolve({value:{playlist:list}});await pending;
   const next=f.render();assert.equal(all(next,'select').length,0);await click(first,'inspectPlaylist');assert.equal(f.calls.length,1);assert.equal(f.used.length,0);
 });
+test('redrawing the playlist editor keeps the inspection in progress',async()=>{
+  let resolve;
+  const f=fixture(()=>new Promise(done=>resolve=done)),first=f.render();
+  enter(first,'https://lists.example/page');
+  const pending=click(first,'inspectPlaylist');
+  const refreshed=f.render();
+  assert.equal(all(refreshed,'input')[0].disabled,true);
+  resolve({value:{playlist:list}});
+  await pending;
+  assert.equal(all(f.current,'select')[0]?.children.length,3);
+  await click(first,'inspectPlaylist');
+  assert.equal(f.calls.length,1);
+});
+test('a canceled inspection cannot unlock or overwrite a new inspection',async()=>{
+  const resolve=[];
+  const f=fixture(()=>new Promise(done=>resolve.push(done))),first=f.render();
+  enter(first,'https://lists.example/old');
+  const previous=click(first,'inspectPlaylist');
+  f.controller.hide();
+  const next=f.render();
+  enter(next,'https://lists.example/new');
+  const current=click(next,'inspectPlaylist');
+  resolve[0]({error:'errNetwork'});
+  await previous;
+  assert.equal(all(f.current,'input')[0].disabled,true);
+  resolve[1]({value:{playlist:list}});
+  await current;
+  assert.equal(all(f.current,'input')[0].disabled,false);
+  assert.equal(all(f.current,'select')[0]?.children.length,3);
+});
 test('selection all and clearing keep submission explicit',async()=>{
   const f=fixture(async()=>({value:{playlist:list}})),first=f.render();enter(first,'https://lists.example/page');await click(first,'inspectPlaylist');
   const view=f.current;await click(view,'selectAll');assert.equal(all(view,'select')[0].children.filter(option=>option.selected).length,3);

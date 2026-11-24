@@ -62,3 +62,23 @@ test('removal waits for confirmation and the editor is discoverable in both lang
     assert.ok(searchSettings(query).some(item=>item.id==='custom_palettes'));
   }
 });
+
+test('long names keep the draft and announce the limit before requesting a save',async()=>{
+  const f=fixture({request:async()=>({settings:{palette:'desktop-1'}})});
+  f.find('new-custom-palette').attributes.onclick();
+  const name=()=>f.find('control-paletteEditorName').attributes;
+  const overLimit='N'.repeat(21);
+  name().oninput({target:{value:overLimit}});
+  await f.form.attributes.onsubmit(submitEvent);
+  assert.deepEqual(f.changes,[]);
+  assert.equal(name().value,overLimit);
+  assert.equal(f.find('palette-editor-message').attributes.role,'alert');
+  assert.equal(f.find('palette-editor-message').attributes.text,'Usa hasta 20 caracteres en el nombre.');
+  assert.equal(f.moves.at(-1),'palette-editor-message');
+
+  const exactlyTwenty='🌊'.repeat(20);
+  name().oninput({target:{value:exactlyTwenty}});
+  await f.form.attributes.onsubmit(submitEvent);
+  assert.equal(f.changes[0].draft.name,exactlyTwenty);
+  assert.equal(f.results.length,1);
+});

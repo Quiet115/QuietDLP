@@ -12,7 +12,7 @@ export async function copyVerifiedOutputPath(verifyPath,writePath){
 // One detail dialog owns its focus and reads the current row before each action.
 export function createJobDetails({el,button,t,getItem,runAction,append,returnFocus,getStatus=()=>'',getGroupActions=()=>[]}){
   let active=null;
-  const actionsFor=item=>[...rowActions(item),...(item.group?getGroupActions(item.group.id):[])];
+  const actionsFor=item=>[...rowActions(item),...(item.group?getGroupActions(item.group.id,item):[])];
   function finish(view){
     if(active!==view)return;
     active=null;view.dialog.remove();returnFocus(view.id);
@@ -23,11 +23,21 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     const item=getItem(view.id);if(!item){close();return;}
     view.title.textContent=item.title;
     view.state.textContent=rowStateText(item,t);
-    view.message.textContent=item.message?t(Object.hasOwn(languages.en,item.message)?item.message:'download_failed'):'';
-    view.message.hidden=!item.message;
+    const message=item.recycled_output==='review'?'history_output_recycle_review'
+      :item.recycled_output==='recycled'?'history_output_restore_help':item.message;
+    view.message.textContent=message?t(Object.hasOwn(languages.en,message)?message:'download_failed'):'';
+    view.message.hidden=!message;
+    if(view.chapterFiles!==item.chapter_files){
+      view.chapterFiles=item.chapter_files;
+      const chapterFiles=item.chapter_files??[];
+      view.chapters.hidden=chapterFiles.length===0;
+      view.chapters.replaceChildren(...chapterFiles.map(name=>el('li',{text:name})));
+    }
     view.trim.textContent=item.trim?t('trimRangeSummary').replace('{start}',item.trim.start).replace('{end}',item.trim.end):'';
     view.trim.hidden=!item.trim;
-    view.processing.textContent=[item.processing?.sponsor?t('sponsorSummary').replace('{mode}',t('sponsor_'+item.processing.sponsor.mode)).replace('{categories}',item.processing.sponsor.categories.map(code=>t('sponsorCategory_'+code)).join(', ')):null,item.processing?.proxy?t('jobProxy'):null,item.processing?.speed_kib?t('jobSpeedLimit').replace('{limit}',item.processing.speed_kib):null,item.processing?.music_tags?t('musicNamesTags'):null,item.processing?.cover?t('coverImage'):null,item.processing?.embed_chapters?t('embedChapters'):null,item.processing?.subtitles?t('subtitleSummary').replace('{codes}',item.processing.subtitles.codes.join(', ')).replace('{container}',item.processing.subtitles.mode==='mkv'?'MKV':'MP4'):null].filter(Boolean).join(' · ');
+    const subtitles=item.processing?.subtitles;
+    const subtitleFormat=subtitles&&{inside:'MP4',mkv:'MKV',file:'SRT'}[subtitles.mode];
+    view.processing.textContent=[item.processing?.sponsor?t('sponsorSummary').replace('{mode}',t('sponsor_'+item.processing.sponsor.mode)).replace('{categories}',item.processing.sponsor.categories.map(code=>t('sponsorCategory_'+code)).join(', ')):null,item.processing?.proxy?t('jobProxy'):null,item.processing?.speed_kib?t('jobSpeedLimit').replace('{limit}',item.processing.speed_kib):null,item.processing?.music_tags?t('musicNamesTags'):null,item.processing?.cover?t('coverImage'):null,item.processing?.embed_chapters?t('embedChapters'):null,subtitleFormat?t('subtitleSummary').replace('{codes}',subtitles.codes.join(', ')).replace('{container}',subtitleFormat):null].filter(Boolean).join(' · ');
     view.processing.hidden=!view.processing.textContent;
     view.filename.textContent=item.processing?.filename===undefined||item.processing?.filename===null?'':t('filenamePattern')+': '+item.processing.filename;
     view.filename.hidden=!view.filename.textContent;
@@ -36,6 +46,7 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     view.progress.hidden=!['downloading','processing'].includes(item.state);
     view.progress.value=item.progress;view.progress.setAttribute('aria-label',t(item.state));
     const keys=actionsFor(item),signature=[item.group?.id,...keys].join('|');
+    view.historyNote.textContent=t(item.job?.kind==='imported'?'importedHistoryHelp':'historyVisibilityHelp');
     view.historyNote.hidden=!keys.some(key=>key==='hide_history_entry'||key==='show_history_entry');
     if(view.signature!==signature){
       view.signature=signature;
@@ -68,13 +79,14 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     const processing=el('p');
     const filename=el('p');
     const group=el('p');
-    const historyNote=el('p',{text:t('historyVisibilityHelp')});
+    const historyNote=el('p');
     const notice=el('p',{role:'status'});
+    const chapters=el('ul',{class:'chapter-files','aria-label':t('chapterFiles'),hidden:''});
     const closeButton=button(t('close'),close);
     const dialog=el('dialog',{class:'job-details','aria-labelledby':'job-detail-title','aria-describedby':'job-detail-state job-detail-message'},[
-      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,notice,
+      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,chapters,notice,
     ]);
-    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,notice,closeButton,busy:false,signature:null};
+    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,notice,chapters,closeButton,busy:false,signature:null};
     dialog.addEventListener('close',()=>finish(view));
     active=view;update();append(dialog);dialog.showModal();closeButton.focus({preventScroll:true});
   }

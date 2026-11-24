@@ -17,7 +17,8 @@ export function createFollowPending({el,button,t,request,requestRender,onBack}){
   }
   async function open(value){
     generation++;page={id:value.id,title:value.title,automatic:value.automatic};data={offset:0,total:0,entries:[]};selected=new Set();busy=false;loaded=false;error=null;notice=null;
-    await load(0);if(page)view?.heading.focus();
+    const opened=page;
+    await load(0);if(page===opened)view?.heading.focus();
   }
   function hide(){generation++;page=null;view=null;selected.clear();busy=false;loaded=false;error=null;notice=null;}
   function back(){const id=page?.id;hide();onBack(id);}
@@ -25,20 +26,21 @@ export function createFollowPending({el,button,t,request,requestRender,onBack}){
   function selectShown(current){if(current!==view||busy)return;notice=null;for(const entry of data.entries){if(!selected.has(entry.url)&&selected.size===1000){notice='followPendingLimit';break;}selected.add(entry.url);}redraw();}
   async function release(current){
     if(current!==view||busy||!selected.size)return;
-    const epoch=++generation,id=page.id,urls=[...selected];busy=true;error=null;notice=null;redraw();
-    const result=await call('release_follow_selection',{id,urls});
+    const review=page,epoch=++generation,urls=[...selected];busy=true;error=null;notice=null;redraw();
+    const result=await call('release_follow_selection',{id:review.id,urls});
     if(epoch!==generation||!page)return;
     busy=false;
     if(result.error){
       error=result.error;
       if(result.error==='follow_selection_expired'){selected.clear();await load(0);}
       else redraw();
+      if(page!==review)return;
       if(selected.size)view?.download.focus();else view?.heading.focus();return;
     }
     if(!result.value){error='unknownError';redraw();return;}
     notice=result.value.warning??'followReleased';
     if(result.value.warning!=='follow_ack_pending')selected.clear();
-    await load(0);if(page)view?.heading.focus();
+    await load(0);if(page===review)view?.heading.focus();
   }
   function render(target){
     if(!page)return;
