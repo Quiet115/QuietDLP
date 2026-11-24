@@ -14,10 +14,13 @@ pub mod engines;
 mod explorer;
 pub mod follow_scheduler;
 pub mod following;
+pub mod gallery;
 pub mod gate;
 pub mod instance;
 pub mod languages;
 pub mod network;
+#[cfg(windows)]
+pub mod phone_receiver;
 #[cfg(windows)]
 pub mod power;
 pub mod probe;
@@ -30,6 +33,7 @@ pub mod secrets;
 pub mod sessions;
 pub mod space;
 pub mod storage;
+pub mod storyboard;
 #[cfg(windows)]
 pub mod transport;
 #[cfg(all(windows, feature = "desktop-fixtures"))]

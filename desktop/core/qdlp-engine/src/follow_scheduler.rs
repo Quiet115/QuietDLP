@@ -58,6 +58,9 @@ impl FollowScheduler {
         pages.sort_by_key(|p| p.page.last_check);
         let proxy = settings.proxy();
         for page in pages {
+            if page.needs_baseline {
+                continue;
+            }
             let id = &page.page.id;
             if let Err(error) = self.store.get(id) {
                 if missing_page(&error) {
@@ -168,22 +171,20 @@ impl FollowScheduler {
             return Ok(None);
         }
         let pages = self.store.snapshot()?;
-        if pages.is_empty() {
-            return Ok(None);
-        }
-        let mut delay = 60_000;
-        for page in pages {
+        let mut delay = None;
+        for page in pages.into_iter().filter(|page| !page.needs_baseline) {
             if page.page.auto && !page.page.pending.is_empty() {
-                delay = 5_000;
+                delay = Some(5_000);
                 break;
             }
             let due = page
                 .page
                 .last_check
                 .saturating_add(qdlp_core::follow::interval_ms(page.page.days));
-            delay = delay.min(due.saturating_sub(now).clamp(5_000, 60_000));
+            let next = due.saturating_sub(now).clamp(5_000, 60_000);
+            delay = Some(delay.map_or(next, |previous: i64| previous.min(next)));
         }
-        Ok(Some(std::time::Duration::from_millis(delay as u64)))
+        Ok(delay.map(|delay| std::time::Duration::from_millis(delay as u64)))
     }
 }
 fn missing_page(error: &io::Error) -> bool {

@@ -107,3 +107,30 @@ fn identical_existing_content_does_not_prove_application_ownership() {
     assert!(recover_publication(&journal, &dest).unwrap().is_none());
     assert_eq!(fs::read_dir(&dest).unwrap().count(), 1);
 }
+
+#[cfg(windows)]
+#[test]
+fn interrupted_publication_only_removes_its_recorded_staging_file() {
+    let root = directory();
+    let dest = root.join("outputs");
+    let source = root.join("source.mp4");
+    let bytes = b"synthetic media";
+    fs::write(&source, bytes).unwrap();
+    let store = AtomicStore::new(&root, "journal").unwrap();
+    let output = publish_recorded(&source, &dest, "video.mp4", |entry| store.save(entry)).unwrap();
+    let journal: Publication = store.load().unwrap().unwrap().value;
+
+    let hold = dest.join("temporary-test-placeholder");
+    fs::rename(&output.path, &hold).unwrap();
+    fs::write(&journal.staging, bytes).unwrap();
+    assert!(recover_publication(&journal, &dest).unwrap().is_none());
+    assert_eq!(fs::read(&journal.staging).unwrap(), bytes);
+    fs::remove_file(&journal.staging).unwrap();
+
+    fs::rename(&hold, &journal.staging).unwrap();
+    fs::write(&output.path, bytes).unwrap();
+    assert!(recover_publication(&journal, &dest).unwrap().is_none());
+    assert!(!journal.staging.exists());
+    assert_eq!(fs::read(&output.path).unwrap(), bytes);
+    assert_eq!(fs::read(source).unwrap(), bytes);
+}

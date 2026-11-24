@@ -28,6 +28,43 @@ fn probes(root: &Path) -> ProbeService {
     )
     .unwrap()
 }
+
+#[tokio::test]
+#[ignore = "requires a public channel of openly licensed media and the pinned downloader"]
+async fn a_public_channel_keeps_its_baseline_after_reopening_and_checking_again() {
+    let root = common::directory("follow-public-channel");
+    let state = root.join("state");
+    let source = std::env::var("QDLP_PUBLIC_FOLLOW_URL").expect("public source");
+    let engine = std::env::var_os("QDLP_PUBLIC_FOLLOW_ENGINE").expect("pinned engine path");
+    let work = root.join("probe-work");
+    let probes = ProbeService::open(engine.into(), work.clone()).unwrap();
+    let store = FollowStore::open(&state).unwrap();
+    let baseline = store
+        .subscribe_with_probe(page(&source), 1000, &probes, None)
+        .await
+        .expect("public channel can be followed");
+    assert!(baseline.seen_count > 1);
+    assert!(baseline.page.pending.is_empty());
+    drop(store);
+
+    let store = FollowStore::open(&state).unwrap();
+    assert_eq!(store.get("page-1").unwrap(), baseline);
+    let checked = store
+        .check_with_probe("page-1", 2000, &probes, None)
+        .await
+        .unwrap();
+    assert_eq!(checked.seen_count, baseline.seen_count);
+    assert!(checked.page.last_error.is_none());
+    assert!(checked.page.pending.is_empty());
+    assert_eq!(checked.page.last_check, 2000);
+    assert_eq!(std::fs::read_dir(work).unwrap().count(), 0);
+    assert!(!root.join("output").exists());
+    println!(
+        "Public channel baseline kept {} entries after reopening",
+        checked.seen_count
+    );
+}
+
 #[tokio::test]
 async fn starting_a_follow_records_the_initial_baseline_without_queueing_existing_entries() {
     let root = common::directory("follow-registration");
@@ -247,6 +284,38 @@ async fn incomplete_large_sources_report_a_limit_without_discarding_or_acknowled
         after
     );
 }
+
+#[tokio::test]
+async fn repeated_entries_do_not_hide_a_follow_listing_that_reached_its_limit() {
+    let root = common::directory("follow-repeated-source-limit");
+    let state = root.join("state");
+    let store = FollowStore::open(&state).unwrap();
+    let source = page("https://fixture.invalid/playlist-repeated");
+    let probes = probes(&root);
+    let error = store
+        .subscribe_with_probe(source.clone(), 1000, &probes, None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "follow_source_limit");
+    assert!(store.snapshot().unwrap().is_empty());
+
+    store.add(source, &[]).unwrap();
+    let error = store
+        .check_with_probe("page-1", 2000, &probes, None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "follow_source_limit");
+    drop(store);
+    let reopened = FollowStore::open(&state).unwrap().get("page-1").unwrap();
+    assert_eq!(reopened.page.last_check, 2000);
+    assert_eq!(
+        reopened.page.last_error.as_deref(),
+        Some("follow_source_limit")
+    );
+    assert!(reopened.page.pending.is_empty());
+    assert_eq!(reopened.seen_count, 0);
+}
+
 #[tokio::test]
 async fn canceling_a_check_or_contending_for_the_probe_does_not_advance_the_schedule_or_lose_work()
 {

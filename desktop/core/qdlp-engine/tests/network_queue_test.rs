@@ -3,7 +3,7 @@ use qdlp_engine::{
     conversion::SelectedInput,
     queue::{Queue, State},
 };
-use std::{path::PathBuf, time::Duration};
+use std::{fs, path::PathBuf, time::Duration};
 mod common;
 #[tokio::test]
 async fn a_derived_network_wait_does_not_fail_an_admitted_job_when_the_backup_cannot_be_written() {
@@ -311,4 +311,113 @@ async fn cancel_pause_and_shutdown_during_network_wait_never_restart_after_event
     queue.resume(&paused).unwrap();
     wait_for(&queue, &paused, State::Done, None).await;
     queue.shutdown().await;
+}
+
+#[tokio::test]
+async fn seeded_queue_actions_preserve_state_and_never_overwrite_an_existing_file() {
+    const JOBS: usize = 6;
+    const WAITING: &str = "waiting_connection";
+    let root = common::directory("queue-action-sequence");
+    let mut queue = open(&root);
+    queue.configure_network(true, NetworkState::Offline);
+    let neighbor = root.join("outputs/Synthetic.media");
+    fs::write(&neighbor, b"existing unrelated file").unwrap();
+    let mut ids = Vec::with_capacity(JOBS);
+    let mut expected = vec![State::Queued; JOBS];
+    for _ in 0..JOBS {
+        let id = queue
+            .enqueue("https://fixture.invalid/trim", Quality::default())
+            .unwrap();
+        wait_for(&queue, &id, State::Queued, Some(WAITING)).await;
+        ids.push(id);
+    }
+
+    let mut random = 0x5144_4c50_u32;
+    let mut accepted = [0; 3];
+    for batch in 0..4 {
+        for _ in 0..12 {
+            // An explicit seed reproduces both the operation and the target.
+            random ^= random << 13;
+            random ^= random >> 17;
+            random ^= random << 5;
+            let index = random as usize % JOBS;
+            let id = &ids[index];
+            let operation = (random >> 16) % 3;
+            let next = match (operation, &expected[index]) {
+                (0, State::Queued) => {
+                    queue.pause(id).await.unwrap();
+                    State::Paused
+                }
+                (1, State::Queued | State::Paused) => {
+                    queue.cancel(id).await.unwrap();
+                    State::Canceled
+                }
+                (2, State::Paused | State::Canceled) => {
+                    tokio::time::timeout(Duration::from_secs(3), async {
+                        loop {
+                            match queue.resume(id) {
+                                Ok(()) => break,
+                                Err(error) if error.to_string() == "already_running" => {
+                                    tokio::task::yield_now().await;
+                                }
+                                Err(error) => panic!("resume failed: {error}"),
+                            }
+                        }
+                    })
+                    .await
+                    .unwrap();
+                    State::Queued
+                }
+                _ => continue,
+            };
+            accepted[operation as usize] += 1;
+            let message = (next == State::Queued).then_some(WAITING);
+            wait_for(&queue, id, next.clone(), message).await;
+            expected[index] = next;
+        }
+
+        queue.shutdown_checked().await.unwrap();
+        assert_eq!(queue.in_use(), 0);
+        for state in &mut expected {
+            if *state == State::Queued {
+                *state = State::Paused;
+            }
+        }
+        drop(queue);
+        queue = open(&root);
+        queue.configure_network(true, NetworkState::Offline);
+        let reopened = queue.items();
+        assert_eq!(reopened.len(), JOBS);
+        for (id, state) in ids.iter().zip(&expected) {
+            let row = reopened.iter().find(|row| &row.id == id).unwrap();
+            assert_eq!(&row.state, state, "batch {batch}, job {id}");
+            assert!(row.output.is_none());
+        }
+        assert_eq!(fs::read(&neighbor).unwrap(), b"existing unrelated file");
+    }
+    assert!(accepted.iter().all(|count| *count > 0), "{accepted:?}");
+
+    // Release exactly two jobs after the sequence and force a filename collision.
+    queue.update_network(NetworkState::Unmetered);
+    for id in &ids[..2] {
+        queue.resume(id).unwrap();
+        wait_for(&queue, id, State::Done, None).await;
+    }
+    queue.shutdown_checked().await.unwrap();
+    assert_eq!(queue.in_use(), 0);
+    drop(queue);
+    let final_queue = open(&root);
+    let rows = final_queue.items();
+    let mut published = Vec::new();
+    for id in &ids[..2] {
+        let row = rows.iter().find(|row| &row.id == id).unwrap();
+        let output = row.output.as_ref().unwrap();
+        assert_eq!(row.state, State::Done);
+        assert!(output.matches().unwrap());
+        published.push(output.path.file_name().unwrap().to_str().unwrap());
+    }
+    assert_eq!(published, ["Synthetic (2).media", "Synthetic (3).media"]);
+    assert_eq!(fs::read(&neighbor).unwrap(), b"existing unrelated file");
+    assert_eq!(fs::read_dir(root.join("outputs")).unwrap().count(), 3);
+    println!("48 operations, four reopens, accepted pause/cancel/resume: {accepted:?}");
 }

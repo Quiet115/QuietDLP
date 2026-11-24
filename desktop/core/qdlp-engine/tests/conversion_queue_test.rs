@@ -33,6 +33,123 @@ async fn finished(queue: &Queue, id: &str) {
     .await
     .unwrap();
 }
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "uses the project's locally verified FFmpeg and FFprobe binaries"]
+async fn real_conversion_keeps_the_video_bitstream_or_encodes_new_audio() {
+    use std::{fs, process::Command};
+    let root = common::directory("convert-copy-and-encode");
+    let engines = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../app/src-tauri/resources/engines")
+        .canonicalize()
+        .unwrap();
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../../spec/engines.json")).unwrap();
+    let engine = |name: &str| {
+        let file = engines.join(name);
+        qdlp_engine::engines::verify_sha256(
+            &fs::read(&file).unwrap(),
+            manifest[name]["sha256"].as_str().unwrap(),
+        )
+        .unwrap();
+        file
+    };
+    let ffmpeg = engine("ffmpeg.exe");
+    let ffprobe = engine("ffprobe.exe");
+    let run = |command: &mut Command| {
+        let output = command.current_dir(&root).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output.stdout
+    };
+    run(Command::new(&ffmpeg).args([
+        "-nostdin",
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=s=160x90:r=15:d=2",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=2",
+        "-c:v",
+        "libx264",
+        "-threads",
+        "1",
+        "-c:a",
+        "aac",
+        "original.mp4",
+    ]));
+    let original = root.join("original.mp4");
+    let original_bytes = fs::read(&original).unwrap();
+    let open = || {
+        Queue::open_with_conversion(
+            root.join("state"),
+            root.join("outputs"),
+            ffmpeg.clone(),
+            ffmpeg.clone(),
+            ffprobe.clone(),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    let selected = SelectedInput::from_native_selection(&original).unwrap();
+    let mut converted = Vec::new();
+    for target in ["v-mkv", "a-mp3-192"] {
+        let id = queue.enqueue_conversion(selected.clone(), target).unwrap();
+        finished(&queue, &id).await;
+        let item = queue.items().into_iter().find(|row| row.id == id).unwrap();
+        assert_eq!(item.state, State::Done, "{:?}", item.message);
+        let output = item.output.unwrap();
+        assert!(output.strong_matches().unwrap());
+        converted.push((id, output));
+    }
+    let h264 = |file: &Path| {
+        run(Command::new(&ffmpeg)
+            .args(["-nostdin", "-v", "error", "-i"])
+            .arg(file)
+            .args(["-map", "0:v:0", "-c", "copy", "-f", "h264", "pipe:1"]))
+    };
+    let original_bitstream = h264(&original);
+    assert!(!original_bitstream.is_empty());
+    assert_eq!(h264(&converted[0].1.path), original_bitstream);
+    assert_eq!(converted[0].1.path.extension().unwrap(), "mkv");
+    let audio = run(Command::new(&ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_name",
+            "-of",
+            "json",
+        ])
+        .arg(&converted[1].1.path));
+    let metadata: serde_json::Value = serde_json::from_slice(&audio).unwrap();
+    assert_eq!(
+        metadata["streams"],
+        serde_json::json!([{"codec_name": "mp3"}])
+    );
+    assert_eq!(fs::read(&original).unwrap(), original_bytes);
+    queue.shutdown_checked().await.unwrap();
+    drop(queue);
+    let restored = open();
+    for (id, output) in converted {
+        let item = restored
+            .items()
+            .into_iter()
+            .find(|row| row.id == id)
+            .unwrap();
+        assert_eq!(item.state, State::Done);
+        assert_eq!(item.output.unwrap().sha256, output.sha256);
+    }
+}
 #[tokio::test]
 async fn reopening_a_slideshow_never_recovers_authority_to_read_its_original_files() {
     use qdlp_engine::queue::Job;

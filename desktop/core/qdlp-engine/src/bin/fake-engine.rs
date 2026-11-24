@@ -18,6 +18,43 @@ fn main() {
         println!("2026.10.26");
         return;
     }
+    if let Some(selection) = args
+        .last()
+        .and_then(|url| url.strip_prefix("https://fixture.invalid/subtitle-selection/"))
+    {
+        if !args.windows(2).any(|pair| pair == ["--encoding", "utf-8"]) {
+            io::stdout().lock().write_all(b"Subt\xedtulos\n").unwrap();
+        } else {
+            println!("Subtítulos");
+        }
+        if args.windows(2).any(|pair| {
+            pair == [
+                "--print",
+                "before_dl:qdlp-subtitles:%(requested_subtitles.es.ext&1|0)s%(requested_subtitles.en.ext&1|0)s",
+            ]
+        }) {
+            println!("qdlp-subtitles:{selection}");
+        }
+        std::fs::write("Synthetic.mp4", b"subtitle fixture").unwrap();
+        if args.iter().any(|argument| argument == "--write-subs") {
+            assert!(
+                args.windows(2)
+                    .any(|pair| pair == ["--convert-subs", "srt"])
+            );
+            for ((name, body), bit) in [
+                ("Synthetic.es.srt", &b"Spanish fixture"[..]),
+                ("Synthetic.en.srt", &b"English fixture"[..]),
+            ]
+            .into_iter()
+            .zip(selection.bytes())
+            {
+                if bit == b'1' {
+                    std::fs::write(name, body).unwrap();
+                }
+            }
+        }
+        return;
+    }
     if args
         .last()
         .is_some_and(|arg| arg == "https://fixture.invalid/private-diagnostics")
@@ -86,10 +123,10 @@ fn main() {
         std::fs::rename("Synthetic.part", "Synthetic.media").unwrap();
         return;
     }
-    if args
-        .last()
-        .is_some_and(|arg| arg == "https://fixture.invalid/policy-active")
-    {
+    if args.last().is_some_and(|arg| {
+        arg == "https://fixture.invalid/policy-active"
+            || arg == "https://93.184.216.34/policy-active"
+    }) {
         let marker = std::path::Path::new("attempts.json");
         let attempts = std::fs::read_to_string(marker)
             .ok()
@@ -115,9 +152,42 @@ fn main() {
         std::process::exit(2);
     }
     if args.last().is_some_and(|arg| {
-        arg == "https://fixture.invalid/trim" || arg == "https://www.youtube.com/watch?v=synthetic"
+        matches!(
+            arg.as_str(),
+            "https://fixture.invalid/trim"
+                | "https://93.184.216.34/trim"
+                | "http://127.0.0.1:9/trim"
+                | "https://www.youtube.com/watch?v=synthetic"
+        )
     }) {
         std::fs::write("Synthetic.media", serde_json::to_vec(&args).unwrap()).unwrap();
+        return;
+    }
+    if args
+        .last()
+        .is_some_and(|arg| arg == "https://93.184.216.34/engine-network-settings")
+    {
+        let names = env::vars_os()
+            .filter_map(|(key, _)| key.to_str().map(str::to_ascii_uppercase))
+            .filter(|key| {
+                [
+                    "HTTP_PROXY",
+                    "HTTPS_PROXY",
+                    "ALL_PROXY",
+                    "NO_PROXY",
+                    "FTP_PROXY",
+                    "SOCKS_PROXY",
+                ]
+                .contains(&key.as_str())
+            })
+            .collect::<Vec<_>>();
+        let direct = args.windows(2).any(|pair| pair == ["--proxy", ""]);
+        let observations = serde_json::json!({"ambient_proxy_keys":names,"direct":direct});
+        std::fs::write(
+            "Synthetic.media",
+            serde_json::to_vec(&observations).unwrap(),
+        )
+        .unwrap();
         return;
     }
     if args.iter().any(|arg| arg == "-format_whitelist") {
@@ -143,6 +213,54 @@ fn main() {
         }
         return;
     }
+    if args.iter().any(|a| a == "--print")
+        && let Some(url) = args.last()
+        && let Ok(profiles) = serde_json::from_str::<serde_json::Value>(include_str!(
+            "../../../../spec/vectors/sites.json"
+        ))
+        && let Some(name) = profiles["profiles"].as_array().and_then(|rows| {
+            rows.iter().find_map(|row| {
+                if row[3].as_str() == Some(url) {
+                    Some("profile-photo")
+                } else if row[4].as_str() == Some(url) {
+                    Some("profile-banner")
+                } else {
+                    None
+                }
+            })
+        })
+    {
+        assert!(args.windows(2).any(|pair| pair == ["--range", "1-1"]));
+        let address = format!("http://fixture.invalid/{name}.png");
+        println!("{}", serde_json::json!([address, name, "png"]));
+        println!(
+            "{}",
+            serde_json::json!(["https://fixture.invalid/extra.png", "extra", "png"])
+        );
+        return;
+    }
+    if args.iter().any(|a| a == "--print")
+        && let Some(url) = args
+            .last()
+            .filter(|url| url.starts_with("https://fixture.invalid/photo-post"))
+    {
+        assert!(args.iter().any(|arg| arg == "--no-download"));
+        assert!(
+            args.windows(2)
+                .any(|pair| pair == ["--child-filter", "False"])
+        );
+        if !url.ends_with("-unavailable") {
+            println!(
+                "{}",
+                serde_json::json!([
+                    "https://fixture.invalid/photo-post.png",
+                    "photo-post",
+                    "png"
+                ])
+            );
+        }
+        return;
+    }
     if args.iter().any(|a| a == "--dump-single-json") {
         std::fs::write("arguments.json", serde_json::to_vec(&args).unwrap()).unwrap();
         match args.last().map(String::as_str) {
@@ -151,10 +269,30 @@ fn main() {
                 eprintln!("ERROR: Connection timed out");
                 std::process::exit(2);
             }
+            Some("https://fixture.invalid/photo-post") => {
+                eprintln!("ERROR: No video formats found");
+                std::process::exit(2);
+            }
+            Some("https://fixture.invalid/photo-post-unavailable") => {
+                eprintln!("ERROR: Unsupported URL");
+                std::process::exit(2);
+            }
+            Some("https://fixture.invalid/photo-post-auth") => {
+                eprintln!("ERROR: Sign in to check the link: no video formats available");
+                std::process::exit(2);
+            }
+            Some("https://fixture.invalid/photo-post-timeout") => {
+                eprintln!("ERROR: Connection timed out while checking for video");
+                std::process::exit(2);
+            }
             Some("https://fixture.invalid/broken") => println!("not json"),
             Some("https://fixture.invalid/playlist") => println!(
                 "{}",
                 serde_json::json!({"_type":"playlist","title":"Synthetic playlist","entries":(0..1001).map(|n|serde_json::json!({"url":format!("https://example.test/{n}"),"title":format!("Item {n}")})).collect::<Vec<_>>()})
+            ),
+            Some("https://fixture.invalid/playlist-repeated") => println!(
+                "{}",
+                serde_json::json!({"_type":"playlist","entries":vec![serde_json::json!({"url":"https://fixture.invalid/one"}); 1001]})
             ),
             Some("https://fixture.invalid/carousel") => println!(
                 "{}",

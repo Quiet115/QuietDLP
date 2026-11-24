@@ -34,6 +34,8 @@ pub struct SelectedInput {
 enum InputSource {
     Tracked(FileIdentity),
     Held(Arc<Mutex<File>>),
+    #[cfg(windows)]
+    Published(crate::storage::OwnedOutput),
 }
 enum LockedInput {
     Tracked(File),
@@ -107,6 +109,26 @@ impl SelectedInput {
     pub fn from_native_selection(path: &Path) -> io::Result<Self> {
         Self::capture(path, handle_identity)
     }
+    #[cfg(windows)]
+    pub(crate) fn from_published_photo(output: crate::storage::OwnedOutput) -> io::Result<Self> {
+        let mut file = open_published_output(&output)?;
+        photo_format(&mut file)?;
+        Self::from_published(output, file)
+    }
+    #[cfg(windows)]
+    pub(crate) fn from_published_audio(output: crate::storage::OwnedOutput) -> io::Result<Self> {
+        let file = open_published_output(&output)?;
+        Self::from_published(output, file)
+    }
+    #[cfg(windows)]
+    fn from_published(output: crate::storage::OwnedOutput, file: File) -> io::Result<Self> {
+        Ok(Self {
+            path: output.path.clone(),
+            bytes: output.bytes,
+            modified: file.metadata()?.modified()?,
+            source: InputSource::Published(output),
+        })
+    }
     pub fn warning_key(&self) -> Option<&'static str> {
         matches!(self.source, InputSource::Held(_)).then_some("local_input_held")
     }
@@ -149,6 +171,12 @@ impl SelectedInput {
                     modified: self.modified,
                 });
             }
+            #[cfg(windows)]
+            InputSource::Published(output) => {
+                return open_published_output(output)
+                    .map(LockedInput::Tracked)
+                    .map_err(|_| io::Error::other("local_input_changed"));
+            }
             InputSource::Tracked(identity) => identity,
         };
         let file = read_locked(&self.path)?;
@@ -161,6 +189,19 @@ impl SelectedInput {
         }
         Ok(LockedInput::Tracked(file))
     }
+}
+
+#[cfg(windows)]
+fn open_published_output(output: &crate::storage::OwnedOutput) -> io::Result<File> {
+    let unavailable = || io::Error::other("history_output_unavailable");
+    let parent = output.path.parent().ok_or_else(unavailable)?;
+    let _directory = crate::storage::lock_directory(parent).map_err(|_| unavailable())?;
+    let mut file = output
+        .open_strong_match()
+        .map_err(|_| unavailable())?
+        .ok_or_else(unavailable)?;
+    file.rewind()?;
+    Ok(file)
 }
 fn local_input_arguments(input: &str) -> Vec<String> {
     [
@@ -225,7 +266,7 @@ struct SlideshowSnapshot {
     audio: String,
     title: String,
 }
-const SLIDESHOW_MAX_INPUT_BYTES: u64 = 256 * 1024 * 1024;
+pub(crate) const SLIDESHOW_MAX_INPUT_BYTES: u64 = 256 * 1024 * 1024;
 
 pub(crate) fn validate_slideshow_request(
     photo_count: usize,
@@ -248,8 +289,12 @@ fn snapshot_path(path: &Path) -> io::Result<String> {
 }
 
 fn photo_extension(path: &Path) -> io::Result<&'static str> {
+    photo_format(File::open(path)?)
+}
+
+fn photo_format(mut input: impl Read) -> io::Result<&'static str> {
     let mut header = [0; 12];
-    File::open(path)?
+    input
         .read_exact(&mut header)
         .map_err(|_| io::Error::other("slideshow_invalid_photo"))?;
     if header.starts_with(b"\x89PNG\r\n\x1a\n") {
@@ -267,7 +312,11 @@ fn photo_extension(path: &Path) -> io::Result<&'static str> {
     Err(io::Error::other("slideshow_invalid_photo"))
 }
 
-async fn photo_dimensions(ffprobe: &Path, photo: &str, work: &Path) -> io::Result<(u32, u32)> {
+pub(crate) async fn photo_dimensions(
+    ffprobe: &Path,
+    photo: &str,
+    work: &Path,
+) -> io::Result<(u32, u32)> {
     let mut args = vec![
         "-v".into(),
         "error".into(),
@@ -473,30 +522,26 @@ impl ConversionService {
         ensure_space(&self.0.work, bytes)?;
         ensure_space(&self.0.destination, 0)?;
         let title = photos[0].title();
-        let photographs = photos
-            .iter()
-            .map(|photo| Ok((photo.lock()?, photo.bytes)))
-            .collect::<io::Result<Vec<_>>>()?;
-        let mut audio_input = audio.lock()?;
-        let audio_bytes = audio.bytes;
+        let photographs = photos.to_vec();
+        let audio = audio.clone();
         let directory = self.0.scratch.create()?;
         tokio::task::spawn_blocking(move || {
             let mut photos = Vec::with_capacity(photographs.len());
-            for (index, (mut photo, bytes)) in photographs.into_iter().enumerate() {
+            for (index, photo) in photographs.into_iter().enumerate() {
                 let path = directory.path().join(format!("photo-{index}.media"));
-                photo.copy_to_file(&path, bytes)?;
+                photo.lock()?.copy_to_file(&path, photo.bytes)?;
                 let extension = photo_extension(&path)?;
                 let image = path.with_extension(extension);
                 std::fs::rename(path, &image)?;
                 photos.push(snapshot_path(&image)?);
             }
-            let audio = directory.path().join("audio.media");
-            audio_input.copy_to_file(&audio, audio_bytes)?;
+            let audio_path = directory.path().join("audio.media");
+            audio.lock()?.copy_to_file(&audio_path, audio.bytes)?;
             Ok(SlideshowSnapshot {
                 directory,
                 _permit: permit,
                 photos,
-                audio: snapshot_path(&audio)?,
+                audio: snapshot_path(&audio_path)?,
                 title,
             })
         })

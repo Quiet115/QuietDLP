@@ -29,7 +29,7 @@ fn host_allowed(url: &reqwest::Url, hosts: &[&str]) -> bool {
         || (url.port_or_known_default() == Some(443)
             && url.host_str().is_some_and(|host| hosts.contains(&host)))
 }
-fn tls_config() -> io::Result<rustls::ClientConfig> {
+pub(crate) fn tls_config() -> io::Result<rustls::ClientConfig> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let verifier = rustls_platform_verifier::Verifier::new(provider.clone())
         .map_err(|_| error("transport_tls_unavailable"))?;

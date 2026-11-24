@@ -21,7 +21,33 @@ impl ManagedProcess {
         cwd: &Path,
         lines: mpsc::Sender<String>,
     ) -> io::Result<Self> {
-        Self::spawn_mode(exe, args, cwd, lines.clone(), lines, false)
+        Self::spawn_mode(Command::new(exe), args, cwd, lines.clone(), lines, false)
+    }
+
+    pub(crate) fn spawn_download(
+        exe: &Path,
+        args: &[String],
+        cwd: &Path,
+        lines: mpsc::Sender<String>,
+        from_phone: bool,
+    ) -> io::Result<Self> {
+        if !from_phone {
+            return Self::spawn(exe, args, cwd, lines);
+        }
+        let mut command = Command::new(exe);
+        // The explicit route is selected by the queue. Helpers must not inherit
+        // an unrelated proxy or bypass list from the parent process.
+        for name in [
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "ALL_PROXY",
+            "NO_PROXY",
+            "FTP_PROXY",
+            "SOCKS_PROXY",
+        ] {
+            command.env_remove(name);
+        }
+        Self::spawn_mode(command, args, cwd, lines.clone(), lines, false)
     }
     /// Metadata may be one large JSON record. The caller must drain both channels
     /// concurrently with wait. Budgets: stdout 8 MiB total, stderr 512 KiB total.
@@ -32,17 +58,16 @@ impl ManagedProcess {
         lines: mpsc::Sender<String>,
         diagnostics: mpsc::Sender<String>,
     ) -> io::Result<Self> {
-        Self::spawn_mode(exe, args, cwd, lines, diagnostics, true)
+        Self::spawn_mode(Command::new(exe), args, cwd, lines, diagnostics, true)
     }
     fn spawn_mode(
-        exe: &Path,
+        mut command: Command,
         args: &[String],
         cwd: &Path,
         lines: mpsc::Sender<String>,
         diagnostics: mpsc::Sender<String>,
         metadata: bool,
     ) -> io::Result<Self> {
-        let mut command = Command::new(exe);
         let cwd = cwd.canonicalize()?;
         let temporary = cwd.join(".engine-temp");
         std::fs::create_dir_all(&temporary)?;
@@ -60,11 +85,25 @@ impl ManagedProcess {
             return Err(io::Error::other("probe_cleanup_failed"));
         }
         let temporary = pool.create()?;
+        #[cfg(windows)]
+        {
+            use std::borrow::Cow;
+
+            let cwd = engine_launch_path(&cwd)?;
+            let temp =
+                engine_launch_path(temporary.path()).unwrap_or(Cow::Borrowed(temporary.path()));
+            command
+                .current_dir(cwd.as_ref())
+                .env("TEMP", temp.as_ref())
+                .env("TMP", temp.as_ref());
+        }
+        #[cfg(not(windows))]
         command
-            .args(args)
             .current_dir(&cwd)
             .env("TEMP", temporary.path())
-            .env("TMP", temporary.path())
+            .env("TMP", temporary.path());
+        command
+            .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -154,6 +193,38 @@ impl ManagedProcess {
         self.child.wait().await?;
         self.clean_temporary()
     }
+}
+
+#[cfg(windows)]
+fn engine_launch_path(path: &Path) -> io::Result<std::borrow::Cow<'_, Path>> {
+    use std::{
+        borrow::Cow,
+        ffi::OsString,
+        os::windows::ffi::{OsStrExt, OsStringExt},
+        path::PathBuf,
+    };
+    use windows::{Win32::Storage::FileSystem::GetShortPathNameW, core::PCWSTR};
+
+    const MAX_PATH: usize = 260;
+    if path.as_os_str().encode_wide().count() < MAX_PATH {
+        return Ok(Cow::Borrowed(path));
+    }
+    let source = path
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect::<Vec<_>>();
+    let mut buffer = [0; MAX_PATH];
+    let length = unsafe { GetShortPathNameW(PCWSTR(source.as_ptr()), Some(&mut buffer)) } as usize;
+    let unavailable = || io::Error::other("engine_work_path_too_long");
+    if length == 0 || length >= buffer.len() {
+        return Err(unavailable());
+    }
+    let shorter = PathBuf::from(OsString::from_wide(&buffer[..length]));
+    if shorter.canonicalize().ok().as_deref() != Some(path) {
+        return Err(unavailable());
+    }
+    Ok(Cow::Owned(shorter))
 }
 impl Drop for ManagedProcess {
     fn drop(&mut self) {

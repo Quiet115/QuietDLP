@@ -7,10 +7,26 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+#[cfg(windows)]
+mod siblings;
+#[cfg(windows)]
+pub(crate) use siblings::{
+    MAX_CHAPTERS, chapter_name, publish_with_chapters, publish_with_subtitles,
+};
+
 static TEMP_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Publish a portable settings-only profile at the exact native save selection.
 pub fn write_new_profile(path: &Path, settings: &qdlp_core::settings::Settings) -> io::Result<()> {
+    write_new_profile_with_records(path, settings, &[], &[])
+}
+
+pub fn write_new_profile_with_records(
+    path: &Path,
+    settings: &qdlp_core::settings::Settings,
+    history: &[qdlp_core::history::HistoryItem],
+    follows: &[qdlp_core::follow::FollowedPage],
+) -> io::Result<()> {
     use qdlp_core::profile::{Profile, ProfileError};
     if !path.is_absolute()
         || !path
@@ -23,23 +39,20 @@ pub fn write_new_profile(path: &Path, settings: &qdlp_core::settings::Settings) 
             "profile_export_name",
         ));
     }
-    let profile = Profile::encode(settings.values(), Vec::new(), Vec::new()).map_err(|error| {
-        io::Error::other(match error {
-            ProfileError::TooLarge => "profile_export_too_large",
-            _ => "profile_export_failed",
-        })
-    })?;
+    let profile =
+        Profile::encode_records(settings.values(), history, follows).map_err(|error| {
+            io::Error::other(match error {
+                ProfileError::TooLarge => "profile_export_too_large",
+                _ => "profile_export_failed",
+            })
+        })?;
     let parent = path
         .parent()
         .ok_or(io::ErrorKind::InvalidInput)?
         .canonicalize()?;
     let _directory = lock_directory(&parent)?;
     let destination = parent.join(path.file_name().ok_or(io::ErrorKind::InvalidInput)?);
-    let staging = temporary(&parent, "quietdlp-profile");
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&staging)?;
+    let (staging, mut file) = create_temporary_file(&parent, "quietdlp-profile")?;
     let write_result = file
         .write_all(profile.as_bytes())
         .and_then(|()| file.sync_all());
@@ -58,6 +71,22 @@ pub(crate) fn temporary(root: &Path, name: &str) -> PathBuf {
         TEMP_ID.fetch_add(1, Ordering::Relaxed)
     ))
 }
+
+fn create_temporary_file(root: &Path, name: &str) -> io::Result<(PathBuf, File)> {
+    for _ in 0..1000 {
+        let path = temporary(root, name);
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "temporary file names exhausted",
+    ))
+}
+
 fn replace(from: &Path, to: &Path) -> io::Result<()> {
     #[cfg(windows)]
     {
@@ -118,7 +147,7 @@ impl AtomicStore {
         if file.metadata()?.len() > 32_000_000 {
             return Err(io::Error::other("store is too large"));
         }
-        let envelope: serde_json::Value =
+        let mut envelope: serde_json::Value =
             serde_json::from_reader(BufReader::new(file)).map_err(io::Error::other)?;
         let version = envelope["version"]
             .as_u64()
@@ -129,7 +158,7 @@ impl AtomicStore {
                 "unsupported store version",
             ));
         }
-        serde_json::from_value(envelope["value"].clone()).map_err(io::Error::other)
+        serde_json::from_value(envelope["value"].take()).map_err(io::Error::other)
     }
     pub fn load<T: DeserializeOwned>(&self) -> io::Result<Option<Loaded<T>>> {
         match self.read(&self.path("json")) {
@@ -163,19 +192,30 @@ impl AtomicStore {
         value: &T,
         before_commit: impl FnOnce() -> io::Result<()>,
     ) -> io::Result<()> {
+        self.save_inner(value, before_commit, false)
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn save_without_stale_backup<T: Serialize + DeserializeOwned>(
+        &self,
+        value: &T,
+    ) -> io::Result<()> {
+        self.save_inner(value, || Ok(()), true)
+    }
+
+    fn save_inner<T: Serialize + DeserializeOwned>(
+        &self,
+        value: &T,
+        before_commit: impl FnOnce() -> io::Result<()>,
+        replace_backup: bool,
+    ) -> io::Result<()> {
         let bytes = serde_json::to_vec(&serde_json::json!({"version":1,"value":value}))
             .map_err(io::Error::other)?;
         if bytes.len() > 32_000_000 {
             return Err(io::Error::other("store is too large"));
         }
-        let next = temporary(&self.root, &self.name);
-        let mut created = false;
+        let (next, mut file) = create_temporary_file(&self.root, &self.name)?;
         let result = (|| {
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&next)?;
-            created = true;
             file.write_all(&bytes)?;
             file.sync_all()?;
             drop(file);
@@ -190,15 +230,15 @@ impl AtomicStore {
                     return Err(io::Error::new(error.kind(), "unsupported store version"));
                 }
                 if current.is_ok() {
-                    let backup = temporary(&self.root, "backup");
-                    copy_new(&primary, &backup)?;
+                    let backup_source = if replace_backup { &next } else { &primary };
+                    let backup = copy_temporary_backup(backup_source, &self.root)?;
                     replace(&backup, &self.path("bak"))?;
                 }
             }
             before_commit()?;
             replace(&next, &primary)
         })();
-        if created && next.exists() {
+        if next.exists() {
             let _ = fs::remove_file(&next);
         }
         result
@@ -347,6 +387,40 @@ pub(crate) fn handle_identity(file: &File) -> io::Result<Option<FileIdentity>> {
 pub struct Publication {
     pub output: OwnedOutput,
     pub staging: PathBuf,
+    #[cfg(windows)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) siblings: Option<siblings::Siblings>,
+}
+
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+pub(crate) struct ChapterOutputs {
+    pub(crate) folder: FileIdentity,
+    pub(crate) additional: Vec<OwnedOutput>,
+}
+
+impl Publication {
+    pub(crate) fn chapters(&self) -> Option<ChapterOutputs> {
+        #[cfg(windows)]
+        {
+            let siblings = self.siblings.as_ref()?;
+            Some(ChapterOutputs {
+                folder: siblings.chapter_folder()?,
+                additional: siblings.outputs().cloned().collect(),
+            })
+        }
+        #[cfg(not(windows))]
+        None
+    }
+    pub(crate) fn is_set(&self) -> bool {
+        #[cfg(windows)]
+        {
+            self.siblings.is_some()
+        }
+        #[cfg(not(windows))]
+        {
+            false
+        }
+    }
 }
 pub fn hash_file(path: &Path) -> io::Result<(String, u64)> {
     hash_reader(verification_file(path)?)
@@ -384,16 +458,24 @@ pub(crate) fn lock_directory(path: &Path) -> io::Result<File> {
     Ok(file)
 }
 pub(crate) fn verification_file(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    open_verification_file(path, options, 1)
+}
+
+fn open_verification_file(path: &Path, options: OpenOptions, share_mode: u32) -> io::Result<File> {
     if fs::symlink_metadata(path)?.file_type().is_symlink() {
         return Err(io::Error::other("output is a link"));
     }
-    let mut options = OpenOptions::new();
-    options.read(true);
     #[cfg(windows)]
-    {
+    let options = {
         use std::os::windows::fs::OpenOptionsExt;
-        options.share_mode(1).custom_flags(0x00200000);
-    }
+        let mut options = options;
+        options.share_mode(share_mode).custom_flags(0x00200000);
+        options
+    };
+    #[cfg(not(windows))]
+    let _ = share_mode;
     let file = options.open(path)?;
     if !file.metadata()?.is_file() {
         return Err(io::Error::other("output is not a regular file"));
@@ -445,11 +527,28 @@ impl OwnedOutput {
     }
     /// Keep the verified file open so Windows denies replacement while the caller uses it.
     pub(crate) fn open_strong_match(&self) -> io::Result<Option<File>> {
+        self.open_match_with(verification_file)
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn open_recycle_match(&self) -> io::Result<Option<File>> {
+        use windows::Win32::Storage::FileSystem::{FILE_SHARE_DELETE, FILE_SHARE_READ};
+        self.open_match_with(|path| {
+            let mut options = OpenOptions::new();
+            options.read(true);
+            open_verification_file(path, options, (FILE_SHARE_READ | FILE_SHARE_DELETE).0)
+        })
+    }
+
+    fn open_match_with(
+        &self,
+        open: impl FnOnce(&Path) -> io::Result<File>,
+    ) -> io::Result<Option<File>> {
         let Some(recorded) = self.identity else {
             return Ok(None);
         };
         let verify = || -> io::Result<Option<File>> {
-            let file = verification_file(&self.path)?;
+            let file = open(&self.path)?;
             if !handle_identity(&file)?.is_some_and(|current| recorded.same_file(&current)) {
                 return Ok(None);
             }
@@ -482,6 +581,22 @@ pub(crate) fn publish_recorded_with_source(
     name: &str,
     mut before_move: impl FnMut(&Publication, Option<FileIdentity>) -> io::Result<()>,
 ) -> io::Result<OwnedOutput> {
+    if !fs::symlink_metadata(source)?.file_type().is_file() {
+        return Err(io::Error::other("source is not a regular file"));
+    }
+    let input = verification_file(source)?;
+    let source_identity = handle_identity(&input)?;
+    publish_reader_recorded(input, destination, name, |publication| {
+        before_move(publication, source_identity)
+    })
+}
+
+pub(crate) fn publish_reader_recorded(
+    mut input: impl Read,
+    destination: &Path,
+    name: &str,
+    mut before_move: impl FnMut(&Publication) -> io::Result<()>,
+) -> io::Result<OwnedOutput> {
     fs::create_dir_all(destination)?;
     if fs::symlink_metadata(destination)?.file_type().is_symlink() {
         return Err(io::Error::other("destination is a link"));
@@ -494,12 +609,7 @@ pub(crate) fn publish_recorded_with_source(
         .and_then(|s| s.to_str())
         .unwrap_or("untitled");
     let extension = original.extension().and_then(|s| s.to_str()).unwrap_or("");
-    if !fs::symlink_metadata(source)?.file_type().is_file() {
-        return Err(io::Error::other("source is not a regular file"));
-    }
     let staging = temporary(&destination, "publish");
-    let mut input = verification_file(source)?;
-    let source_identity = handle_identity(&input)?;
     let (hash, size, identity) = copy_new_hashed(&mut input, &staging)?;
     for index in 1..=1000 {
         let candidate = destination.join(if index == 1 {
@@ -516,13 +626,12 @@ pub(crate) fn publish_recorded_with_source(
             identity,
             created_by_app: true,
         };
-        if let Err(error) = before_move(
-            &Publication {
-                output: output.clone(),
-                staging: staging.clone(),
-            },
-            source_identity,
-        ) {
+        if let Err(error) = before_move(&Publication {
+            output: output.clone(),
+            staging: staging.clone(),
+            #[cfg(windows)]
+            siblings: None,
+        }) {
             let _ = fs::remove_file(&staging);
             return Err(error);
         }
@@ -553,6 +662,12 @@ pub fn recover_publication(
     destination: &Path,
 ) -> io::Result<Option<OwnedOutput>> {
     let root = destination.canonicalize()?;
+    let _directory = lock_directory(&root)?;
+    #[cfg(windows)]
+    if let Some(siblings) = &publication.siblings {
+        siblings.recover(publication, &root)?;
+        return Ok(Some(publication.output.clone()));
+    }
     for path in [&publication.staging, &publication.output.path] {
         if path
             .parent()
@@ -574,18 +689,50 @@ pub fn recover_publication(
     if publication.output.strong_matches()? {
         return Ok(Some(publication.output.clone()));
     }
-    let staged = OwnedOutput {
-        path: publication.staging.clone(),
-        ..publication.output.clone()
-    };
-    if staged.strong_matches()? {
-        fs::remove_file(staged.path)?;
+    #[cfg(windows)]
+    {
+        let staged = OwnedOutput {
+            path: publication.staging.clone(),
+            ..publication.output.clone()
+        };
+        remove_staged_publication(&staged)?;
     }
     Ok(None)
 }
 
+#[cfg(windows)]
+fn remove_staged_publication(staged: &OwnedOutput) -> io::Result<()> {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    use windows::Win32::{
+        Foundation::{GENERIC_READ, HANDLE},
+        Storage::FileSystem::{
+            DELETE, FILE_DISPOSITION_INFO, FileDispositionInfo, SetFileInformationByHandle,
+        },
+    };
+
+    let Some(file) = staged.open_match_with(|path| {
+        let mut options = OpenOptions::new();
+        options.access_mode(GENERIC_READ.0 | DELETE.0);
+        open_verification_file(path, options, 1)
+    })?
+    else {
+        return Ok(());
+    };
+    // Keep the handle that proved ownership through the removal request.
+    let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+    unsafe {
+        SetFileInformationByHandle(
+            HANDLE(file.as_raw_handle()),
+            FileDispositionInfo,
+            (&raw const disposition).cast(),
+            std::mem::size_of_val(&disposition) as u32,
+        )
+    }
+    .map_err(io::Error::other)
+}
+
 fn copy_new_hashed(
-    input: &mut File,
+    input: &mut impl Read,
     destination: &Path,
 ) -> io::Result<(String, u64, Option<FileIdentity>)> {
     let mut options = OpenOptions::new();
@@ -622,18 +769,15 @@ fn copy_new_hashed(
     }
     result
 }
-fn copy_new(source: &Path, destination: &Path) -> io::Result<()> {
+fn copy_temporary_backup(source: &Path, root: &Path) -> io::Result<PathBuf> {
     let mut input = File::open(source)?;
-    let mut output = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(destination)?;
+    let (destination, mut output) = create_temporary_file(root, "backup")?;
     let result = io::copy(&mut input, &mut output).and_then(|_| output.sync_all());
     drop(output);
     if result.is_err() {
-        let _ = fs::remove_file(destination);
+        let _ = fs::remove_file(&destination);
     }
-    result
+    result.map(|()| destination)
 }
 
 pub(crate) fn move_new(from: &Path, to: &Path) -> io::Result<()> {
@@ -669,6 +813,78 @@ pub(crate) fn move_new(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saving_a_store_recovers_from_occupied_staging_names() {
+        // Use a fresh copy of this test executable to control the sequence of
+        // allocated names without changing it under other tests.
+        const CHILD: &str = "QDLP_TEST_STORE_STAGING_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let run = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "storage::tests::saving_a_store_recovers_from_occupied_staging_names",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            assert!(
+                run.status.success(),
+                "{}",
+                String::from_utf8_lossy(&run.stdout)
+            );
+            return;
+        }
+        let parent = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
+        fs::create_dir_all(&parent).unwrap();
+        let root = loop {
+            let root = temporary(&parent, "store-name-collision");
+            match fs::create_dir(&root) {
+                Ok(()) => break root,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("{error}"),
+            }
+        };
+        let store = AtomicStore::new(&root, "settings").unwrap();
+        let first = TEMP_ID.load(Ordering::Relaxed);
+        let neighbor = |name: &str, sequence: u64| {
+            root.join(format!(".{name}-{}-{sequence}.new", std::process::id()))
+        };
+        let occupied_primary = neighbor("settings", first);
+        fs::write(&occupied_primary, b"existing staging file").unwrap();
+        store.save(&vec![1_u8]).unwrap();
+        assert_eq!(
+            fs::read(&occupied_primary).unwrap(),
+            b"existing staging file"
+        );
+
+        let occupied_backup = neighbor("backup", TEMP_ID.load(Ordering::Relaxed) + 1);
+        fs::write(&occupied_backup, b"existing backup staging file").unwrap();
+        store.save(&vec![2_u8]).unwrap();
+        assert_eq!(store.load::<Vec<u8>>().unwrap().unwrap().value, [2]);
+        assert_eq!(
+            fs::read(&occupied_backup).unwrap(),
+            b"existing backup staging file"
+        );
+
+        fs::write(root.join("settings.json"), b"damaged primary fixture").unwrap();
+        let backup = store.load::<Vec<u8>>().unwrap().unwrap();
+        assert!(backup.recovered);
+        assert_eq!(backup.value, [1]);
+
+        let occupied_profile = neighbor("quietdlp-profile", TEMP_ID.load(Ordering::Relaxed));
+        fs::write(&occupied_profile, b"existing profile staging file").unwrap();
+        let profile_path = root.join("profile.json");
+        write_new_profile(&profile_path, &qdlp_core::settings::Settings::default()).unwrap();
+        assert!(
+            qdlp_core::profile::Profile::check(&fs::read_to_string(profile_path).unwrap()).is_ok()
+        );
+        assert_eq!(
+            fs::read(&occupied_profile).unwrap(),
+            b"existing profile staging file"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn a_verified_open_output_cannot_be_changed_or_replaced_until_released() {

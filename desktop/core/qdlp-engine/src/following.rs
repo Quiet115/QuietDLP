@@ -32,6 +32,7 @@ pub(crate) fn probe_failure_key(error: &io::Error) -> &'static str {
         "probe_cleanup_failed",
         "engine_missing",
         "engine_output_too_large",
+        "engine_work_path_too_long",
         "engine_output_invalid_utf8",
         "invalid_proxy",
         "probe_busy",
@@ -49,12 +50,15 @@ pub(crate) fn probe_failure_key(error: &io::Error) -> &'static str {
 struct Record {
     page: FollowedPage,
     seen: BTreeSet<String>,
+    needs_baseline: bool,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireRecord {
     page: serde_json::Value,
     seen: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    needs_baseline: bool,
 }
 impl Record {
     fn validate(&self) -> io::Result<()> {
@@ -66,6 +70,8 @@ impl Record {
             || page.last_check < 0
             || page.counter < 0
             || self.seen.iter().any(|url| !valid_link(url))
+            || (self.needs_baseline
+                && (!self.seen.is_empty() || !page.pending.is_empty() || page.counter != 0))
         {
             return Err(invalid());
         }
@@ -92,6 +98,7 @@ impl Record {
             page: self.page.clone(),
             seen_count: self.seen.len(),
             overflow: self.page.pending_overflow(),
+            needs_baseline: self.needs_baseline,
         }
     }
 }
@@ -105,6 +112,7 @@ impl Serialize for Record {
         WireRecord {
             page: pages.remove(0),
             seen: self.seen.clone(),
+            needs_baseline: self.needs_baseline,
         }
         .serialize(serializer)
     }
@@ -122,6 +130,7 @@ impl<'de> Deserialize<'de> for Record {
         let record = Record {
             page: pages.remove(0),
             seen: wire.seen,
+            needs_baseline: wire.needs_baseline,
         };
         record.validate().map_err(serde::de::Error::custom)?;
         let canonical: Vec<serde_json::Value> = serde_json::from_str(
@@ -189,6 +198,7 @@ pub struct FollowSnapshot {
     pub page: FollowedPage,
     pub seen_count: usize,
     pub overflow: bool,
+    pub needs_baseline: bool,
 }
 #[derive(Debug)]
 pub struct FollowDelivery {
@@ -212,6 +222,52 @@ pub struct FollowStore {
     handoff: Mutex<()>,
 }
 impl FollowStore {
+    pub fn merge_profile_pages(&self, pages: &[FollowedPage]) -> io::Result<usize> {
+        use sha2::{Digest, Sha256};
+        let mut current = self
+            .book
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?;
+        let mut next = current.clone();
+        let mut urls: BTreeSet<_> = current
+            .records
+            .iter()
+            .map(|record| record.page.url.clone())
+            .collect();
+        let first_count = next.records.len();
+        for page in pages {
+            if !urls.insert(page.url.clone()) {
+                continue;
+            }
+            let mut page = page.clone();
+            let hash = format!("{:x}", Sha256::digest(page.url.as_bytes()));
+            page.id = format!("import-{}", &hash[..56]);
+            if next.retired.contains(&page.id) {
+                continue;
+            }
+            // An imported description does not authorize a background probe or a download.
+            page.auto = false;
+            page.last_check = 0;
+            page.last_error = None;
+            page.counter = 0;
+            page.pending.clear();
+            next.records.push(Record {
+                page,
+                seen: BTreeSet::new(),
+                needs_baseline: true,
+            });
+        }
+        let added = next.records.len() - first_count;
+        if added != 0 {
+            next.validate()?;
+            self.store.save(&next)?;
+            *current = next;
+            self.changed
+                .send_modify(|sequence| *sequence = sequence.wrapping_add(1));
+        }
+        Ok(added)
+    }
+
     pub fn open(root: &Path) -> io::Result<Self> {
         let store = AtomicStore::new(root, "follows")?;
         let loaded = store.load::<Book>()?;
@@ -238,6 +294,23 @@ impl FollowStore {
             .records
             .iter()
             .map(Record::snapshot)
+            .collect())
+    }
+
+    /// Build an owned view without copying pending entries. The callback runs
+    /// under the store lock and must only read the supplied page.
+    pub fn project_pages<T>(
+        &self,
+        mut project: impl FnMut(&FollowedPage, bool) -> T,
+    ) -> io::Result<Vec<T>> {
+        let book = self
+            .book
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?;
+        Ok(book
+            .records
+            .iter()
+            .map(|record| project(&record.page, record.needs_baseline))
             .collect())
     }
 
@@ -302,6 +375,7 @@ impl FollowStore {
         let record = Record {
             page,
             seen: baseline.iter().cloned().collect(),
+            needs_baseline: false,
         };
         record.validate()?;
         self.change(|book| {
@@ -354,6 +428,13 @@ impl FollowStore {
         }
         self.change(|book| {
             let record = book.record_mut(id)?;
+            record.page.last_check = record.page.last_check.max(checked_at);
+            record.page.last_error = None;
+            if record.needs_baseline {
+                record.seen = listed.iter().map(|entry| entry.url.clone()).collect();
+                record.needs_baseline = false;
+                return Ok(record.snapshot());
+            }
             let mut known = record.seen.clone();
             known.extend(record.page.pending.iter().map(|e| e.url.clone()));
             let mut fresh = Vec::new();
@@ -364,8 +445,6 @@ impl FollowStore {
             }
             fresh.append(&mut record.page.pending);
             record.page.pending = fresh;
-            record.page.last_check = record.page.last_check.max(checked_at);
-            record.page.last_error = None;
             Ok(record.snapshot())
         })
     }
@@ -459,6 +538,7 @@ impl FollowStore {
         let record = Record {
             page,
             seen: list.entries.into_iter().map(|entry| entry.url).collect(),
+            needs_baseline: false,
         };
         record.validate()?;
         self.change(|book| {

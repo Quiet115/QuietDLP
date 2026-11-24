@@ -81,6 +81,253 @@ async fn duplicate_warning_includes_queued_downloads_without_files_and_follows_e
     );
     queue.shutdown().await;
 }
+#[cfg(windows)]
+#[tokio::test]
+async fn separate_subtitles_share_the_video_collision_suffix_and_survive_reopening() {
+    use qdlp_core::options::{DownloadOptions, SubtitleChoice};
+
+    let root = root();
+    let outputs = root.join("outputs");
+    let open = || {
+        Queue::open(
+            root.join("state"),
+            outputs.clone(),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    fs::write(outputs.join("Synthetic.en.srt"), b"unrelated caption").unwrap();
+    let mut events = queue.subscribe();
+    let id = queue
+        .enqueue_configured(
+            "https://fixture.invalid/subtitle-selection/11",
+            Quality::default(),
+            None,
+            DownloadOptions {
+                subtitles: Some(SubtitleChoice {
+                    codes: vec!["es".into(), "en".into()],
+                    mode: "file".into(),
+                    include_auto: false,
+                }),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !queue
+            .items()
+            .iter()
+            .any(|item| item.id == id && matches!(item.state, State::Done | State::Failed))
+        {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    let row = &queue.items()[0];
+    assert_eq!(row.state, State::Done, "{:?}", row.message);
+    assert_eq!(
+        fs::read(outputs.join("Synthetic (2).mp4")).unwrap(),
+        b"subtitle fixture"
+    );
+    assert_eq!(
+        fs::read(outputs.join("Synthetic (2).es.srt")).unwrap(),
+        b"Spanish fixture"
+    );
+    assert_eq!(
+        fs::read(outputs.join("Synthetic (2).en.srt")).unwrap(),
+        b"English fixture"
+    );
+    assert_eq!(
+        fs::read(outputs.join("Synthetic.en.srt")).unwrap(),
+        b"unrelated caption"
+    );
+    assert_eq!(fs::read_dir(&outputs).unwrap().count(), 4);
+    let work = root.join("state").join("work").join(&id);
+    for name in ["Synthetic.mp4", "Synthetic.en.srt", "Synthetic.es.srt"] {
+        assert!(!work.join(name).exists(), "private copy: {name}");
+    }
+    drop(queue);
+    let reopened = open();
+    assert_eq!(reopened.items()[0].state, State::Done);
+    assert!(!reopened.items()[0].subtitles_missing);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "needs the pinned engines and a local synthetic media server"]
+async fn pinned_engine_saves_numbered_chapters_and_keeps_the_video_when_none_exist() {
+    use qdlp_core::options::DownloadOptions;
+
+    let url = std::env::var("QDLP_CHAPTER_TEST_URL").expect("synthetic server address");
+    assert!(url.starts_with("http://127.0.0.1:") && url.ends_with("/chapters.html"));
+    let root = root();
+    let output = root.join("outputs");
+    let engine = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../app/src-tauri/resources/engines/yt-dlp.exe")
+        .canonicalize()
+        .unwrap();
+    let open = || Queue::open(root.join("state"), output.clone(), engine.clone(), 1).unwrap();
+    let queue = open();
+    let reserved = output.join("Clip - 03 Completo [chapters]");
+    fs::create_dir(&reserved).unwrap();
+    fs::write(reserved.join("existing.mp4"), b"unrelated fixture").unwrap();
+    let mut events = queue.subscribe();
+    let mut ids = Vec::new();
+    for address in [
+        url.clone(),
+        url.replace("/chapters.html", "/whole.html"),
+        url.replace("/chapters.html", "/one.html"),
+    ] {
+        let id = queue
+            .enqueue_configured(
+                &address,
+                Quality::default(),
+                None,
+                DownloadOptions {
+                    split_chapters: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(45), async {
+            loop {
+                let event = events.recv().await.unwrap();
+                if event.item.id == id && matches!(event.item.state, State::Done | State::Failed) {
+                    assert_eq!(event.item.state, State::Done, "{:?}", event.item.message);
+                    break;
+                }
+            }
+        })
+        .await
+        .unwrap();
+        ids.push(id);
+    }
+    queue.shutdown().await;
+    drop(queue);
+    let queue = open();
+    let visible = queue.snapshot().for_ui();
+    let split = visible.items.iter().find(|row| row.id == ids[0]).unwrap();
+    assert_eq!(split.title, "Clip - 03 Completo [chapters] (2)");
+    assert_eq!(split.chapter_files, ["001 Inicio.mp4", "002 Final.mp4"]);
+    assert!(split.output.is_none());
+    assert!(queue.verified_output_path(&ids[0]).is_err());
+    let backup = queue.profile_history().unwrap();
+    let saved = backup.iter().find(|row| row.id == ids[0]).unwrap();
+    assert_eq!(saved.details.chapters, "split");
+    assert!(saved.saved_uris.is_empty());
+    assert!(
+        !root
+            .join("state/work")
+            .join(&ids[0])
+            .join("Clip - 03 Completo [chapters].mp4")
+            .exists()
+    );
+    let folder = output.join(&split.title);
+    for leaf in &split.chapter_files {
+        assert!(fs::metadata(folder.join(leaf)).unwrap().len() > 0);
+    }
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+    for id in &ids[1..] {
+        let whole = visible.items.iter().find(|row| &row.id == id).unwrap();
+        assert!(whole.chapter_files.is_empty());
+        assert!(whole.output.is_some());
+        assert_eq!(whole.message.as_deref(), Some("chapters_unavailable"));
+    }
+    assert_eq!(
+        fs::read(reserved.join("existing.mp4")).unwrap(),
+        b"unrelated fixture"
+    );
+    println!("Chapter fixture: {}", root.display());
+    queue.shutdown().await;
+}
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "needs the pinned engines and a local synthetic media server"]
+async fn pinned_engine_downloads_a_video_and_separate_srt_files() {
+    use qdlp_core::options::{DownloadOptions, SubtitleChoice};
+
+    let url = std::env::var("QUIETDLP_SRT_TEST_URL").expect("synthetic server address");
+    assert!(url.starts_with("http://127.0.0.1:") && url.ends_with("/first.html"));
+    let root = root();
+    let output = root.join("outputs");
+    let engine = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../app/src-tauri/resources/engines/yt-dlp.exe")
+        .canonicalize()
+        .unwrap();
+    let open = || Queue::open(root.join("state"), output.clone(), engine.clone(), 1).unwrap();
+    let queue = open();
+    fs::write(
+        output.join("Prueba SRT [first-1].en.srt"),
+        b"existing fixture",
+    )
+    .unwrap();
+    let mut events = queue.subscribe();
+    let id = queue
+        .enqueue_configured(
+            &url,
+            Quality::default(),
+            None,
+            DownloadOptions {
+                filename: Some("Prueba SRT".into()),
+                subtitles: Some(SubtitleChoice {
+                    codes: vec!["es".into(), "en".into()],
+                    mode: "file".into(),
+                    include_auto: false,
+                }),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(40), async {
+        while !queue
+            .items()
+            .iter()
+            .any(|row| row.id == id && matches!(row.state, State::Done | State::Failed))
+        {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    drop(queue);
+
+    let queue = open();
+    let row = &queue.items()[0];
+    assert_eq!(row.state, State::Done, "{:?}", row.message);
+    assert!(!row.subtitles_missing);
+    let video = row.output.as_ref().unwrap();
+    assert_eq!(
+        video.path.file_name().unwrap(),
+        "Prueba SRT [first-1] (2).mp4"
+    );
+    assert_eq!(
+        video.sha256,
+        "d8d537df3712a7f301543300125a513310ca1cecadf5dbc24b64a52726476869"
+    );
+    assert!(video.strong_matches().unwrap());
+    assert!(
+        fs::read_to_string(output.join("Prueba SRT [first-1] (2).es.srt"))
+            .unwrap()
+            .contains("Una pista sintetica")
+    );
+    assert!(
+        fs::read_to_string(output.join("Prueba SRT [first-1] (2).en.srt"))
+            .unwrap()
+            .contains("A synthetic caption")
+    );
+    assert_eq!(
+        fs::read(output.join("Prueba SRT [first-1].en.srt")).unwrap(),
+        b"existing fixture"
+    );
+    assert_eq!(fs::read_dir(&output).unwrap().count(), 4);
+}
+
 #[tokio::test]
 async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar_authority() {
     use qdlp_core::options::{DownloadOptions, SubtitleChoice};
@@ -100,7 +347,7 @@ async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar
         proxy: Some("http://proxy.example:8080/".into()),
         subtitles: Some(SubtitleChoice {
             codes: vec!["es".into(), "en".into()],
-            mode: "file".into(),
+            mode: "archive".into(),
             include_auto: false,
         }),
         embed_chapters: true,
@@ -165,6 +412,80 @@ async fn embedded_subtitles_and_chapters_survive_queue_reopening_without_sidecar
     );
     assert_eq!(open().items()[0].processing, options);
 }
+#[tokio::test]
+async fn a_video_keeps_the_missing_subtitles_notice_after_reopening() {
+    use qdlp_core::options::{DownloadOptions, SubtitleChoice};
+
+    let root = root();
+    let open = || {
+        Queue::open(
+            root.join("state"),
+            root.join("outputs"),
+            PathBuf::from(env!("CARGO_BIN_EXE_fake-engine")),
+            1,
+        )
+        .unwrap()
+    };
+    let queue = open();
+    let options = DownloadOptions {
+        subtitles: Some(SubtitleChoice {
+            codes: vec!["es".into(), "en".into()],
+            mode: "inside".into(),
+            include_auto: false,
+        }),
+        ..Default::default()
+    };
+    let mut events = queue.subscribe();
+    let cases = [
+        ("10", true),
+        ("00", true),
+        ("11", false),
+        ("0", false),
+        ("xx", false),
+    ];
+    let mut expected = Vec::new();
+    for (selection, missing) in cases {
+        let id = queue
+            .enqueue_configured(
+                &format!("https://fixture.invalid/subtitle-selection/{selection}"),
+                Quality::default(),
+                None,
+                options.clone(),
+            )
+            .unwrap();
+        expected.push((id, missing));
+    }
+    tokio::time::timeout(Duration::from_secs(12), async {
+        while queue
+            .items()
+            .iter()
+            .any(|item| !matches!(item.state, State::Done | State::Failed))
+        {
+            events.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    queue.shutdown().await;
+    let reopened = open().items();
+    assert_eq!(reopened.len(), cases.len());
+    for (id, missing) in expected {
+        let row = reopened.iter().find(|row| row.id == id).unwrap();
+        assert_eq!(row.state, State::Done);
+        assert_eq!(
+            fs::read(&row.output.as_ref().unwrap().path).unwrap(),
+            b"subtitle fixture"
+        );
+        let payload = serde_json::to_value(row).unwrap();
+        assert_eq!(
+            payload["subtitles_missing"].as_bool().unwrap_or(false),
+            missing,
+            "{}",
+            row.url
+        );
+    }
+}
+
 #[tokio::test]
 async fn trimmed_downloads_reject_full_video_subtitle_and_chapter_times_before_enqueuing() {
     use qdlp_core::{media::TrimRange, options::DownloadOptions};
@@ -774,7 +1095,18 @@ fn reopening_recovers_a_published_file_when_the_last_history_commit_was_lost() {
     let source = root.join("source.mp4");
     fs::write(&source, b"synthetic media").unwrap();
     let store = AtomicStore::new(&data, "queue").unwrap();
-    let output=publish_recorded(&source,&dest,"video.mp4",|publication|store.save(&serde_json::json!([{"id":"safe-test","url":"https://example.test/a","title":"Video","quality":Quality::default(),"state":"downloading","progress":99.0,"message":null,"output":null,"pending_publication":publication}]))).unwrap();
+    let output = publish_recorded(&source, &dest, "video.mp4", |publication| {
+        store.save(&serde_json::json!([{
+            "id":"safe-test","url":"https://example.test/a","title":"Video",
+            "quality":Quality::default(),"state":"downloading","progress":99.0,
+            "message":null,"output":null,"subtitles_missing":true,
+            "processing":{
+                "subtitles":{"codes":["es"],"mode":"inside","include_auto":false},
+            },
+            "pending_publication":publication,
+        }]))
+    })
+    .unwrap();
     let reopened = Queue::open(
         data,
         dest,
@@ -784,6 +1116,7 @@ fn reopening_recovers_a_published_file_when_the_last_history_commit_was_lost() {
     .unwrap();
     let rows = reopened.items();
     assert_eq!(rows[0].state, State::Done);
+    assert!(rows[0].subtitles_missing);
     assert_eq!(rows[0].output.as_ref().unwrap().path, output.path);
     assert!(rows[0].output.as_ref().unwrap().strong_matches().unwrap());
 }

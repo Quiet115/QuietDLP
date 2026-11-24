@@ -5,16 +5,34 @@ use crate::{
 };
 use qdlp_core::releases::{
     candidate::MAX_METADATA_BYTES,
-    engine::{DOWNLOAD_ENGINE_LATEST, select_download_engine},
+    engine::{DOWNLOAD_ENGINE_LATEST, select_download_engine, select_gallery_engine},
 };
 use std::{future::Future, io, sync::Arc, time::Duration};
 
 const METADATA_HOSTS: &[&str] = &["api.github.com"];
 // GitHub documents this CDN as the release asset origin.
 const ASSET_HOSTS: &[&str] = &["github.com", "release-assets.githubusercontent.com"];
+const GALLERY_ENGINE_LATEST: &str =
+    "https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest";
+const GALLERY_HOSTS: &[&str] = &["codeberg.org"];
+
+#[derive(Debug, Clone, Copy)]
+enum EngineChannel {
+    Download,
+    Gallery,
+}
+impl EngineChannel {
+    fn latest(self) -> &'static str {
+        match self {
+            Self::Download => DOWNLOAD_ENGINE_LATEST,
+            Self::Gallery => GALLERY_ENGINE_LATEST,
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct PreparedEngine {
+    channel: EngineChannel,
     version: String,
     baseline: String,
     bytes: Vec<u8>,
@@ -45,7 +63,9 @@ impl PreparedEngine {
                 &self.bytes,
                 &self.checksum,
                 &self.baseline,
-                |verified| runtime.block_on(probe_download_engine_version(verified, &self.version)),
+                |verified| {
+                    runtime.block_on(probe_engine_version(verified, &self.version, self.channel))
+                },
             )
         })
         .await
@@ -58,13 +78,21 @@ pub async fn probe_download_engine_version(
     engine: &VerifiedBinary,
     expected: &str,
 ) -> io::Result<()> {
+    probe_engine_version(engine, expected, EngineChannel::Download).await
+}
+
+async fn probe_engine_version(
+    engine: &VerifiedBinary,
+    expected: &str,
+    channel: EngineChannel,
+) -> io::Result<()> {
     let failure = || io::Error::other("engine_version_probe_failed");
     let work = engine.path().parent().ok_or_else(failure)?;
-    let args = [
-        "--ignore-config".into(),
-        "--no-plugin-dirs".into(),
-        "--version".into(),
-    ];
+    let args = match channel {
+        EngineChannel::Download => ["--ignore-config", "--no-plugin-dirs", "--version"],
+        EngineChannel::Gallery => ["--config-ignore", "--no-input", "--version"],
+    }
+    .map(str::to_owned);
     let (status, version) =
         crate::capture::metadata(engine.path(), &args, work, Duration::from_secs(15), |_| {})
             .await
@@ -78,7 +106,7 @@ pub async fn probe_download_engine_version(
 pub async fn prepare_download_engine(current: &str) -> io::Result<Option<PreparedEngine>> {
     let metadata = HttpsTransport::for_hosts(METADATA_HOSTS)?;
     let assets = HttpsTransport::for_hosts(ASSET_HOSTS)?;
-    prepare_with(current, move |address, limit| {
+    prepare_with(EngineChannel::Download, current, move |address, limit| {
         let client = if address == DOWNLOAD_ENGINE_LATEST {
             metadata.clone()
         } else {
@@ -89,7 +117,17 @@ pub async fn prepare_download_engine(current: &str) -> io::Result<Option<Prepare
     .await
 }
 
+pub async fn prepare_gallery_engine(current: &str) -> io::Result<Option<PreparedEngine>> {
+    let transport = HttpsTransport::for_hosts(GALLERY_HOSTS)?;
+    prepare_with(EngineChannel::Gallery, current, move |address, limit| {
+        let client = transport.clone();
+        async move { client.fetch(&address, limit).await }
+    })
+    .await
+}
+
 async fn prepare_with<F>(
+    channel: EngineChannel,
     current: &str,
     mut fetch: impl FnMut(String, usize) -> F,
 ) -> io::Result<Option<PreparedEngine>>
@@ -97,9 +135,13 @@ where
     F: Future<Output = io::Result<Vec<u8>>>,
 {
     let invalid = || io::Error::other("invalid_engine_release_metadata");
-    let metadata = fetch(DOWNLOAD_ENGINE_LATEST.into(), MAX_METADATA_BYTES).await?;
+    let metadata = fetch(channel.latest().into(), MAX_METADATA_BYTES).await?;
     let metadata = std::str::from_utf8(&metadata).map_err(|_| invalid())?;
-    let Some(release) = select_download_engine(metadata, current).map_err(io::Error::other)? else {
+    let release = match channel {
+        EngineChannel::Download => select_download_engine(metadata, current),
+        EngineChannel::Gallery => select_gallery_engine(metadata, current),
+    };
+    let Some(release) = release.map_err(io::Error::other)? else {
         return Ok(None);
     };
     let checksums = fetch(release.checksums().url().into(), release.checksums().size()).await?;
@@ -111,6 +153,7 @@ where
         return Err(io::Error::other("engine_release_checksum_invalid"));
     }
     Ok(Some(PreparedEngine {
+        channel,
         version: release.version().into(),
         baseline: current.into(),
         bytes,
@@ -128,6 +171,56 @@ mod tests {
     const CURRENT: &str = "2026.09.30";
     const NEW: &str = "2026.10.26";
     const BINARY: &[u8] = b"synthetic bytes never executed";
+
+    #[tokio::test]
+    async fn gallery_preparation_uses_the_official_manifest_and_checks_the_downloaded_bytes() {
+        const BASE: &str = "https://codeberg.org/mikf/gallery-dl/releases/download/v1.32.20/";
+        let hash = format!("{:x}", Sha256::digest(BINARY));
+        let checksums = format!("{hash} *gallery-dl.exe\n");
+        let manifest = json!({
+            "tag_name": "v1.32.20",
+            "draft": false,
+            "prerelease": false,
+            "assets": [
+                {"name":"SHA256SUMS", "size":checksums.len(), "browser_download_url":format!("{BASE}SHA256SUMS")},
+                {"name":"gallery-dl.exe", "size":BINARY.len(), "browser_download_url":format!("{BASE}gallery-dl.exe")}
+            ]
+        })
+        .to_string();
+        for payload in [BINARY, b"synthetic bytes never executeD", b"truncated"] {
+            let mut calls = Vec::new();
+            let candidate = prepare_with(EngineChannel::Gallery, "1.32.19", |address, limit| {
+                calls.push((address.clone(), limit));
+                ready(if address == GALLERY_ENGINE_LATEST {
+                    Ok(manifest.as_bytes().into())
+                } else if address == format!("{BASE}SHA256SUMS") {
+                    Ok(checksums.as_bytes().into())
+                } else {
+                    Ok(payload.into())
+                })
+            })
+            .await;
+            assert_eq!(
+                calls,
+                [
+                    (GALLERY_ENGINE_LATEST.into(), MAX_METADATA_BYTES),
+                    (format!("{BASE}SHA256SUMS"), checksums.len()),
+                    (format!("{BASE}gallery-dl.exe"), BINARY.len())
+                ]
+            );
+            if payload == BINARY {
+                let candidate = candidate.unwrap().unwrap();
+                assert_eq!(candidate.version(), "1.32.20");
+                assert_eq!(candidate.checksum(), hash);
+                assert_eq!(candidate.bytes(), BINARY);
+            } else {
+                assert_eq!(
+                    candidate.unwrap_err().to_string(),
+                    "engine_release_checksum_invalid"
+                );
+            }
+        }
+    }
     const BASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/";
 
     fn fixture(checksums: &[u8]) -> String {
@@ -162,7 +255,7 @@ mod tests {
         let checksums = format!("{hash} *yt-dlp.exe\n");
         let metadata = fixture(checksums.as_bytes());
         let mut calls = Vec::new();
-        let result = prepare_with(CURRENT, |address, limit| {
+        let result = prepare_with(EngineChannel::Download, CURRENT, |address, limit| {
             calls.push((address.clone(), limit));
             ready(if address == DOWNLOAD_ENGINE_LATEST {
                 Ok(metadata.as_bytes().into())
@@ -193,7 +286,7 @@ mod tests {
      {
         let missing = format!("{} *another.exe\n", "0".repeat(64));
         let metadata = fixture(missing.as_bytes());
-        let error = prepare_with(CURRENT, |address, _| {
+        let error = prepare_with(EngineChannel::Download, CURRENT, |address, _| {
             ready(if address == DOWNLOAD_ENGINE_LATEST {
                 Ok(metadata.as_bytes().into())
             } else if address.ends_with("SHA2-256SUMS") {
@@ -207,7 +300,7 @@ mod tests {
         assert_eq!(error.to_string(), "engine_release_checksum_invalid");
         let wrong = format!("{} *yt-dlp.exe\n", "0".repeat(64));
         let metadata = fixture(wrong.as_bytes());
-        let error = prepare_with(CURRENT, |address, _| {
+        let error = prepare_with(EngineChannel::Download, CURRENT, |address, _| {
             ready(if address == DOWNLOAD_ENGINE_LATEST {
                 Ok(metadata.as_bytes().into())
             } else if address.ends_with("SHA2-256SUMS") {
@@ -226,7 +319,7 @@ mod tests {
         let hash = format!("{:x}", Sha256::digest(BINARY));
         let checksums = format!("{hash} *yt-dlp.exe\n");
         let metadata = fixture(checksums.as_bytes());
-        let candidate = prepare_with(CURRENT, |address, _| {
+        let candidate = prepare_with(EngineChannel::Download, CURRENT, |address, _| {
             ready(if address == DOWNLOAD_ENGINE_LATEST {
                 Ok(metadata.as_bytes().into())
             } else if address.ends_with("SHA2-256SUMS") {
@@ -241,8 +334,14 @@ mod tests {
         let fixture_parent =
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/test-fixtures");
         std::fs::create_dir_all(&fixture_parent).unwrap();
-        let root = crate::storage::temporary(&fixture_parent, "prepared-engine");
-        std::fs::create_dir(&root).unwrap();
+        let root = loop {
+            let root = crate::storage::temporary(&fixture_parent, "prepared-engine");
+            match std::fs::create_dir(&root) {
+                Ok(()) => break root,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("{error}"),
+            }
+        };
         let manager = Arc::new(EngineManager::new(root.clone()).unwrap());
         let existing = b"previous synthetic engine";
         let existing_hash = format!("{:x}", Sha256::digest(existing));

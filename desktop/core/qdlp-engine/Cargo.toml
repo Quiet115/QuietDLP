@@ -13,9 +13,17 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 sha2.workspace = true
+url.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows.workspace = true
+windows = { workspace = true, features = ["Win32_Networking_NetworkListManager"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring"] }
 rustls-platform-verifier = { version = "=0.7.1", default-features = false }
+base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
+http-body-util = { version = "=0.1.5", default-features = false }
+hyper = { version = "=1.12.0", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "=0.1.21", default-features = false, features = ["tokio"] }
+rcgen = { version = "=0.14.10", default-features = false }
+ring = { version = "=0.17.14", default-features = false }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring"] }

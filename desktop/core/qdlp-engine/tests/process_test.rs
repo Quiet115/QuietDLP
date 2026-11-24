@@ -6,6 +6,44 @@ mod common;
 fn work() -> std::path::PathBuf {
     common::directory("process")
 }
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "requires the pinned Windows downloader and a volume with short aliases"]
+async fn the_pinned_downloader_starts_inside_a_long_private_work_directory() {
+    let root = work();
+    let mut directory = root;
+    while directory.as_os_str().len() < 295 {
+        directory.push("long-private-fixture-directory-雪");
+    }
+    std::fs::create_dir_all(&directory).unwrap();
+    let engine = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/release/engines/yt-dlp.exe");
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../../spec/engines.json")).unwrap();
+    let expected = &manifest["yt-dlp.exe"];
+    let verified =
+        qdlp_engine::engines::VerifiedBinary::open(&engine, expected["sha256"].as_str().unwrap())
+            .unwrap();
+    let (tx, mut rx) = mpsc::channel(8);
+    let mut child =
+        ManagedProcess::spawn(verified.path(), &["--version".to_owned()], &directory, tx).unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_secs(15), child.wait())
+            .await
+            .unwrap()
+            .unwrap()
+            .success()
+    );
+    assert_eq!(rx.recv().await.as_deref(), expected["version"].as_str());
+    assert_eq!(
+        std::fs::read_dir(directory.join(".engine-temp"))
+            .unwrap()
+            .count(),
+        0
+    );
+}
+
 #[tokio::test]
 async fn metadata_accepts_large_json_and_delivers_the_final_line_before_wait_returns() {
     let (tx, mut rx) = mpsc::channel(8);
