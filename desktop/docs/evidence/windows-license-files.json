@@ -1630,6 +1630,28 @@
       "status": "text_found_not_legal_review"
     },
     {
+      "name": "httpdate",
+      "version": "1.0.3",
+      "license": "MIT OR Apache-2.0",
+      "graph": "normal_edges",
+      "source": "https://crates.io/crates/httpdate/1.0.3",
+      "archiveSha256": "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9",
+      "archiveVerified": true,
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "4d10fe5f3aa176b05b229a248866bad70b834c173f1252a814ff4748d8a13837",
+          "origin": "registry_archive"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "934887691e05d69d7c86ad3f2c360980fa30c15b035e351f3c9865e99da4debc",
+          "origin": "registry_archive"
+        }
+      ],
+      "status": "text_found_not_legal_review"
+    },
+    {
       "name": "hyper",
       "version": "1.12.0",
       "license": "MIT",
@@ -2701,6 +2723,25 @@
       "status": "text_found_not_legal_review"
     },
     {
+      "name": "qrcodegen",
+      "version": "1.8.0",
+      "license": "MIT",
+      "graph": "normal_edges",
+      "source": "https://crates.io/crates/qrcodegen/1.8.0",
+      "archiveSha256": "4339fc7a1021c9c1621d87f5e3505f2805c8c105420ba2f2a4df86814590c142",
+      "archiveVerified": true,
+      "notices": [
+        {
+          "file": "docs/licenses/qrcodegen-1.8.0-MIT.txt",
+          "sha256": "f923540aad0c2c36a00895a141eedd086868282775a377e2f060cf9d2bf5b3df",
+          "origin": "pinned_repository",
+          "source": "https://raw.githubusercontent.com/nayuki/QR-Code-generator/720f62bddb7226106071d4728c292cb1df519ceb/rust/src/lib.rs",
+          "basis": "MIT text in the source header of the checksum-verified registry archive; comment markers removed"
+        }
+      ],
+      "status": "text_found_not_legal_review"
+    },
+    {
       "name": "quick-xml",
       "version": "0.42.0",
       "license": "MIT",
@@ -2761,6 +2802,23 @@
         {
           "file": "LICENSE-ZLIB.md",
           "sha256": "ae895c8576e682f310fb70d93d9f99b1dd82872094c54a8f6cdfe2ca5c2d6ecb",
+          "origin": "registry_archive"
+        }
+      ],
+      "status": "text_found_not_legal_review"
+    },
+    {
+      "name": "rcgen",
+      "version": "0.14.10",
+      "license": "MIT OR Apache-2.0",
+      "graph": "normal_edges",
+      "source": "https://crates.io/crates/rcgen/0.14.10",
+      "archiveSha256": "8774e05a7d0de114588e6a28fe7e71694b82614ed569d86d8b389dfbc98b8ad8",
+      "archiveVerified": true,
+      "notices": [
+        {
+          "file": "LICENSE",
+          "sha256": "debe6fed7ac143217c7f533759c54b14f18cd01d5fe195c51d83c2ae2d136cb4",
           "origin": "registry_archive"
         }
       ],
@@ -5579,6 +5637,28 @@
         {
           "file": "LICENSE.spdx",
           "sha256": "26235c41e314fb0da35b33b2bb5bcbc4dd523839f8eeca52efcd43586f441fb5",
+          "origin": "registry_archive"
+        }
+      ],
+      "status": "text_found_not_legal_review"
+    },
+    {
+      "name": "yasna",
+      "version": "0.6.0",
+      "license": "MIT OR Apache-2.0",
+      "graph": "normal_edges",
+      "source": "https://crates.io/crates/yasna/0.6.0",
+      "archiveSha256": "b5f6765e852b9b4dc8e2a76843e4d64d1cea8e79bcde0b6901aea8e7c7f08282",
+      "archiveVerified": true,
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "origin": "registry_archive"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "2a7df90e60fd5512b8bca35d3ce90e068f21c52d962855053fd1d9e2e7ca0f16",
           "origin": "registry_archive"
         }
       ],

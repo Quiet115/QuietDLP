@@ -11,3 +11,9 @@ En la copia inglesa del release final `06ed246a0170b85499ac57b30d29ab73211295bb4
 Pasaron 383 pruebas de núcleo y motor, 48 nativas, 132 de interfaz y 21 de herramientas. También pasaron formato, Clippy, compilación offline en `target/verification-20261119` e inspección PE. Cotejé los 46 comandos de Tauri declarados y registrados. Todos comprueban que la ventana sea la principal y su origen sea empaquetado antes de realizar la acción. Registros `spikes/evidence/m6-palette-editor-full-20261120.log`, `spikes/evidence/m6-palette-editor-ui-final-20261120.log`, `spikes/evidence/m6-palette-editor-window-20261120.json` y `spikes/evidence/m6-palette-editor-ipc-20261120.json`.
 
 Queda probar un cambio del tema de Windows con la app abierta, repetir el recorrido con Narrator y alto contraste, y probar el perfil completo desde una instalación limpia.
+
+## Límite en el nombre
+
+El 24 de noviembre la prueba de interfaz detectó que el cliente enviaba un nombre de 21 caracteres al intentar guardar. El editor ahora comprueba el mismo límite de 20 que el almacén, conserva el borrador y anuncia qué corregir. La prueba aceptó 20 caracteres que ocupan dos unidades UTF-16 cada uno.
+
+En la ventana de Windows `93300bf0…af43ed` pulsé Enter con 21 caracteres. Se mostró el aviso como alerta y el campo conservó los 21 caracteres. Los ajustes seguían sin paleta propia. Corregí el nombre, guardé con Enter y el perfil conservó la nueva paleta al reabrir. Registros `spikes/evidence/m5-palette-name-red-20261124.log`, `spikes/evidence/m5-palette-name-green-20261124.log` y `spikes/evidence/m5-palette-name-window-20261124.log`.

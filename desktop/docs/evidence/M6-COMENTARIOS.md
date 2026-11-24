@@ -21,3 +21,11 @@ Se añadió C31 a la matriz porque faltaba el requisito común de comentarios; s
 La prueba con un abridor simulado confirmó que recibe la URL preparada y que los cambios de idioma o tipo bloquean la apertura. También probó el caso de navegador no disponible. Las pruebas de interfaz comprobaron el clic explícito, la revocación de un control antiguo y la disponibilidad de «Copiar enlace» tras un fallo. Pasaron 119 pruebas de interfaz, 45 de la aplicación, 41 del motor, Clippy y compilación e inspección PE. Logs `spikes/evidence/m6-feedback-browser-ui-20261120.log`, `spikes/evidence/m6-feedback-browser-native-20261120.log` y `spikes/evidence/m6-feedback-browser-release-20261120.log`.
 
 En el release `c2f38bc1…29e913d` abrí Feedback y preparé una sugerencia. Antes de prepararla, el botón de abrir no aparecía. Después, el árbol de accesibilidad mostró los cuatro campos del diagnóstico y los botones para abrir y copiar el enlace. Cerré la copia de ensayo tras revisar la pantalla. Quedan probar la apertura real y el portapapeles.
+
+22 de noviembre. En español llegué a Comentarios desde la fila de pestañas con Fin y flecha izquierda. Preparé un reporte de fallo y comprobé que la ventana anunció el resultado y mostró los controles de apertura y copia. Cerré desde el teclado con código cero y conservé cola y ajustes. Usé el ejecutable `ba120545…abc053` y el perfil vacío `test-data/m7-compare-empty-20261122-f5601493`. La prueba terminó en la vista previa local.
+
+## Reemplazar un reporte
+
+24 de noviembre. Una sugerencia anterior seguía disponible tras fallar la preparación de un reporte de fallo. Al iniciar otro reporte, QuietDLP retira el anterior. Si falla la preparación, solo muestra el aviso del fallo. La regresión confirmó que los tres campos de la vista anterior desaparecen y que su botón antiguo no puede abrir el enlace. Pasaron las seis pruebas de Comentarios con el abridor y el portapapeles simulados. Registros `spikes/evidence/m6-feedback-replacement-red-20261124.log` y `spikes/evidence/m6-feedback-replacement-green-20261124.log`.
+
+En la ventana de Windows de `1dcb0799…24cc5` preparé una sugerencia, luego un reporte de fallo. Los controles del primer reporte quedaron desactivados durante la preparación y el enlace revisable pasó al formulario de fallo. El recorrido terminó en la vista previa local.

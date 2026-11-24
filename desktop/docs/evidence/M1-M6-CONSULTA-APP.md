@@ -23,3 +23,15 @@ Si hay una versión elegible y la preferencia sigue activa al recibirla, se mues
 Las regresiones del controlador comprobaron que no se repite la consulta, que apagar el ajuste durante una consulta evita el aviso y que una búsqueda manual posterior tiene prioridad. También verificaron que la candidata deja sus notas disponibles y que el aviso informativo muestra su acción en español e inglés. Pasaron 385 pruebas de núcleo y motor, 49 nativas, 137 de interfaz y 21 de herramientas. Log local spikes/evidence/m6-startup-update-check-20261120.log. Queda observar el aviso automático con una publicación válida.
 
 Pasaron formato, Clippy, compilación e inspección PE. El ejecutable tiene SHA-256 8a80b7fc6b600543c271b311cf9e4a989743bdc472b1fe8b298a94b8d0eadd79. En la ventana en español abrí Actualizaciones con «Avisarme cuando haya una actualización» desactivado. El botón manual estaba disponible y recibió el aviso esperado de que la copia de prueba no consulta GitHub. La app cerró con código cero.
+
+## Verificar un paquete ya descargado
+
+21 de noviembre de 2026. El ensayo del actualizador 2.14.1 reconstruyó la actualización a partir de sus metadatos con `restore_update`. `verify` aceptó los bytes del instalador de prueba y rechazó una firma inválida, los bytes alterados, los bytes truncados y la versión sustituida. El ensayo también cotejó tamaño y SHA-256. Esto permite usar el transporte HTTPS limitado de QuietDLP antes de comprobar la firma con el actualizador. No se ejecutó la instalación. Quedan la clave pública del canal de distribución, conectar el flujo en la app y probarlo con la cola en uso. Registro `spikes/evidence/m6-m8-offline-updater-20261121.log`.
+
+## Transporte del instalador
+
+22 de noviembre. El adaptador de descarga acepta el ejecutable x64 de la versión exacta en la ruta oficial del proyecto. El transporte admite HTTPS en los hosts de releases ya autorizados y limita la respuesta al tamaño publicado, con un máximo de 256 MiB. Antes de entregar los bytes exige la longitud exacta y comprueba SHA-256. Es el paso que precede a la firma sobre esos mismos bytes.
+
+Pasaron cuatro pruebas dirigidas con respuestas sintéticas. Se rechazaron bytes cambiados, cortos o largos y, antes de consultar, las rutas de otra versión u otro repositorio, el tamaño fuera del límite y la suma ausente. La consulta desde la ventana sigue siendo de metadatos. Quedan la clave pública de distribución, conectar la verificación de firma y probar la instalación. Registro `spikes/evidence/m6-app-installer-download-green-20261122.log`.
+
+23 de noviembre. Repetí la verificación del actualizador sobre una copia aislada del instalador archivado de 108.956.011 bytes. El plugin 2.14.1 aceptó la firma efímera, rechazó las cuatro variantes defectuosas y el instalador original conservó su huella `ede583e5…69edc9`. El ensayo eliminó sus temporales al terminar. La instalación desde la app sigue pendiente de la clave pública de distribución y la aceptación en un Windows limpio. Registro `spikes/evidence/m6-archived-update-signature-20261123.log`.

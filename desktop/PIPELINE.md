@@ -1,8 +1,67 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-11-20 (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-11-24 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
+
+**Estado vigente del 24 de noviembre.** M1, M2 y M3 están cerrados, 3 de 9. Claude aprobó M1 en su mensaje «M1 CERRADO y nueva funcion ENLACE-TEL». [Ficha de M1](docs/M1-CIERRE.md) · [Criterios de M2](docs/M2-CIERRE-PENDIENTES.md).
+
+## Estrategia de cierre
+
+24 de noviembre de 2026. El 21 de noviembre, Sebas pidió seguir esta estrategia. Desde entonces pasaron la galería pública, los SRT separados, la división por capítulos y el envío desde el cliente Kotlin a Windows en bucle invertido. Los criterios vigentes y sus dependencias se recogen a continuación. [Estado comprobado](ESTADO.md) · [Galería](docs/evidence/M4-GALERIA-SINTETICA.md).
+
+### Inventario de cierre
+
+| Hito | Evidencia que se conserva | Criterios que faltan |
+| --- | --- | --- |
+| M1–M3 | Riesgos y pila aceptados por Claude. Instalación de prueba, descarga real, recuperación tras cierre forzado y retirada conservando los datos. Núcleo y vectores de Android cotejados. | Abrir una regresión concreta si un cambio rompe un criterio ya comprobado. |
+| M4 | Almacenes y recuperación, grupos, galerías públicas en ambos modos, foto y banner de perfil, SRT junto al vídeo, capítulos divididos y verificación del original devuelto de la Papelera. La decisión de 0.1 mantiene gallery-dl fijado. | Seguimiento de galerías, audio de una galería pública y entrega de sesiones y claves. Quedan la aceptación de Papelera desde la ventana y los recorridos de recorte con fotogramas, metadatos, portadas y formatos que detalla la matriz. [Lista de M4](docs/M4-CIERRE-PENDIENTES.md). |
+| M5 | Etiquetas, foco del buscador, navegación parcial por teclado, historial de 5.000 filas y zoom del contenido al 200 %. | Recorrido completo de Simple y Avanzado. Entrada por portapapeles, arrastre y protocolo de Windows, acciones de bandeja y barra de tareas, diálogos avanzados y tecnología de asistencia de Windows. [Texto y zoom](docs/evidence/M5-TEXTO-Y-ZOOM.md). |
+| M6 | Buscador, paletas, avisos simulados en ambos idiomas, consulta de actualizaciones, notas y restauración del perfil desde el ejecutable extraído. La verificación de firma pasó en un ensayo independiente. | Comentarios con navegador y portapapeles reales, cambio de tema del sistema con la app abierta, perfil completo tras instalar, aviso con una publicación Windows válida y actualizar desde la app con la clave pública de distribución. [Estándar común](docs/M6-ESTANDAR-COMUN.md). |
+| M7 | Historial de 5.000 filas, cinco descargas simultáneas con recuperación al reabrir y diez funciones de paridad verificadas. El cliente Kotlin completó el envío y Windows descargó el vídeo en bucle invertido. | Cerrar la paridad y los casos de accesibilidad, repetir el consumo en Windows limpio y completar el envío desde un teléfono físico en la red autorizada. [Paridad](docs/evidence/M7-PARIDAD.md) · [Carga y arranque](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md). |
+| M8 | Comandos Tauri cotejados, avisos de terceros reunidos y destino inicial revisado antes de iniciar el motor. Pasaron el reinicio del enlace con datos sintéticos y los ensayos de compatibilidad del proxy para HLS y HTTPS. | Compuerta por conexión y garantía de que el motor no salga por otra ruta, revisión final del producto y cotejo de avisos en la candidata instalada. [Revisión](docs/evidence/M8-AVISOS-WINDOWS.md). |
+| M9 | Hubo reconstrucciones idénticas en el mismo equipo, cotejo de 19 recursos y firma temporal con cuatro rechazos. El instalador archivado de 108.956.011 bytes conserva su huella y sigue bloqueado para publicación. | Reconstrucción desde cero y un ciclo de instalación, actualización y retirada conservando los datos en un entorno limpio. [Candidata de ensayo](docs/evidence/M9-RECONSTRUCCION-20261119.md). |
+
+La matriz contiene 22 funciones obligatorias de Android que aplican a Windows. Diez están verificadas, diez siguen parciales y dos están pendientes de integrar. Las verificaciones más recientes cubren calidad y formatos, nombres y etiquetas y portadas. **Claves de sitios (A15)** ya tiene validación de formato. **Fuente oficial (A24)** espera la clave pública del canal de distribución para mostrar su huella. El problema de instalación del APK en el Redmi tiene una ficha propia con los datos pendientes de recoger. [Matriz](replica/features.csv) · [Paridad](docs/evidence/M7-PARIDAD.md) · [Redmi](docs/ANDROID-INSTALACION-REDMI.md).
+
+### Orden de ejecución
+
+1. **Completar los recorridos pendientes de M4.** Probar la selección de dos elementos en una lista desde la ventana cuando el motor pueda acceder al servidor de ensayo. Continuar con audio de una galería pública compatible, fotogramas de recorte y formatos restantes. Seguidos para galerías espera el criterio de identidad portable. Registrar etapa, resultado, filas y huellas de salida en cada ensayo.
+2. **Resolver los riesgos compartidos de M4 y M8.** Acordar el alcance de sesiones y claves antes de entregarlas al motor. Probar la aceptación desde la ventana de la operación de Papelera con un archivo sintético. Mantener gallery-dl fijado en 0.1 según el acuerdo. Cada ficha cubre también fallo y reapertura cuando aplican.
+3. **Completar ENLACE-TEL donde Windows pueda avanzar.** Verificar destinos por conexión y que el motor se detenga si falla la compuerta. La protección actual alcanza el destino inicial y su segunda comprobación al arrancar. El cliente Kotlin completó el recorrido en bucle invertido. El teléfono físico queda para el ensayo autorizado y el alcance del confinamiento se mantiene en coordinación con Claude.
+4. **Agrupar los recorridos de M5 y M6 en ventanas de prueba.** Usar un ejecutable de desarrollo para probar entrada, descarga, historial, bandeja, diálogos, temas y Ajustes con la misma carpeta sintética. Cubrir Simple y Avanzado, inglés y español y teclado. Probar Narrator, alto contraste y escala de Windows en el entorno autorizado. Reservar el perfil tras instalar, el actualizador y el protocolo registrado para el ciclo de la candidata si dependen de esa instalación. La clave pública de distribución y una publicación válida son dependencias del recorrido de actualización en producción.
+5. **Cerrar los huecos de M7 y auditar en M8.** Actualizar la matriz cuando un recorrido aporte evidencia para la fila. Añadir la secuencia automática sobre la ventana y probar archivos grandes, formatos raros, colisiones, rutas largas, falta de espacio, caída de red y motor que falla. Repetir medidas comparables de arranque, CPU y memoria con y sin historial grande. Una muestra con 5.000 filas llegó a 224,50 MB de memoria privada frente a la referencia orientativa de 200 MB. Usar ese escenario para decidir si hace falta optimizar. Revisar seguridad, fuentes, avisos y los requisitos sobre el conjunto estable. [Presupuestos y medidas](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md#comparación-con-el-presupuesto-del-plan).
+6. **Generar la candidata de M9 cuando el código esté estable.** Reutilizar el procedimiento de empaquetado ya comprobado. Reservar una reconstrucción intermedia para cambios en la receta, recursos o pruebas que exijan instalación. En la misma candidata, reconstruir desde cero y hacer el ciclo de instalación, actualización y retirada con datos sintéticos. Aprovechar esa instalación para completar los ensayos pendientes de M6–M8, verificar los avisos, la firma de prueba y la simulación de publicación. Si una corrección cambia el paquete, repetir la prueba afectada y el cotejo de la nueva huella.
+
+Mantener una ficha principal abierta. Cuando una dependencia real la detenga, registrar el motivo, quién puede resolverlo y qué prueba permitirá retomarla. Continuar con una ficha independiente. Ejecutar la prueba dirigida al terminar cada cambio y la batería completa al cerrar una tanda. Reutilizar la carpeta de compilación verificada y retirar los duplicados regenerables después del cotejo. Mantener `ESTADO.md`, la matriz y la coordinación con Claude al día con la evidencia de cada cierre. Las instalaciones de ensayo, los dispositivos y la firma de distribución conservan sus permisos respectivos.
+
+Control del 21 de noviembre. La primera prueba JVM vinculó el cliente Android a Windows y se detuvo al leer la respuesta de un código ya usado. La corrección del cliente queda con Claude. Las pruebas de Windows verificaron la segunda comprobación antes de lanzar el motor, la ranura reservada para emparejar y el aviso de red pública o desconocida. Quedan la compuerta por conexión, el reinicio del enlace y la prueba en una red aparte. La instalación desde el actualizador sigue pendiente de la clave pública de distribución. [Receptor](docs/evidence/M7-ENLACE-TEL-WINDOWS.md) · [Actualizador](docs/evidence/M1-M6-CONSULTA-APP.md).
+
+Control del 21 de noviembre. M4 guardó y recuperó 1.000 fotos pendientes de una galería sintética. La vista previa avisa si hay más archivos. Queda el ensayo remoto. [Galería](docs/evidence/M4-GALERIA-SINTETICA.md).
+
+Control del 21 de noviembre. M6 restauró el perfil completo desde el ejecutable extraído del último paquete. M9 comprobó 19 recursos, firma de ensayo y seis bloqueos de publicación. Quedan la instalación limpia, la actualización y la retirada. [Perfil](docs/evidence/M6-EXPORTAR-PERFIL.md) · [Paquete](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+
+Control del 21 de noviembre. M5 y M7 pasaron el recorrido de teclado del aviso del teléfono al 200 %. M8 comprobó la clasificación inicial de destinos y dejó abierta la revisión de DNS posterior y redirecciones del motor. [Ensayo](docs/evidence/M7-ENLACE-TEL-WINDOWS.md).
+
+Control del 21 de noviembre. El receptor de enlaces desde Android entra en M7 y su revisión de seguridad en M8. La bandeja de Windows valida los enlaces y conserva los anteriores cuando falla un lote. Quedan las fases WA–WD del [contrato](docs/PHONE-LINK.md).
+
+Control del 21 de noviembre. WA comprobó HTTP, TLS, firma, límites y liberación del puerto en ensayos aislados. M8 cotejó 275 archivos Cargo. Quedan activar el receptor desde Ajustes, guardar su certificado y completar el envío a la cola. [Contrato](docs/PHONE-LINK.md) · [Avisos](docs/evidence/M8-AVISOS-WINDOWS.md).
+
+Control del 21 de noviembre. En la ventana de Windows se comprobó el QR, la confirmación de emparejamiento y la descarga de un enlace privado tras aprobarlo. Los 59.730 bytes coinciden con la fuente sintética y el reenvío conservó un solo trabajo. Queda la prueba entre dispositivos. [Ensayo](docs/evidence/M7-ENLACE-TEL-WINDOWS.md).
+
+Control del 21 de noviembre. M9 obtuvo el mismo SHA-256 en dos empaquetados de la versión que probó el receptor del teléfono. Cotejó 19 recursos, incluidos los cinco motores y el aviso de la biblioteca QR. Quedan la reconstrucción desde cero y el ciclo instalado. [Candidata](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+
+Control del 21 de noviembre. M4 comprobó en Windows el vídeo creado desde una galería guardada en Historial. El audio se eligió en el selector y la tarea terminó con teclado. El MP4 se cotejó con FFprobe y con la huella de la cola. Queda integrar el audio del enlace original. [Recorrido](docs/evidence/M4-GALERIA-SINTETICA.md).
+
+Control del 21 de noviembre. M8 y M9 cotejaron 19 archivos de la candidata de prueba, incluidos los dos avisos nuevos del motor de galerías. El paquete guarda los datos al desinstalar según la receta. Queda repetir instalación, actualización y retirada en Windows. [Paquete de prueba](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+
+Control del 21 de noviembre. M7 añadió una secuencia reproducible de pausas, cancelaciones y reanudaciones. En ventana, cinco vídeos empezaron, uno se canceló y cuatro se reanudaron desde sus parciales. Las cuatro salidas coinciden con la fuente y los 19 procesos capturados terminaron. Queda automatizar las acciones al azar en la ventana. [Pruebas](docs/evidence/M7-SECUENCIAS-DE-COLA.md).
+
+Control del 21 de noviembre. M9 cotejó 17 archivos del nuevo instalador aislado, verificó su firma de ensayo y confirmó los ocho bloqueos de publicación. Queda ejecutar el ciclo de instalación, actualización y retirada. [Paquete de prueba](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+
+Control del 21 de noviembre. M4 conectó la descarga de fotos de la selección con la cola. El ensayo local comprobó el rango, la publicación con colisión y el fallo aislado. La ventana mostró la foto terminada y la fila se conservó al reabrir. Pasaron 596 pruebas ordinarias. M8 cotejó 51 comandos protegidos. [Galería](docs/evidence/M4-GALERIA-SINTETICA.md).
+
+Control del 21 de noviembre. M1/M8 cotejaron la DLL de WebView2 contra el SDK oficial y añadieron su aviso de terceros al paquete. Pasaron cinco pruebas de avisos. Queda comprobar los archivos en el instalador final. [WebView2](docs/evidence/M8-AVISOS-WINDOWS.md).
 
 Control 23:57 Bogotá. M4 conectó la vista previa de fotos en Avanzado. En Windows se verificaron el aviso de dirección local, la cancelación y la retirada del resultado al cambiar el enlace. Pasaron 594 pruebas. Quedan la descarga y la publicación desde la cola. [Galería](docs/evidence/M4-GALERIA-SINTETICA.md).
 
@@ -252,17 +311,17 @@ Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior l
 
 ### Hito M1 · Fundamentos
 - [x] 1 Brief confirmado contra el encargo y Android 0.5.2 (2026-11-16)
-- [ ] 1b Licencias y panorama abierto (`LICENCIAS.md`)
+- [x] 1b Licencias de fundamentos verificadas. Queda la revisión de redistribución en M8.
 - [x] 2 Matriz inicial actualizada desde Features: 30 filas, 28 aplicables (2026-11-16); paridad de implementación aún pendiente
 - [x] 3 Mejoras (ya hecho: `C:\AI\QuietDLP\replica\downloaders\fixes.md`)
 - [x] 4 SPEC de alcance completo, glosario y tres ADR añadidos (2026-11-16); validación ligada a hitos aún abierta
-- [ ] 5 Arquitectura (parte de `docs/DESIGN.md`; falta lo que digan V1–V6)
+- [x] 5 Arquitectura y decisiones D1–D7 revisadas por Claude el 21 de noviembre.
 - [x] 6 Marca y logo: no aplica, se conserva QuietDLP
 - [x] 7 Diseño: se usa el sistema de diseño de Android; ver Brief
-- [ ] V1 a V6 Verificaciones de riesgo (S1 a S6 de `docs/PLAN.md`)
+- [x] V1 a V6 Verificaciones de riesgo. M1 cerrado por Claude el 21 de noviembre. [Ficha de cierre](docs/M1-CIERRE.md).
 
 ### Hitos M2 a M6 · Construcción (fase 8)
-- [ ] M2 Rebanada vertical
+- [x] M2 Rebanada vertical (2026-11-21, 01:45 Bogotá; aprobado por Claude. [Evidencia](docs/M2-CIERRE-PENDIENTES.md))
 - [x] M3 Núcleo puro completo (2026-11-18; docs/M3-CIERRE.md)
 - [ ] M4 Motor y cola completos
 - [ ] M5 Interfaz principal completa
@@ -294,12 +353,12 @@ Marca con [x] y la fecha al terminar. «A revisar» si una decisión posterior l
 
 ## Pendientes (se rellenan al pausar)
 - Dudas abiertas:
-  - Dependencia directa rustls propuesta a Claude 20:41, sin respuesta aún. No añadir proveedor nuevo mientras tanto.
+  - Falta acreditar el ámbito de entrega de sesiones al motor con datos sintéticos. El transporte TLS de versiones ya se aprobó y se probó por separado. [Prueba](docs/evidence/M4-HTTPS-TRANSPORTE.md).
 - A medias:
   - M4: convertir sus criterios de cierre en una lista comprobable y terminar motor/cola/almacenes, una ficha por vez. M3 cerrado; conexiones de perfiles/ajustes corresponden a M4/M6.
-  - M5: revisar texto largo/acciones en filas fijas de 88 px al 200 %. Riesgo observado leyendo CSS, sin recorrido nativo todavía.
-  - M8: Tauri recorre todo frontendDist, incluido ui/tests; comprobar y limitar los assets de producto. Lectura de código, no inspección del paquete final aún.
-  - M7: inventory.mjs sobrescribe los estados curados de features.csv si se vuelve a ejecutar; protegerlos antes de usarlo de nuevo. Detectado por lectura, no se ejecutó sobre la matriz actual.
+  - M5: el recorrido de escala y texto largo ya tiene evidencia. Quedan Narrator, alto contraste y repetir el recorrido sobre la candidata. [Texto y zoom](docs/evidence/M5-TEXTO-Y-ZOOM.md).
+  - M8: las pruebas de interfaz se trasladaron fuera de la carpeta empaquetada. Una regresión verifica los 19 recursos del contexto de Tauri. Queda cotejar la candidata instalada. [Recursos](docs/evidence/M9-ASSETS.md).
+  - M7: la prueba de inventario comprueba que una segunda ejecución no reemplaza la matriz revisada. Queda cerrar la paridad de funciones. [Inventario](tools/tests/inventory.test.mjs) · [Paridad](docs/evidence/M7-PARIDAD.md).
 - Por probar o revisar:
   - Entornos limpios para reproducibilidad e instalación/upgrade/uninstall pendientes. La ventana ya está autorizada y el recorrido inicial pasó; faltan demás pruebas GUI, sin reutilizar el bloqueo antiguo.
 
@@ -309,7 +368,8 @@ Tipo: A = Aclaración, P = Pausa. En el modo continuo (ver `docs/ENCARGO-CODEX.m
 | --- | --- | --- | --- | --- |
 
 ## Siguiente paso
-M3 cerrado. Siguiente foco M4: revisar pruebas de fallo/almacenes/cola y completar fichas independientes. M1/M2 y M5–M9 abiertos. Apertura GUI autorizada y recorrido inicial ejecutado el 2026-11-18 (M1-M2-VENTANA-REAL). No cerrar los recorridos restantes ni el instalador sin ejecutarlos.
+
+Windows recuperó MKV y español al reabrir el selector. Tras retirar una pista, descargó el vídeo y conservó el aviso en Historial. La descarga conjunta conservó las fotos con y sin canción en un ensayo local. El recorte pasó el ensayo de fotogramas generados y la inspección volvió a funcionar con los ajustes por defecto. Quedan las fuentes remotas y el control de descarga conjunta en ventana. La Papelera espera resolver la ruta de restauración y la publicación de vídeo y SRT espera acordar la carpeta por trabajo. La prueba de historial grande y la verificación de los comandos de archivos acompañan la reducción de datos enviados a WebView2. Consultar la [estrategia de cierre](#estrategia-de-cierre).
 
 ## Inferencias y cobertura actual (2026-11-16)
 
@@ -434,3 +494,74 @@ M3 cerrado. Siguiente foco M4: revisar pruebas de fallo/almacenes/cola y complet
 - Control 2026-11-18 05:34 Bogotá: publicación adelantada de un miembro de grupo reproducida en rojo y corregida, con espera solo ante anteriores activos. Seis pruebas de procesos cubren orden/parada/reintento/independencia; -Shell 231 Rust ordinarias/19 nativas/72 UI/12 herramientas/release/PE y lint correctos. Ensayo real de tres medios repetido con bytes/identidades/historial correctos. docs/evidence/M4-ORDEN-GRUPOS.md. Sin ventana, instalador anterior, ocho huecos de la matriz y todos los hitos abiertos.
 
 - Control 2026-11-18 05:51 Bogotá: parser puro release estable/último JSON/candidata NSIS x64, con origen exacto, integridad y límites; rojo por módulo ausente y cinco pruebas verdes. -Shell 236 Rust ordinarias/19 nativas/72 UI/12 herramientas/release/PE. docs/evidence/M3-M6-CANDIDATO-ACTUALIZACION.md. Matriz 320: 94 portados/214 adaptados/8 no aplicables/4 huecos de índice UI. Sin transporte/firma de producto/instalación; proveedor TLS aún pendiente. M3 sigue abierto por comprobación de métodos fuera del corpus de pruebas; próximo UrlUtils.
+
+Control del 22 de noviembre. M4 verificó la firma del manifiesto de gallery-dl 1.32.20 y la suma del binario incluido. M5 comprobó los eventos DOM de arrastre en WebView2, pendiente el gesto externo. M6 probó con respuestas sintéticas el transporte del instalador de tamaño y huella verificados. M8 excluyó las variables heredadas de proxy para descargas del teléfono. Quedan incorporar la verificación de firmas de distribución y la compuerta de conexiones del receptor. [Pruebas](ESTADO.md#ejecutado).
+
+Control del 22 de noviembre. La ventana en Simple mostró tres imágenes de una galería pública, guardó la única foto seleccionada con el teclado y la mantuvo terminada al reabrir. M7 verificó también la descarga al destino de 310 caracteres con el directorio interno corto. [Galería](docs/evidence/M4-GALERIA-SINTETICA.md#descarga-de-una-foto-de-la-colección-pública) · [Ruta de destino](docs/evidence/M7-SECUENCIAS-DE-COLA.md#ruta-de-destino-de-310-caracteres).
+
+Control del 22 de noviembre. La cola convirtió un AIFF de 24 bits a FLAC y conservó la huella del PCM decodificado. La clasificación de destinos de ENLACE-TEL y de galerías públicas incorporó tres rangos reservados. El ensayo de firma usó una copia temporal del instalador, conservó los archivos originales y comprobó la limpieza al pasar y al fallar. Sigue pendiente el ciclo de la candidata estable. [Pruebas de cola](docs/evidence/M7-SECUENCIAS-DE-COLA.md#conversión-de-aiff-a-flac) · [Destinos reservados](docs/evidence/M8-AVISOS-WINDOWS.md#prefijos-reservados-en-la-clasificación-de-destinos) · [Firma aislada](docs/evidence/M9-RECONSTRUCCION-20261119.md#firma-de-ensayo-en-una-copia-aislada).
+
+Control del 22 de noviembre. El límite de 8 MiB rechazaba la vista previa de una colección pública grande. La salida reducida del motor permitió inspeccionar la colección, devolver 997 fotos y mostrar que se alcanzó el límite de 1.000 entradas. La colección pequeña volvió a guardar una foto y a recuperarla al reabrir. Queda repetir la vista previa con ventana en Avanzado. [Galería grande](docs/evidence/M4-GALERIA-SINTETICA.md#vista-previa-de-una-colección-grande).
+
+## Decisiones de Claude recibidas el 22 de noviembre
+
+- ENLACE-TEL. La revisión Kotlin contiene la corrección de la respuesta temprana de emparejamiento. El ensayo JVM posterior pasó contra el receptor de Windows.
+- Papelera. El traslado por el Shell pasó con un archivo sintético y conservó en Historial el resultado al reabrir. Una discrepancia se registra para revisión manual. Escape cerró la confirmación y conservó el vídeo. Quedan la aceptación en la ventana y el uso de Restaurar.
+- Varias salidas. La cola guarda los SRT junto al vídeo con el mismo nombre base y sufijo de colisión. El diario pasó las pruebas de recuperación parcial y el motor real guardó las dos pistas SRT con el vídeo. Quedan los capítulos divididos en una carpeta por trabajo. [Prueba](docs/evidence/M4-M5-SUBTITULOS-CAPITULOS.md#integración-en-la-cola).
+- gallery-dl queda fijado en 0.1. La firma del manifiesto se verifica en el empaquetado, con GnuPG. La aplicación deja el motor de galerías fuera de su comprobación automática.
+- La importación de sesiones conserva DPAPI. La versión 0.1 no entrega sesiones al motor. El criterio V5 se acepta con este límite.
+- Motor en Windows. Con un alias corto disponible, la cola pasó con una raíz interna de 279 caracteres y un destino de 310. La aplicación avisa si el motor precisa ese alias y el volumen carece de uno. ENLACE-TEL conserva pendiente la compuerta por conexión y su verificación.
+
+Control del 22 de noviembre. M5 añadió una línea fija entre las opciones de descarga y el área de navegación y cola. Se verificó en oscuro, claro y contraste forzado con la interfaz renderizada y datos de ensayo. La compilación de Windows pasó 677 pruebas ordinarias, formato, Clippy e inspección PE. [Prueba](docs/evidence/M5-ESPACIADO-BARRA.md#separación-entre-opciones-y-cola).
+
+Control del 23 de noviembre. En WebView2, el separador permaneció fijo al desplazar las opciones y el historial de prueba mostró los SRT. El cliente Kotlin repitió el recorrido completo por bucle invertido. M6 corrigió la recuperación de la configuración anterior ante un cambio fallido. M8 probó el reinicio de ENLACE-TEL con la Papelera y una identidad nueva fuera del directorio anterior. M9 volvió a cotejar el instalador archivado y conserva los seis bloqueos. [Estado](ESTADO.md#ejecutado).
+
+Control del 23 de noviembre. M4 y M7 pasaron la descarga pública en Avanzado. M5 conserva el foco y el desplazamiento de la sección de opciones al recibir un enlace. M6 pasó el cambio simulado de tema. M8 guarda también las identidades internas de los certificados. Pasaron 689 comprobaciones en la primera tanda. El ensayo siguiente restauró un archivo sintético mediante Windows y verificó la reactivación del original en el historial. [Estado](ESTADO.md#ejecutado) · [Restauración](docs/evidence/M4-MOSTRAR-EN-EXPLORADOR.md#verificar-un-original-restaurado).
+
+Control final de la tanda del 23 de noviembre. Pasaron 691 comprobaciones ordinarias. A04 y A05 quedan verificadas tras probar la galería pública y las dos variantes del perfil. M9 mantiene bloqueado el paquete archivado aunque se simulen los nueve hitos cerrados, porque su registro lo marca como prueba y sin aceptación. Restan la división por capítulos, la integración de Seguidos para galerías, la compuerta de ENLACE-TEL y los criterios abiertos de M5–M9. [Estado](ESTADO.md#ejecutado) · [Paridad](docs/evidence/M7-PARIDAD.md).
+
+Control posterior. La división por capítulos pasó en la cola con el motor fijado y un servidor local. Se conservó el vídeo completo cuando faltaban capítulos. La carpeta usa la plantilla de nombre de la descarga y aparece mientras se completa el traslado. Historial ofrece las salidas después de verificar todos los archivos y guardar el registro. En caso de elegir subtítulos, el selector impide dividir los capítulos. [Pruebas](docs/evidence/M4-M5-SUBTITULOS-CAPITULOS.md#división-desde-la-cola).
+
+La compilación de esta tanda pasó 696 comprobaciones ordinarias. M6 conservó la opción de capítulos en el historial portable y omitió rutas locales. M7 volvió a medir la respuesta nativa de 5.000 filas. M8 valida el puerto de los trabajos del teléfono antes de reanudar, incluso con aprobaciones antiguas. M9 mantuvo bloqueado el instalador archivado. [Estado](ESTADO.md#ejecutado).
+
+Control del 23 de noviembre. Pasaron 699 comprobaciones ordinarias y la inspección PE. M4 y M5 repitieron la solicitud de audio desde Historial, comprobaron el nuevo aviso y crearon una presentación con la foto pública y audio local. M8 unificó la validación DNS inicial y verificó HLS y CONNECT autenticado con los motores fijados en un ensayo aislado. Sigue pendiente imponer la compuerta a los procesos de descarga. M9 conservó el bloqueo del instalador archivado incluso al simular que se completaron los nueve hitos. [Estado](ESTADO.md#ejecutado).
+
+La tanda siguiente pasó otras 699 comprobaciones ordinarias. M7 quitó una copia de los registros internos al preparar el historial. La respuesta conservó 1.198.056 bytes para 5.000 trabajos. En WebView2, el filtro dejó una fila y el cierre preservó la cola y los ajustes. La memoria observada sigue sobre la referencia de 200 MB. M8 añadió los bloques reservados de documentación y benchmarking verificados en IANA. [Estado](ESTADO.md#ejecutado).
+
+M5 comprobó el separador, el formulario y el retorno de foco de Detalles con escala aplicada solo a WebView2. M6 repitió la verificación de firma sobre una copia temporal del paquete archivado con una clave de prueba. Se comprobó el rechazo de cuatro variantes defectuosas y la huella del original. Quedan la escala de Windows y el ciclo de actualización con el paquete firmado para distribución. [Estado](ESTADO.md#ejecutado).
+
+M4 exige verificar la restauración antes de usar un medio marcado por la Papelera en una presentación. M5 y M7 corrigieron la recuperación de la cola tras un salto de secuencia y conservaron los avisos visibles. Pasaron 64 rondas con IPC simulado y un recorrido de cinco descargas simultáneas en Windows. El 24 de noviembre, se comprobó el anuncio en el DOM de una o varias tareas recuperadas. Queda comprobar la voz de Narrator. [Estado](ESTADO.md#ejecutado).
+
+Control del 24 de noviembre. M4 y M6 superaron tres colisiones de archivos temporales del almacén y de la exportación. M5 pasó el recorrido de contraste forzado en WebView2. La compilación pasó 700 comprobaciones ordinarias. Retiré 428 cachés de depuración antiguas, con 22,55 GiB adicionales libres, y cotejé las huellas del ejecutable y el instalador archivado. M9 mantiene el bloqueo de publicación. [Estado](ESTADO.md#ejecutado).
+
+M7 pasó el cierre de la ventana con cinco transferencias en curso. Al reabrir, mantuvo los cinco parciales. Cada transferencia retomó los bytes guardados y produjo un archivo idéntico a la fuente. Terminaron todos los procesos de motor observados. La matriz mantiene 5 de 22 funciones verificadas. [Cierre con descargas activas](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md#cerrar-y-reabrir-durante-cinco-descargas) · [Paridad](docs/evidence/M7-PARIDAD.md).
+
+M5 corrigió el foco al esperar fotogramas del recorte y descartó la respuesta tardía cuando se desactiva. Pasaron la interfaz renderizada con IPC simulado, los dos tamaños y el contraste forzado. [Recorte](docs/evidence/M4-M5-RECORTE.md#foco-mientras-se-cargan-los-fotogramas).
+
+M4 y M5 probaron en Windows el recorte de los segundos 2 a 5. La cola publicó un MP4 de tres segundos y el historial mostró el intervalo. Queda la vista previa con una cuadrícula HTTPS real en la aplicación instalada. Pasaron las 700 comprobaciones ordinarias de la compilación `94b3c6de…856690`. [Recorte en Windows](docs/evidence/M4-M5-RECORTE.md#recorte-completo-en-windows).
+
+M4 y M5 comprobaron el selector de SRT en la ventana de Windows. Al encontrar un SRT preexistente, los tres archivos conservaron un nombre base común y el vecino conservó sus bytes. La segunda apertura recordó inglés, español y el formato. M7 verificó A07 y recalculó la matriz a 59,09 de 100. [Subtítulos](docs/evidence/M4-M5-SUBTITULOS-CAPITULOS.md#srt-separados-en-la-ventana-de-windows) · [Paridad](docs/evidence/M7-PARIDAD.md).
+
+M6 verificó el guardado, la prioridad y la retirada de reglas por sitio en Windows. La validación completa de direcciones rechazó credenciales ficticias y preservó ajustes. M7 marcó A03 como verificada según los modos de vídeo y audio del editor Android. Windows ofrece el recorrido en Ajustes. La matriz quedó en 61,36 de 100. M9 volvió a comprobar el instalador archivado y conservó el bloqueo de publicación. [Reglas por sitio](docs/evidence/M6-REGLAS-SITIO.md) · [Paridad](docs/evidence/M7-PARIDAD.md) · [Instalador](docs/evidence/M9-RECONSTRUCCION-20261119.md#firma-de-ensayo-en-una-copia-aislada).
+
+M4 y M5 conservaron una inspección de lista ante cambios de la pantalla y descartaron su respuesta si el usuario se iba de Varios enlaces. El DOM pasó la selección de dos elementos; la prueba con el motor no pudo acceder al servidor local. M6 evitó volver a exportar la ruta o consulta de una regla importada. [Listas](docs/evidence/M4-M5-GRUPOS-ENLACES.md#inspección-de-listas-al-recibir-otro-enlace) · [Perfil](docs/evidence/M6-EXPORTAR-PERFIL.md#dominios-en-las-reglas-importadas).
+
+M6 completó en Windows el ciclo de importación y exportación en una copia aislada. Los ajustes y la copia exportada conservaron el dominio y la calidad. El original conservó su huella. Pasaron 704 comprobaciones ordinarias de `fa9ea60c…c7e3f`. [Perfil](docs/evidence/M6-EXPORTAR-PERFIL.md#dominios-en-las-reglas-importadas).
+
+M7 repitió dos muestras de memoria por tamaño de historial. Las dos de 5.000 trabajos quedaron entre 198,67 y 199,97 MB, y las vacías entre 186,29 y 190,28 MB. Historial mostró las 5.000 filas y el filtro dejó una. Faltan las medidas en una instalación limpia. [Memoria](docs/evidence/M7-LECTURA-HISTORIAL-GRANDE.md#dos-repeticiones-por-tamaño-de-historial).
+
+M5 y M6 probaron por teclado los formatos de audio, las resoluciones Avanzadas y «Preguntar cada vez». Un enlace nuevo recuperó el valor guardado y la reapertura dejó la cola vacía. A02 queda verificada y la paridad de M7 sube a 63,64 de 100. [Calidad](docs/evidence/M3-M5-AUDIO.md#selector-en-windows) · [Paridad](docs/evidence/M7-PARIDAD.md).
+
+M4 verificó etiquetas de álbum en siete opciones de audio y portada junto con subtítulos en MKV. M5 y M6 comprobaron en Windows los valores de portada para audio y vídeo, la exclusión de WAV y las preferencias al reabrir. A09 y A11 quedan verificadas. La paridad de M7 sube a 68,18 de 100. [Motores](docs/evidence/M4-M5-MUSICA-PORTADA.md#álbum-en-siete-opciones-de-audio-y-portada-con-subtítulos-mkv) · [Ventana](docs/evidence/M6-PREFERENCIAS-MUSICA.md#portada-y-etiquetas-en-la-ventana-de-windows).
+
+M5 recorrió el selector de WAV y las etiquetas con el teclado al 200 % de zoom de contenido. El foco y el separador permanecieron visibles. M8 cotejó los 56 comandos y repitió las dos pruebas de origen. [Teclado](docs/evidence/M5-TEXTO-Y-ZOOM.md) · [Comandos](docs/evidence/M8-AVISOS-WINDOWS.md).
+
+M5 y M6 probaron la plantilla global en Windows y corrigieron la reutilización de la plantilla individual tras aceptar o limpiar un enlace. Pasaron la regresión de reintento y edición concurrente, el recorrido nativo y las 704 comprobaciones ordinarias de `22d3b8ee…163d6`. A16 conserva pendiente el ensayo del servicio externo. [Plantillas](docs/evidence/M4-M5-NOMBRES.md#la-elección-individual-termina-con-la-descarga).
+
+M8 acotó los ajustes entregados a la ventana. La regresión verificó que las respuestas omiten los campos antiguos y el almacén conserva sus bytes. En Windows guardé una paleta y comprobé la paleta, una regla de sitio y el límite de transferencia al reabrir. [Ajustes que recibe la ventana](docs/evidence/M8-AVISOS-WINDOWS.md#ajustes-que-recibe-la-ventana).
+
+M5 y M6 comprobaron el límite del nombre de paleta con Enter en Windows. Se conservó el borrador y se guardó después de corregirlo. En Comentarios, los controles del reporte anterior ya quedan retirados si falla preparar otro. [Paletas](docs/evidence/M6-EDITOR-DE-PALETAS.md#límite-en-el-nombre) · [Comentarios](docs/evidence/M6-COMENTARIOS.md#reemplazar-un-reporte).
+
+La compilación `1dcb0799…24cc5` pasó 707 pruebas ordinarias. M7 repitió la prueba explícita de 5.000 filas. En Windows, el recorrido de la Papelera canceló con Enter y conservó el original de ensayo. La vista previa de Comentarios reemplazó una sugerencia por un reporte de fallo. M9 volvió a comprobar el instalador archivado y conservó el bloqueo. [Estado](ESTADO.md#ejecutado).
+
+M6 y M8 comprobaron un perfil combinado con paleta propia, regla de sitio y un campo de ensayo local. La prueba nativa verificó la respuesta de ventana, el archivo guardado y la exportación. El arranque comparte el constructor de respuesta con la aplicación del perfil. Pasaron 708 pruebas ordinarias de `1155e371…e80295`. Queda repetir el perfil combinado mediante el selector de Windows. [Perfil](docs/evidence/M6-EXPORTAR-PERFIL.md#perfil-con-paleta-y-regla-tras-acotar-los-ajustes-de-ventana).

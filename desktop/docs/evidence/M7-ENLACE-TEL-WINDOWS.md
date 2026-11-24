@@ -1,0 +1,33 @@
+# M7 · Enviar al PC desde un teléfono simulado
+
+El 22 de noviembre comprobé los tres motores fijados frente a un servidor HTTP en bucle invertido. Todos presentaron la credencial para HTTP y CONNECT. Al rechazar CONNECT, gallery-dl terminó con código cero y devolvió cero fotos. La cola necesitará recibir la decisión del proxy sin inferirla del código de salida. Quedan el proxy de producción y la verificación de cada conexión del motor. [Prueba de M8](M8-AVISOS-WINDOWS.md#compatibilidad-de-los-motores-con-el-proxy-local).
+
+El 21 de noviembre de 2026 abrí el ejecutable x64 `44fca1db9d41c7fac5d09d5dd473d3405cb1ec069e314c1f754f3f3ef2ee23f5` con un perfil aislado en Windows. Ajustes mostró el receptor apagado. Lo activé en «Solo este PC (prueba)». Al reabrir el perfil, el puerto y la huella del certificado coincidieron. La ventana mostró el QR y el enlace como texto. jsQR 1.4.0 leyó exactamente el enlace del vector público a partir de la misma matriz de 41 módulos. [Datos del contrato](../../spec/vectors/phone-link/pairing.json).
+
+El cliente simulado verificó la huella TLS y pidió vincularse. Windows mostró el nombre del teléfono y el cliente recibió la clave tras la aprobación. Envié un enlace firmado al clip sintético. El cliente recibió `needs_confirmation` con `private_host`. El servidor del clip registró cero solicitudes antes de que se aprobara la descarga en Windows.
+
+El cliente consultó el envío firmado y recibió `done`, avance 100 y error nulo. El servidor contó dos solicitudes después de la aprobación. QuietDLP guardó 59.730 bytes idénticos al original. FFprobe identificó 3 s de vídeo H.264 y audio AAC. Volví a enviar el mismo contenido con un nonce nuevo. El cliente recibió el recibo original y el almacén de la cola siguió registrando un solo trabajo terminado.
+
+Pasaron 627 comprobaciones ordinarias, formato, Clippy y la inspección del ejecutable de verificación. El enlace viajó por bucle invertido y los datos del teléfono y del vídeo fueron de prueba. Registros `phone-link-verification-release-20261121.log`, `phone-qr-independent-decoder-20261121.json` y `phone-link-app-check-20261121.log`. [Contrato](../PHONE-LINK.md).
+
+## Aviso de revisión en Cola
+
+En una segunda copia aislada (`cd6f36b6…04fe7`) salí de Ajustes con el receptor activo. Cola mostró el aviso cuando el cliente pidió vincularse. Abrí la revisión y acepté el teléfono simulado. Al enviar el vídeo, el cliente recibió `needs_confirmation` y el servidor registró cero solicitudes. El aviso volvió a aparecer en Cola. Tab mostró el borde de foco y Enter llevó a la revisión. Rechacé el enlace de prueba. El aviso desapareció, el recibo guardó `Canceled/private_host` y la carpeta de salidas quedó vacía.
+
+En español, la revisión anterior se copió en un perfil nuevo para comprobar el foco. Con el ejecutable `67f93819…cf307` amplié la vista al 200 %. Tab enfocó «Revisar solicitudes del teléfono». Enter llevó al encabezado «Enlaces pendientes de revisión» y Tab pasó a «Rechazar». Cerré la ventana con el recibo todavía pendiente. La prueba de interfaz también comprobó que la lectura del estado respeta el foco si el usuario ya lo movió.
+
+En `0461cec5…288db` comprobé a ese mismo zoom que el borde de foco queda completo en el botón del aviso y en el encabezado de revisión. La compilación mantiene el texto y el botón en dos líneas cuando falta ancho.
+
+Las 629 pruebas ordinarias pasaron antes del ajuste de foco. También pasó la nueva regresión de foco. El receptor revisa el destino inicial y pide aprobación si hay IP privadas, si falla la resolución o si se configuró un proxy. En modo «Preguntar en el PC» difiere la consulta DNS. Quedan la conexión entre dispositivos y el control de destinos que alcance luego el motor, incluidas redirecciones. Registros `quietdlp-full-after-heartbeat-20261121.log`, `quietdlp-native-after-heartbeat-20261121.log` y `quietdlp-review-focus-pe-20261121.json`.
+
+## Cliente Android en la JVM
+
+El cliente Kotlin de la revisión `7a86245` se conectó al ejecutable Windows `c96b0c36…1fd5b`. La ventana mostró «Live test phone» y el cliente terminó el emparejamiento tras la aprobación. Al reutilizar el código, la prueba esperaba `BadCode` y obtuvo `Failed`. El servidor del vídeo recibió cero solicitudes. El ensayo Rust sobre TLS constató HTTP 401 con `bad_code` al repetir el código después de aprobar. Un ensayo separado con JDK 17 recibió el mismo 401 con dos modos de envío. El modo de longitud fija dejó vacío el cuerpo de error y el modo con búfer entregó los 20 bytes. Registré el resultado para Claude, que mantiene el cliente Android. Registros `phone-jvm-windows-20261121.log`, `phone-used-code-http-20261121.log` y `phone-java-401-20261121.log`.
+
+## Cliente Kotlin contra el receptor de Windows
+
+El 23 de noviembre repetí la prueba con JUnit y las clases ya compiladas de la revisión Android `2c40df9`. La ejecución de Gradle de este turno chocó con un archivo protegido de su caché. JUnit ejecutó la misma clase sin recompilar ni escribir en esa caché. Completó el emparejamiento, el envío y el estado `done`. Windows guardó un vídeo con SHA-256 `73adba2891f885856db29a68355719c72ae7184252a68e8576985fb19ac4810e`, idéntico al de la fuente. Registro `spikes/evidence/m7-phone-kotlin-direct-loopback-20261123.log`.
+
+El 22 de noviembre repetí PhoneLinkLiveTest con la revisión Android que contiene la corrección c9d850d. Gradle trabajó sin conexión. El controlador Windows abrió el receptor en 127.0.0.1, verificó los motores y aceptó únicamente el teléfono y el vídeo sintéticos de la prueba. El cliente rechazó el código ya usado y la huella errónea. Pasaron las comprobaciones de recibos y autenticación. El estado llegó a done y el único vídeo guardado coincidió en SHA-256 con el original. El ensayo usó los servicios nativos de la aplicación, sin una ventana WebView2. Queda el recorrido entre dos dispositivos en una red privada.
+
+Registros `spikes/evidence/m7-phone-kotlin-native-live-20261122.log` y `spikes/evidence/phone-jvm-source-20261122.json`.

@@ -1,5 +1,19 @@
 # M5 · Texto de estado y ampliación de interfaz
 
+## Entrada desde dos procesos de Windows
+
+22 de noviembre. Abrí la copia aislada en Simple y español con un enlace de ensayo codificado. La ventana conservó el espacio escapado y los dos parámetros. Un segundo proceso envió el mismo enlace y otro con una letra acentuada codificada. Salió con código 0 y quedó una sola ventana. La app conservó el primer enlace en el campo y mostró dos enlaces recibidos, contando cada dirección una vez.
+
+Al limpiar el primero apareció el segundo con su codificación intacta. Tab llevó el foco visible al botón de limpiar y Enter retiró el segundo enlace. La cola quedó vacía y la copia cerró con código 0. El almacén aislado solo tenía el archivo de ajustes inicial. El intento restringido no completó el envío entre procesos. La repetición en el entorno del PC sí lo comprobó. SHA-256 del ejecutable `b7c59a4546b9a4619e64a2834b2f40ca40d00e908f4b92578a765ecd99be6f7b`.
+
+El ensayo abrió los argumentos de protocolo en la copia de prueba. La asociación registrada por el instalador se comprobó en M2. Quedan la activación desde esa asociación, el portapapeles y el arrastre.
+
+## Colores forzados en WebView2
+
+21 de noviembre de 2026. Arranqué la copia aislada con los colores de alto contraste forzados en WebView2. En el primer recorrido, Historial perdía su marca visible al mover el foco a Varios enlaces. La corrección usa los colores del sistema para la selección, el foco y los controles desactivados. [Opciones de WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/webview-features-flags) · [Prueba de colores forzados de Chromium](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/web_tests/VirtualTestSuites).
+
+En el ejecutable `f9a32b37…97e9310`, Historial conservó su fondo azul mientras Tab dibujó el contorno alrededor de Varios enlaces. En Ajustes, Fin desplazó las pestañas hasta Acerca de y mostró el nombre del panel y el número de versión. Pasaron 51 pruebas nativas, compilación e inspección PE. El ensayo aplicó la opción al proceso de la copia de prueba. Queda el recorrido con Narrator y con un tema de contraste activado en Windows. Registros `spikes/evidence/m5-forced-colors-check-20261121.log` y `spikes/evidence/m5-forced-colors-pe-20261121.json`.
+
 ## Foco al guardar un ajuste
 
 2026-11-20. El buscador llevó el foco al interruptor Bandeja de Windows. Antes del ajuste, guardarlo desplazaba la sección al principio y el control quedaba fuera de la vista. La ventana final conservó visible el interruptor enfocado después de pulsar Espacio y guardar. Pasaron las 125 pruebas de interfaz. [Recorrido de la bandeja](M1-M5-BANDEJA.md).
@@ -58,3 +72,9 @@ En la ventana aislada, elegí el resultado «Importar ajustes» con el ratón y 
 Enter en el buscador abre el primer resultado y emplea la misma ruta de foco que el clic. La acción espera a que termine la composición de texto. Probé el primer resultado para «importar ajustes», «import settings» y «restaurar» en ambos modos. Pasaron las 115 pruebas de interfaz. Log `spikes/evidence/m5-settings-enter-20261119.log`.
 
 En la ventana del release `3327c6b0…f9ec086`, puse «importar ajustes» en el buscador. Con el cursor en ese campo pulsé Enter y se abrió Perfil de ajustes. El anillo de foco quedó en «Importar ajustes». El selector de archivos permaneció cerrado hasta que el botón recibiera otra acción. La prueba de Narrator queda pendiente.
+
+## Selector de fotos en español
+
+22 de noviembre. Abrí el ejecutable `6c06042a…3b4dbe92` con datos aislados y cambié el idioma desde Ajustes. Con Fotos activado amplié el contenido al 200 %. Tab llegó a «Buscar en el enlace» y mostró su borde de foco completo. Con Espacio, Fin y Enter elegí «Foto de perfil». La barra conserva un desplazamiento propio y «Buscar fotos» quedó visible. Volví al zoom inicial y cerré. La copia guardó el idioma español y conservó vacía la carpeta de salidas. Esta prueba ejercitó el zoom del contenido. Quedan Narrator y la escala de Windows. Registro `spikes/evidence/m4-m5-profile-window-zoom.json`.
+
+El 24 de noviembre, con `fa9ea60c…c7e3f` y WebView2 al 200 %, Tab desplazó el formulario hasta Formato de audio y dejó visible el borde de foco. Elegí WAV por teclado. Al avanzar, el foco saltó la portada deshabilitada y llegó a Nombres y etiquetas de música. Espacio cambió la casilla con el foco visible y la línea entre el formulario y la cola permaneció fija. Ctrl+0 restableció la ampliación y el perfil conservó sus bytes. Registro `spikes/evidence/m5-audio-zoom-window-20261124.json`.

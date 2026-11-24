@@ -29,6 +29,7 @@ Public domain transformations with Android-derived JSON vectors; engine with gen
 | W15 | I use desktop integrations without surprises | Single instance and protocol validation; optional tray/notifications; explicit opt-in autostart; metered connection policy |
 | W16 | I install, update and uninstall safely | Per-user installer tested in isolated location; old data retained; publication dry run rejects wrong tags/latest |
 | W17 | I operate with keyboard, scaling and assistive technology | Logical focus, labeled controls, 200% scale and forced colors; Narrator checked before candidate closure |
+| W18 | I send a link from my phone to download it on my PC | An explicitly paired phone sends a signed link request. Windows uses its own queue, download settings and destination, asks before contacting private addresses, and returns status without exposing file paths. Retry returns the original receipt. [Windows and Android contract](PHONE-LINK.md) |
 
 ## Out of scope
 ARM64, portable distribution, browser extension, real production signatures and publication. Deep screen-reader audit and an app-specific reduced-animation preference follow the existing deferral; respect OS reduced motion now. Payments, cloud hosting and accounts do not apply.

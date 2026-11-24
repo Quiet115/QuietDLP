@@ -11,3 +11,9 @@ Ensayo real autorizado, aislado y servido exclusivamente en loopback: `verify-mu
 Comprobación independiente posterior con ffprobe verificado: 174 hashes SHA-256 de paquetes AAC coinciden, en orden, entre el MP4 generado y el M4A final. Ambos archivos se contrastaron con sus hashes registrados y se limitaron a las rutas del fixture; lectura local con protocolos file,pipe. Evidencia music-defaults-packets.json. En este caso añadir nombre/etiquetas/portada no recomprimió el audio; no acredita otros formatos o fuentes.
 
 Sin dependencias nuevas, cuentas, archivos personales, instalador nuevo, firmas o publicación. Las copias de trabajo duraderas permanecen pendientes del contrato de propiedad ya consultado; no se borraron. Falta la matriz restante de formatos, edición manual de etiquetas, portada/ajustes de otros flujos y QA nativa. M6 y los nueve hitos siguen abiertos.
+
+## Portada y etiquetas en la ventana de Windows
+
+El 24 de noviembre, la compilación `fa9ea60c…c7e3f` abrió un enlace sintético de audio con M4A, portada y etiquetas activadas. Elegir WAV con el teclado inhabilitó la portada y mostró la explicación. Al volver a M4A, la casilla recuperó su estado. Cambiar a vídeo mostró su portada desmarcada. Al abrir otro enlace de audio en Simple, el resumen incluyó ambos ajustes.
+
+Busqué «Portada para audio» en Ajustes y desactivé ese interruptor con Espacio. Mayús+Tab permitió desactivar las etiquetas musicales. Al reabrir en Simple con otro enlace, el resumen mostró «Nombre musical y portada desactivados». El archivo de ajustes conservó los cambios byte por byte y la carpeta de salidas quedó vacía. Registro `spikes/evidence/m5-cover-preferences-window-20261124.json`.

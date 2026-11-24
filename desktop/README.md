@@ -2,7 +2,7 @@
 
 Aplicación instalable de escritorio para Windows x64, construida con Rust, Tauri 2 y una interfaz local dentro de WebView2. Licencia GPL-3.0. El producto Windows tiene su propio versionado, independiente del APK Android.
 
-La versión 0.1.0 está en desarrollo. La instalación por usuario y una descarga en la ventana se probaron con un paquete anterior. El instalador de ensayo más reciente ocupa 103,91 MiB y queda por ejecutar en un entorno limpio. El estado del proyecto recoge las pruebas y lo que falta para cerrar cada hito. [Estado comprobado](ESTADO.md) · [Matriz de funciones](replica/features.csv).
+La versión 0.1.0 está en desarrollo. Con un paquete anterior se probaron la instalación por usuario, una descarga desde la ventana y la retirada conservando datos. El instalador de ensayo más reciente ocupa 104,10 MiB. Se verificaron sus archivos internos y su firma de ensayo. Queda ejecutar el ciclo con ese paquete. [Estado comprobado](ESTADO.md) · [Matriz de funciones](replica/features.csv).
 
 ## Funciones conectadas
 
@@ -14,13 +14,16 @@ Mantén al día Ajustes → Funciones cuando cambie una función visible. Cada e
 - Vídeo y audio, tres niveles en Simple y once presets de audio en Avanzado. Calidad predeterminada, última calidad opcional y reglas por dominio.
 - Cola e historial persistentes; detalles de cada trabajo con pausa, cancelación o reanudación según su estado. El historial permite buscar por título, grupo, host, tipo, formato o resolución.
 - Desde los detalles de una descarga terminada, puedes abrir un archivo multimedia local verificado, copiar su ruta o seleccionarlo en el Explorador.
+- Desde Historial puedes enviar un archivo registrado a la Papelera. Para volver a usarlo en QuietDLP, restáuralo desde la Papelera de Windows y elige «Comprobar restauración» en Detalles. QuietDLP verifica la identidad y la huella del archivo. Si otro programa con acceso a la carpeta cambia la ruta durante el traslado, QuietDLP puede marcar el resultado para revisión manual.
+- Elige Fotos como tipo de contenido para buscar fotos en Simple o Avanzado. La galería muestra hasta 1.000 archivos y propone las primeras 100 fotos cuando encuentra más. Cada descarga admite hasta 32 MiB.
 - Varios enlaces y selección de listas con un máximo de 1.000 elementos. La cola resume el estado del grupo. Desde Detalles puedes pausarlo, reanudar sus tareas pausadas o cancelar las que siguen pendientes.
-- Recorte por tiempos, nombres personalizados, etiquetas musicales y portada. Subtítulos disponibles dentro de MP4/MKV y capítulos dentro del vídeo. Subtítulos y capítulos quedan desactivados al recortar porque usan los tiempos del vídeo completo.
+- Recorte por tiempos, nombres personalizados, etiquetas musicales y portada. Guarda los subtítulos dentro de MP4/MKV o en archivos SRT junto al vídeo. En Avanzado, conserva los capítulos dentro del vídeo o guárdalos en una carpeta de vídeos separados. Si el enlace ofrece menos de dos capítulos, se guarda el vídeo completo. El recorte usa su propio intervalo. La división y los subtítulos se eligen por separado.
 - Conversión de un archivo elegido mediante el selector de Windows, conservando el original. Tras cerrar la aplicación hace falta seleccionarlo otra vez para reanudar una conversión.
 - Preferencias, búsqueda de ajustes, seis paletas incluidas y un editor para crear o editar paletas propias. QuietDLP se abre en inglés la primera vez y permite cambiar a español.
-- Perfil de ajustes portable en JSON de hasta 8 MB. La importación muestra una vista previa y requiere confirmación. El historial y las páginas seguidas quedan pendientes de conexión al perfil.
-- Las páginas seguidas permiten revisar novedades y elegir cuáles descargar. Las pruebas de seguimiento usaron un servidor local.
-- Puedes revisar e importar un `cookies.txt` en un almacén cifrado de Windows. La entrega de esas sesiones al motor sigue pendiente.
+- Perfil portable en JSON de hasta 8 MB, con historial y páginas seguidas opcionales. Importa solo los ajustes o el perfil completo. Para aplicar el perfil completo, vuelve a abrir QuietDLP. El historial importado sirve de referencia. La primera revisión de cada página importada se inicia a mano.
+- Las páginas seguidas permiten revisar novedades y elegir cuáles descargar. La prueba con un canal público conservó sus 23 entradas al reabrir y volver a revisar la página.
+- La versión 0.1 permite revisar e importar un `cookies.txt` en un almacén cifrado con DPAPI de Windows. Las sesiones quedan en el almacén. El motor trabaja sin esas credenciales mientras no pueda limitar su uso al anfitrión exacto.
+- gallery-dl se incluye con una versión fija en 0.1. Las nuevas versiones llegarán con una actualización de QuietDLP, tras comprobar la firma del manifiesto y la suma del binario.
 - Espera de conexión y política de red medida, con reintentos de errores de conexión. Las conversiones locales pueden continuar durante esa espera.
 - Límite de transferencia por descarga nueva, guardado en KiB/s y desactivado por defecto. Cada trabajo conserva su valor al reanudar; no es un límite global de la cola ni una garantía para todos los transportes.
 - Proxy HTTP/HTTPS opcional para inspeccionar enlaces/listas y aceptar descargas o grupos nuevos, sin credenciales en la dirección. Vacío conserva la configuración de red del motor; no modifica Windows.
@@ -42,7 +45,9 @@ Comentarios muestra el diagnóstico y el enlace antes de copiar. Sin acceso al p
 
 ## Pendientes relevantes
 
-Quedan galerías y fotos de perfil, presentaciones desde galerías, claves de sitios, subtítulos separados, división por capítulos y la instalación de actualizaciones de la app. También queda incorporar la Papelera, restaurar el perfil completo y probar el seguimiento remoto. SponsorBlock aún requiere pruebas en la ventana, con el servicio real y con más formatos.
+Quedan el seguimiento de galerías y el audio remoto de una galería para presentaciones. También faltan las claves de sitios, la instalación de actualizaciones y la restauración de un perfil completo desde una instalación limpia. Queda la aceptación de envío a la Papelera desde la ventana. SponsorBlock requiere pruebas en la ventana, con el servicio real y con más formatos.
+
+El receptor de enlaces del teléfono está en pruebas y se activa desde Ajustes. QuietDLP comprueba el destino inicial al recibir el enlace y vuelve a comprobarlo antes de ejecutar el motor. La verificación de cada redirección y conexión posterior sigue pendiente. Los trabajos enviados desde el teléfono con proxy configurado quedan bloqueados hasta incorporar esa comprobación. [Pruebas del receptor](docs/evidence/M7-ENLACE-TEL-WINDOWS.md).
 
 La app separa las carpetas de datos y de trabajo. Retira una copia privada registrada cuando verifica la identidad de ambos archivos y confirma que su SHA-256 coincide. Si la verificación o la retirada falla, conserva la copia y muestra un aviso. [Pruebas de limpieza](docs/evidence/M4-LIMPIEZA-COPIAS-PRIVADAS.md).
 
@@ -69,7 +74,11 @@ La ruta es un parámetro: el CLI no está instalado por este script. La verifica
 
 Los cinco motores deben estar preparados en las ubicaciones de fixtures de [spec/engines.json](spec/engines.json). `prepare-engines.ps1` comprueba sus SHA-256 antes de copiarlos como recursos y rechaza reemplazar un recurso con contenido distinto. No descarga binarios por su cuenta. Los fixtures, binarios, claves de ensayo y paquetes generados se mantienen fuera de Git. No hay dependencias de frontend que instalar.
 
-El registro `dist/build.json` identifica versión, plataforma, revisión, cambios pendientes, compilador, tamaño y SHA-256 del instalador. En el último intento Windows bloqueó NSIS. Se conservó el instalador anterior y se volvió a verificar su firma de prueba sin red. Quedan preparar el instalador con los cambios recientes y probar el ciclo completo en un entorno limpio. [Ensayo de empaquetado](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+La receta del instalador también requiere GnuPG. Usa la clave pública y la firma del manifiesto fijadas en `spec/gallery-dl-signature.json`. Verifica el ejecutable incluido en un llavero temporal y puede ejecutarse sin conexión.
+
+El registro `dist/build.json` identifica versión, plataforma, revisión, cambios pendientes, compilador, tamaño y SHA-256 del instalador. El paquete más reciente se generó en la carpeta de verificación, con su propio registro. Se comprobó su contenido por extracción y se verificó con una clave de ensayo. Queda probar el ciclo completo en un entorno limpio. [Ensayo de empaquetado](docs/evidence/M9-RECONSTRUCCION-20261119.md).
+
+Al desinstalar la copia de prueba conservando datos, Windows retiró los archivos de la aplicación, el acceso de Inicio y el protocolo `quietdlp://`. Los datos y la clave de preferencias `HKCU\Software\quietdlp\QuietDLP` quedaron guardados para conservar las preferencias del usuario. [Prueba de desinstalación](docs/evidence/M2-INSTALACION-REAL.md).
 
 Más detalle: [compilación y manifiesto](docs/BUILD.md), [destinos de red y privacidad](docs/RED.md), [licencias](LICENCIAS.md), [avisos de Rust Windows](AVISOS-RUST-WINDOWS.md) y [criterios por hito](docs/PLAN-HITOS.md).
 

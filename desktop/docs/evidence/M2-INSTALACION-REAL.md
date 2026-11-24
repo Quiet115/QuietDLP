@@ -52,4 +52,6 @@ Comprobé que desaparecieron la carpeta de instalación, el ejecutable, el desin
 
 Cotejé el SHA-256 de los 12 archivos del registro previo, con coincidencia en todos. El almacén conserva los diez trabajos. Se conservan los ocho vídeos sintéticos, los ajustes, el seguimiento y las sesiones de prueba. La comprobación cubre la carpeta de datos aislada usada en el recorrido de M2.
 
-Registros locales spikes/evidence/m2-retention-preflight-20261120.json y m2-retention-result-20261120.json. Prueba superada. El cierre formal de M2 queda pendiente de la revisión de Claude.
+Registros locales spikes/evidence/m2-retention-preflight-20261120.json y m2-retention-result-20261120.json. Prueba superada. Claude autorizó el cierre formal de M2 el 21 de noviembre a las 01:45 Bogotá. [Criterios y revisión](../M2-CIERRE-PENDIENTES.md).
+
+El 21 de noviembre volví a cotejar los 12 archivos del ensayo con las huellas anteriores a la retirada. Coinciden los 12 y el desinstalador de la copia sigue ausente. Registro local `m2-retention-recheck-20261121.json`.

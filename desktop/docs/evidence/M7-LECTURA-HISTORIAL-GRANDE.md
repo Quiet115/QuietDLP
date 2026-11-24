@@ -1,5 +1,11 @@
 # M7 · Rendimiento del historial y la cola
 
+## Repetición del 21 de noviembre
+
+El almacén reabrió 5.000 registros sintéticos en 93 ms. Los servicios nativos abrieron 5.000 filas en 1.022 ms y prepararon la respuesta de la aplicación a los 1.138 ms. La serialización se completó a los 1.326 ms y produjo 2.533.007 bytes. Son tiempos acumulados del mismo ensayo. La ventana se midió por separado en el recorrido de abajo.
+
+La búsqueda de duplicados para 1.000 enlaces sobre esas 5.000 filas tardó 27 ms en mediana y 28 ms como máximo usando el lote. Las consultas individuales tardaron 18,7 s. En una prueba distinta, una conexión fallida agotó sus seis reintentos en 106 s. Conservó el identificador del único trabajo. Registro `spikes/evidence/m7-release-baselines-retry-20261121.log`.
+
 ## Lectura de 5.000 entradas
 
 2026-11-19, Bogotá. Ejecuté `five_thousand_history_sized_records_load_within_the_local_budget` en la revisión usada para reconstruir el instalador M9. La prueba escribió 5.000 entradas sintéticas y las recuperó del almacén principal. Las 5.000 coincidieron. La lectura y deserialización tardaron 97,4449 ms frente al presupuesto de 500 ms de la prueba. El proceso completo terminó en 0,21 s. Evidencia `spikes/evidence/m7-storage-5000-20261119.log`.
@@ -46,15 +52,75 @@ Esta es una muestra de una ejecución en este PC. La cifra de CPU excluye al pro
 
 Una primera apertura con perfil nuevo llegó a Ajustes y cerró con código cero, pero la herramienta no detectó el control a tiempo para medirlo. La última ventana quedó minimizada al detectarse actividad del usuario. Al retomar comprobé que cerró con código cero. Quedan varias muestras con perfil nuevo y una repetición en un entorno limpio. Registro spikes/evidence/m7-window-startup-20261120.json.
 
+## Primera apertura con perfil nuevo · 2026-11-21
+
+Abrí el release `40D8F167…BE3FD` con un perfil WebView2 nuevo y 5.000 registros sintéticos. La herramienta observó la ventana a los 200 ms y el nombre accesible de Ajustes a los 1.432 ms. Ya en la ventana, Historial mostró las 5.000 filas al observarlo 378 ms después de pulsar el botón. Ajustes mostró su buscador 410 ms después de pulsarlo desde Historial.
+
+Los tiempos incluyen la observación y la automatización. Esta muestra separa el tiempo hasta que aparece el control del tiempo de la acción medido después. Cerró con código cero y se conservaron las huellas de la cola y los ajustes. Registro local `m7-first-profile-window-20261121.json`.
+
 ## Comparación con el presupuesto del plan
 
 El presupuesto orientativo de diseño es una ventana usable en menos de 1,5 s, reposo cercano al 0 % de CPU, menos de 200 MB de memoria en reposo con WebView2 y un instalador menor de 150 MB. Las siguientes cifras corresponden a copias y condiciones concretas.
 
 | Medida | Resultado observado |
 | --- | --- |
-| Primera interacción al reabrir | Ajustes respondió como máximo a los 1,344 s de esa reapertura. Falta la muestra en frío con perfil nuevo. |
+| Primera interacción al reabrir | Ajustes respondió como máximo a los 1,344 s de esa reapertura. Con un perfil WebView2 nuevo, el nombre accesible del botón se observó a los 1,432 s. Falta medir la acción en frío dentro del mismo intervalo. |
 | CPU sin descargas, con 5.000 entradas cargadas | 1,35 % de un núcleo lógico durante 8,09 s tras estabilizarse. |
 | Memoria privada en reposo con WebView2 | 166,52 MiB (174,61 MB) en la copia instalada de ensayo y 214,10 MiB (224,50 MB) con 5.000 filas cargadas. La muestra con historial grande supera la referencia de 200 MB. |
 | Instalador de prueba | 109.100.744 bytes (109,10 MB). Queda repetir la medida con el paquete final. |
 
 [Reposo de la copia instalada](M2-INSTALACION-REAL.md) · [Paquete de prueba](M9-RECONSTRUCCION-20261119.md).
+
+## Comparación con y sin historial · 2026-11-22
+
+Abrí dos perfiles WebView2 nuevos con el mismo ejecutable `29d22f84…58433`. Los dos tenían la misma configuración y las actualizaciones desactivadas. Uno tenía una cola vacía y el otro 5.000 trabajos sintéticos. Medí ocho segundos en Cola tras esperar 20 segundos desde el primer bucle de mensajes inactivo. La muestra incluyó el proceso nativo y seis descendientes WebView2 en ambos casos.
+
+| Perfil | Memoria privada total | Proceso nativo | CPU de un procesador lógico |
+| --- | ---: | ---: | ---: |
+| Vacío | 201,77 MB | 7,04 MB | 4,68 % |
+| 5.000 trabajos | 217,70 MB | 18,19 MB | 1,56 % |
+
+La diferencia observada fue de 15,93 MB en total, de los que 11,15 MB corresponden al proceso nativo. Los dos perfiles superaron la referencia de 200 MB en esta tanda. Una muestra por perfil permite dimensionar la diferencia. Hace falta repetir para comparar CPU y separar el efecto del historial del arranque de WebView2.
+
+Historial mostró los dos recuentos esperados. En el perfil grande, escribir el dígito «5» en el buscador dejó 1.356 de 5.000 tareas. Las dos ventanas cerraron con código cero y las huellas de la cola y los ajustes coincidieron con las iniciales. Registros `test-data/m7-compare-empty-20261122-6775b85e` y `test-data/m7-compare-history-20261122-64155b14`, archivos `memory.json` y `exit.json`.
+
+Quité la copia del árbol JSON que el almacén hacía antes de deserializar. La prueba de lectura recuperó los 5.000 registros en 84,628 ms y las regresiones conservaron el respaldo válido y el rechazo de versiones futuras. La siguiente compilación, `b54f87cd…205d05`, dio 208,94 MB sin historial y 217,81 MB con 5.000 trabajos. El proceso nativo ocupó 7,07 y 18,59 MB respectivamente. Ambas copias cerraron con código cero y conservaron sus datos. La comparación todavía supera los 200 MB. Registros `spikes/evidence/m4-m7-reopen-and-history-storage-20261122.log` y `test-data/m7-compare-empty-20261122-ca28d87b` y `test-data/m7-compare-history-20261122-7c6627d6`.
+
+La respuesta inicial para 5.000 filas pasó de 2.532.870 a 1.198.056 bytes, un 52,7 % menos. La ventana recibe solo los indicadores que necesita para las acciones del historial. La prueba cotejó las 5.000 filas y la huella de la cola. Desde el inicio hasta dejar serializada la respuesta transcurrieron 465,708 ms en depuración en esta muestra. Registro `spikes/evidence/m7-native-snapshot-projection-20261122.log`. [Acciones comprobadas en ventana](M8-AVISOS-WINDOWS.md#datos-de-historial-en-la-ventana).
+
+Con esa versión, `ba120545…abc053`, medí 198,24 MB con el historial vacío y 225,82 MB con 5.000 trabajos. El proceso nativo registró 7,08 y 18,53 MB respectivamente. Reducir la respuesta no acreditó una reducción de memoria en reposo. En la ventana, el teclado filtró de 5.000 a una sola fila al escribir «5000». Las dos copias cerraron con código cero y conservaron cola y ajustes. Registros `test-data/m7-compare-empty-20261122-f5601493` y `test-data/m7-compare-history-20261122-45c3d1f8`.
+
+El 23 de noviembre repetí la prueba nativa de 5.000 filas tras añadir los nombres de capítulos al historial. La respuesta con trabajos de un archivo conservó los 1.198.056 bytes anteriores. Los servicios abrieron en 365,377 ms y la respuesta quedó serializada en 440,724 ms en esta ejecución de depuración. Queda la medición de memoria y respuesta con WebView2 en la candidata. Registro `spikes/evidence/m7-snapshot-after-chapters-20261123.log`.
+
+## Preparación directa del historial para la ventana
+
+23 de noviembre. El estado inicial y las recuperaciones de la vista construyen los datos que usa WebView2 directamente a partir de la cola, sin copiar primero cada registro interno. La secuencia y las filas se toman bajo el mismo bloqueo. La regresión comparó la respuesta con la del cambio individual y confirmó que los datos privados del diario y las salidas quedan fuera. La prueba nativa volvió a serializar 5.000 filas en 1.198.056 bytes y conservó la cola en disco. Registro `spikes/evidence/m7-direct-projection-5000-20261123.log`.
+
+En un perfil WebView2 nuevo con el ejecutable `db9dcc80…d9fd`, medí 212,50 MB de memoria privada del conjunto y 18,09 MB del proceso nativo. Durante 8,024 s en Cola, el conjunto ocupó el 0,19 % de un procesador lógico. Historial mostró 5.000 filas y el filtro «5000» dejó una. La aplicación cerró con código 0 y conservaron su huella la cola y los ajustes. La muestra sigue por encima de la referencia de 200 MB. Vale como medida de esta ejecución y queda por repetir en un Windows limpio. Registros `spikes/evidence/m7-direct-projection-window-20261123.log` y `test-data/m7-compare-history-20261123-d64c6d66`.
+
+### Dos repeticiones por tamaño de historial
+
+El 24 de noviembre repetí con el ejecutable `fa9ea60c…c7e3f` en cuatro perfiles aislados nuevos. Alterné vacío, 5.000, 5.000 y vacío. En Cola, cada medición de CPU duró unos ocho segundos tras esperar veinte. El cálculo incluye la aplicación y sus seis procesos WebView2.
+
+| Entradas guardadas | Memoria privada del conjunto | CPU de un procesador lógico |
+| --- | --- | --- |
+| 0 | 190,28 y 186,29 MB | 0,39 % y 2,53 % |
+| 5.000 | 199,97 y 198,67 MB | 0,39 % y 0,98 % |
+
+Las dos muestras de 5.000 quedaron por debajo de la referencia de 200 MB en este equipo. Fuera de la medición de reposo, Historial mostró 5.000 filas y la búsqueda «5000» dejó una. Las cuatro aperturas conservaron la cola y los ajustes y cerraron con código cero. Queda la medición en una instalación limpia. Registro `spikes/evidence/m7-idle-two-pairs-20261124.json`.
+
+La prueba nativa explícita volvió a verificar las 5.000 filas después de acotar los ajustes de arranque. Fue una prueba de la respuesta nativa, sin otra medición de memoria en la ventana. Registro `spikes/evidence/m7-five-thousand-preference-projection-20261124.log`.
+
+## Recuperación cuando llegan más cambios durante una consulta
+
+23 de noviembre. Reproduje en la interfaz renderizada que Historial omitía el resultado de una descarga terminada si su evento llegaba mientras se recuperaba un salto anterior de secuencia. Si ya hay una consulta en curso, la ventana conserva la secuencia más alta recibida. Cuando la consulta termina, pide otra vista si entretanto llegó un evento que la vista actual aún no refleja. Si ya llegó un estado completo más nuevo, evita repetir la consulta. Una consulta correcta de fondo conserva el aviso que el usuario tenía en pantalla.
+
+La interfaz con IPC simulado pasó 64 rondas distribuidas entre dos arranques. Incluyeron eventos sucesivos, retrasados, fuera de orden, consultas fallidas y estados completos que sustituyeron eventos pendientes. También pasaron el cambio entre Cola e Historial, el filtro y los detalles. En las rondas de recuperación llegaron todos los estados finales y se consumió solo el número de consultas esperado. Registros `spikes/evidence/m7-queue-recovery-red-20261123.log`, `spikes/evidence/m7-queue-recovery-notice-red-20261123.log` y `spikes/evidence/m7-queue-recovery-20261123.json`.
+
+En Windows, el ejecutable `aecb0b66…1d5e` reanudó cinco descargas de bucle invertido. Escape cerró Detalles durante las transferencias. Pasé a Historial y allí aparecieron los cinco resultados al terminar. Cada archivo tuvo 1.165.896 bytes, la huella de la fuente y una identidad registrada. Se conservó el archivo vecino y la tarea de control siguió pausada. El servidor quedó sin transferencias abiertas y la app salió con código cero. Registro `spikes/evidence/m7-queue-sequence-window-20261123.json`.
+
+24 de noviembre. La región de anuncios del DOM quedó vacía al recuperar una tarea terminada. La corrección anuncia el estado si recupera una tarea conocida y resume el recuento si recupera varias. En la prueba, un evento duplicado mantuvo un solo anuncio y una tarea antigua del historial no entró en el recuento. Queda escuchar los avisos con Narrator. Registros `spikes/evidence/m5-queue-live-recovery-red-20261123.log` y `spikes/evidence/m5-queue-live-recovery-green-20261124.log`.
+
+## Cerrar y reabrir durante cinco descargas
+
+24 de noviembre. Cerré la ventana con cinco descargas activas contra el servidor de prueba. El primer proceso salió con código 0 y la cola guardó cinco pausas entre el 41 % y el 43 %. Tras reabrir y reanudar el grupo, las cinco peticiones HTTP retomaron bytes ya guardados. Historial mostró cinco tareas terminadas. Cada archivo coincidió con la fuente, el vecino conservó sus bytes y la otra tarea siguió pausada. Los diez procesos de motor observados en cada apertura terminaron y el servidor quedó sin transferencias abiertas. Registros `spikes/evidence/m7-reopen-five-window-20261124.json` y `spikes/evidence/m7-reopen-five-process-verification-20261124.json`.
