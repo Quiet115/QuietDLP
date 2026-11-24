@@ -1,5 +1,45 @@
 use qdlp_core::settings::Settings;
 use serde_json::{Value, json};
+
+#[test]
+fn photo_fallback_is_enabled_unless_older_settings_explicitly_disable_it() {
+    assert!(Settings::default().photos_enabled());
+    for (value, expected) in [
+        (json!(true), true),
+        (json!(false), false),
+        (json!(null), true),
+    ] {
+        let settings: Settings = serde_json::from_value(json!({"photos_enabled":value})).unwrap();
+        assert_eq!(settings.photos_enabled(), expected);
+    }
+}
+
+#[test]
+fn remembering_subtitles_is_opt_in_and_records_only_format_and_language_codes() {
+    use qdlp_core::options::SubtitleChoice;
+
+    let choice = SubtitleChoice {
+        mode: "mkv".into(),
+        codes: vec!["es-419".into(), "en".into()],
+        include_auto: true,
+    };
+    let old = Settings::default();
+    assert!(old.remember_subtitles(&choice).unwrap().is_none());
+    let enabled = old.updated(&json!({"remember_subtitles":true})).unwrap();
+    let saved = enabled.remember_subtitles(&choice).unwrap().unwrap();
+    let reopened: Settings = serde_json::from_value(serde_json::to_value(saved).unwrap()).unwrap();
+    assert_eq!(
+        reopened.values()["last_subtitles"],
+        json!({"mode":"mkv","codes":["es-419","en"],"include_auto":false})
+    );
+    assert!(reopened.remember_subtitles(&choice).unwrap().is_none());
+    let invalid = SubtitleChoice {
+        codes: vec!["all".into()],
+        ..choice
+    };
+    assert!(reopened.remember_subtitles(&invalid).is_err());
+}
+
 #[test]
 fn proxy_policy_accepts_only_credential_free_http_origins_and_preserves_job_choices() {
     use qdlp_core::{media::Quality, options::DownloadOptions};

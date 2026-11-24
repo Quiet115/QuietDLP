@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "testOnlyKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "cases": [
+    {
+      "method": "POST",
+      "path": "/v1/links",
+      "timestamp": "1763726400",
+      "nonce": "AAECAwQFBgcICQoLDA0ODw",
+      "body": "{\"v\":1,\"id\":\"7d2b00ab-7cb6-4b8e-9cc0-5c0afee93233\",\"url\":\"https://example.test/niño?part=1&cut=2\",\"title\":\"Vídeo de prueba\",\"kind\":\"auto\"}",
+      "bodySha256": "e7adf6af2447c2e4af5df5ea0bed72548ac248e8718ae3d8655f894acad51c4a",
+      "signedMessage": "POST\n/v1/links\n1763726400\nAAECAwQFBgcICQoLDA0ODw\ne7adf6af2447c2e4af5df5ea0bed72548ac248e8718ae3d8655f894acad51c4a",
+      "signature": "d9YSKsiQi9Jl3Kc83DeQNkCkh5MqIoy_tMi8adAoxzE"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/links/7d2b00ab-7cb6-4b8e-9cc0-5c0afee93233",
+      "timestamp": "1763726400",
+      "nonce": "EBESExQVFhcYGRobHB0eHw",
+      "body": "",
+      "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signedMessage": "GET\n/v1/links/7d2b00ab-7cb6-4b8e-9cc0-5c0afee93233\n1763726400\nEBESExQVFhcYGRobHB0eHw\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "LFUzEOBFc9Uk1PdChR3lH80yY2mKZbjsPXlAMWmTzzw"
+    }
+  ]
+}

@@ -15,7 +15,7 @@ impl std::fmt::Display for InvalidSettings {
 }
 impl std::error::Error for InvalidSettings {}
 fn defaults() -> Map<String, Value> {
-    json!({"sponsor_mode":"off","sponsor_cats":"sponsor,selfpromo,interaction","name_template":"{title}","win_proxy":"","win_speed_kib":0,"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","win_tray":false,"win_tray_confirmed":false,"win_taskbar_progress":false,"win_keep_awake":true,"max_parallel":3,"win_metered":true,"app_update_check":true,"auto_update":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0}).as_object().expect("constant settings object").clone()
+    json!({"sponsor_mode":"off","sponsor_cats":"sponsor,selfpromo,interaction","name_template":"{title}","win_proxy":"","win_speed_kib":0,"cover_audio":true,"cover_video":false,"music_names":true,"site_rules":"[]","mode":"best_video","language":"en","palette":"obsidian","follow_system_mode":false,"palette_dark":"obsidian","palette_light":"paper","win_tray":false,"win_tray_confirmed":false,"win_taskbar_progress":false,"win_keep_awake":true,"max_parallel":3,"win_metered":true,"app_update_check":true,"auto_update":true,"advanced":false,"remember_last":false,"last_kind":"VIDEO","last_height":0,"last_audio_format":"m4a","last_audio_bitrate":0,"remember_subtitles":false,"last_subtitles":null}).as_object().expect("constant settings object").clone()
 }
 fn valid(key: &str, value: &Value) -> bool {
     match key {
@@ -37,9 +37,6 @@ fn valid(key: &str, value: &Value) -> bool {
         "win_proxy" => value
             .as_str()
             .is_some_and(|s| s.is_empty() || crate::input::proxy_url(s).is_some()),
-        "site_rules" => value
-            .as_str()
-            .is_some_and(|text| crate::rules::checked_rules(text).is_ok()),
         "mode" => value
             .as_str()
             .is_some_and(|mode| crate::selection::mode_quality(mode).is_some()),
@@ -60,6 +57,21 @@ fn valid(key: &str, value: &Value) -> bool {
             matches!(v, "best" | "m4a" | "mp3" | "opus" | "flac" | "alac" | "wav")
         }),
         "last_audio_bitrate" => value.as_u64().is_some_and(|v| u32::try_from(v).is_ok()),
+        "last_subtitles" => {
+            value.is_null()
+                || serde_json::from_value::<crate::options::SubtitleChoice>(value.clone())
+                    .ok()
+                    .is_some_and(|choice| {
+                        !choice.include_auto
+                            && json!(choice) == *value
+                            && crate::options::DownloadOptions {
+                                subtitles: Some(choice),
+                                ..Default::default()
+                            }
+                            .arguments(&Quality::default())
+                            .is_ok()
+                    })
+        }
         "advanced"
         | "follow_system_mode"
         | "win_tray"
@@ -70,6 +82,7 @@ fn valid(key: &str, value: &Value) -> bool {
         | "app_update_check"
         | "auto_update"
         | "remember_last"
+        | "remember_subtitles"
         | "cover_audio"
         | "cover_video"
         | "music_names" => value.is_boolean(),
@@ -85,6 +98,22 @@ fn valid_with_palettes(key: &str, value: &Value, settings: &Map<String, Value>) 
                     .into_iter()
                     .any(|palette| palette.id == id && palette.fits(key))
             }))
+}
+
+fn validate_values<'a>(
+    keys: impl IntoIterator<Item = &'a String>,
+    values: &mut Map<String, Value>,
+) -> Result<(), InvalidSettings> {
+    for key in keys {
+        if key == "site_rules" {
+            let text = values[key].as_str().ok_or(InvalidSettings)?;
+            let rules = crate::rules::checked_rules(text).map_err(|_| InvalidSettings)?;
+            values.insert(key.clone(), crate::selection::encode_rules(&rules).into());
+        } else if !valid_with_palettes(key, &values[key], values) {
+            return Err(InvalidSettings);
+        }
+    }
+    Ok(())
 }
 
 fn custom_desktop_palettes(settings: &Map<String, Value>) -> Vec<crate::palettes::DesktopPalette> {
@@ -139,6 +168,12 @@ impl Settings {
             .as_str()
             .filter(|s| !s.is_empty())
             .and_then(crate::input::proxy_url)
+    }
+    pub fn photos_enabled(&self) -> bool {
+        self.0
+            .get("photos_enabled")
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
     }
     /// Capture the current transfer policy while preserving explicit per-job processing choices.
     pub fn processing_for_download(
@@ -246,6 +281,23 @@ impl Settings {
         quality.arguments().map_err(|_| InvalidSettings)?;
         self.updated(&json!({"last_kind":if quality.kind==Kind::Audio {"AUDIO"} else {"VIDEO"},"last_height":quality.height,"last_audio_format":quality.audio_format,"last_audio_bitrate":quality.audio_bitrate})).map(Some)
     }
+    pub fn remember_subtitles(
+        &self,
+        choice: &crate::options::SubtitleChoice,
+    ) -> Result<Option<Self>, InvalidSettings> {
+        if self.0["remember_subtitles"] != true {
+            return Ok(None);
+        }
+        let remembered = crate::options::SubtitleChoice {
+            include_auto: false,
+            ..choice.clone()
+        };
+        let values = json!({"last_subtitles": remembered});
+        if values["last_subtitles"] == self.0["last_subtitles"] {
+            return Ok(None);
+        }
+        self.updated(&values).map(Some)
+    }
     pub(crate) fn from_value(value: Value) -> Result<Self, InvalidSettings> {
         let Value::Object(mut values) = value else {
             return Err(InvalidSettings);
@@ -254,24 +306,14 @@ impl Settings {
         for (key, value) in &defaults {
             values.entry(key.clone()).or_insert_with(|| value.clone());
         }
-        if defaults
-            .keys()
-            .any(|key| !valid_with_palettes(key, &values[key], &values))
-        {
-            return Err(InvalidSettings);
-        }
+        validate_values(defaults.keys(), &mut values)?;
         Ok(Self(values))
     }
     pub fn updated(&self, changes: &Value) -> Result<Self, InvalidSettings> {
         let changes = changes.as_object().ok_or(InvalidSettings)?;
         let mut next = self.0.clone();
         next.extend(changes.clone());
-        if changes
-            .iter()
-            .any(|(key, value)| !valid_with_palettes(key, value, &next))
-        {
-            return Err(InvalidSettings);
-        }
+        validate_values(changes.keys(), &mut next)?;
         Ok(Self(next))
     }
     pub fn custom_desktop_palettes(&self) -> Vec<crate::palettes::DesktopPalette> {

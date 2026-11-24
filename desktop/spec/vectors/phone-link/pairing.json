@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "testOnly": true,
+  "certificateDerBase64": "MIIBTjCB9qADAgECAgkA/DGMhBkvWCkwCgYIKoZIzj0EAwIwIzEhMB8GA1UEAxMYUXVpZXRETFAgcGFpcmluZyBleGFtcGxlMB4XDTI2MDEwMTAwMDAwMFoXDTM2MDEwMTAwMDAwMFowIzEhMB8GA1UEAxMYUXVpZXRETFAgcGFpcmluZyBleGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEfOBDbZqc0LN4RcJGecZTiyw6HLAGLzflEjnvfJH3O8BFUSiigwR+4v+qO1MhrhewPELarPHOxI3/YiYJ10jqIKMTMBEwDwYDVR0RBAgwBocEwKgKFDAKBggqhkjOPQQDAgNHADBEAiAJobRoBDz4a2izJwXlSAzprAsKNZxG4llic8mJ32Oj/QIgfhAhTHHrpPkZ+6WCZdAXIJ8Pfs4Q0K/LR8w0D7Lvlqk=",
+  "sha256Base64Url": "ScqyUDCOz1dydmc8o3rS4sSSVTwoNtBLeHKrqzVny6M",
+  "host": "192.168.10.20",
+  "port": 42785,
+  "code": "089321",
+  "link": "quietdlp://pair?v=1&h=192.168.10.20&p=42785&fp=ScqyUDCOz1dydmc8o3rS4sSSVTwoNtBLeHKrqzVny6M&c=089321"
+}

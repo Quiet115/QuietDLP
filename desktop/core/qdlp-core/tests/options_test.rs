@@ -1,6 +1,41 @@
 use qdlp_core::{media::Kind, options::*};
 use serde_json::json;
 #[test]
+fn chapter_splitting_is_an_explicit_video_option_with_compatible_timing() {
+    use qdlp_core::media::{Quality, TrimRange};
+    let options: DownloadOptions = serde_json::from_value(json!({"split_chapters":true})).unwrap();
+    assert!(
+        options
+            .arguments(&Quality::default())
+            .unwrap()
+            .iter()
+            .any(|arg| arg == "--split-chapters")
+    );
+    let audio = Quality {
+        kind: Kind::Audio,
+        ..Quality::default()
+    };
+    assert_eq!(
+        options.arguments(&audio).unwrap_err(),
+        "invalid_video_options"
+    );
+    assert_eq!(
+        options
+            .validate_timing(Some(TrimRange { start: 1, end: 2 }))
+            .unwrap_err(),
+        "video_options_with_trim"
+    );
+    let mixed: DownloadOptions = serde_json::from_value(
+        json!({"split_chapters":true,"subtitles":{"codes":["en"],"mode":"file","include_auto":false}}),
+    )
+    .unwrap();
+    assert_eq!(
+        mixed.arguments(&Quality::default()).unwrap_err(),
+        "chapter_split_conflict"
+    );
+}
+
+#[test]
 fn subtitle_catalog_names_preserve_original_tracks_and_fallbacks() {
     let root = json!({"title":"Example", "subtitles":{
         "nl":[{"name":"Site Dutch"}], "tr":[{}],
@@ -83,13 +118,25 @@ fn embedded_video_options_are_bounded_and_do_not_enable_multifile_outputs() {
         );
     }
     invalid = value.clone();
-    invalid["subtitles"]["mode"] = json!("file");
+    invalid["subtitles"]["mode"] = json!("archive");
     assert!(
         serde_json::from_value::<DownloadOptions>(invalid)
             .unwrap()
             .arguments(&Quality::default())
             .is_err()
     );
+    let mut separate = value.clone();
+    separate["subtitles"]["mode"] = json!("file");
+    let args = serde_json::from_value::<DownloadOptions>(separate)
+        .unwrap()
+        .arguments(&Quality::default())
+        .unwrap();
+    assert!(args.iter().any(|argument| argument == "--write-subs"));
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["--convert-subs", "srt"])
+    );
+    assert!(!args.iter().any(|argument| argument == "--remux-video"));
     let audio = Quality {
         kind: Kind::Audio,
         ..Default::default()

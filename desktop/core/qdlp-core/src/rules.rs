@@ -1,7 +1,8 @@
 //! Strict Windows preference adapter for the Android portable rule representation.
 use crate::{
+    input::parsed_web_url,
     media::{Kind, Quality},
-    selection::{SiteRule, normalize_host},
+    selection::SiteRule,
 };
 use serde::Deserialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,11 +19,19 @@ impl RuleError {
     }
 }
 pub fn canonical_host(input: &str) -> Result<String, RuleError> {
-    if input.len() > 2048 {
+    if input.len() > 2048 || input.trim().chars().any(char::is_control) {
         return Err(RuleError::Invalid);
     }
-    let host = normalize_host(input).ok_or(RuleError::Invalid)?;
-    let url = url::Url::parse(&format!("https://{host}/")).map_err(|_| RuleError::Invalid)?;
+    let input = input.trim();
+    let has_scheme = input
+        .split_once("://")
+        .is_some_and(|(scheme, _)| !scheme.contains(['/', '?', '#']));
+    let url = if has_scheme {
+        parsed_web_url(input)
+    } else {
+        parsed_web_url(&format!("https://{input}"))
+    }
+    .ok_or(RuleError::Invalid)?;
     let mut host = url.host_str().ok_or(RuleError::Invalid)?;
     while let Some(rest) = host
         .strip_prefix("www.")
@@ -30,7 +39,8 @@ pub fn canonical_host(input: &str) -> Result<String, RuleError> {
     {
         host = rest;
     }
-    if host.len() > 253
+    if !host.contains('.')
+        || host.len() > 253
         || host.split('.').any(|part| {
             part.is_empty()
                 || part.len() > 63

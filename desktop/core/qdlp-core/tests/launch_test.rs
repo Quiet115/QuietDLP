@@ -111,3 +111,27 @@ fn displaying_an_incoming_snapshot_does_not_consume_links_before_explicit_acknow
     assert!(inbox.snapshot().error.is_none());
     assert_eq!(inbox.snapshot().urls.len(), 1);
 }
+
+#[test]
+fn the_inbox_bounds_normalized_links_from_every_source_and_admits_batches_atomically() {
+    use qdlp_core::launch::LaunchInbox;
+    let mut inbox = LaunchInbox::default();
+    let original = "https://example.test/accepted";
+    inbox.offer(incoming_links([original]));
+    let oversized = format!("https://example.test/{}", "é".repeat(1500));
+    assert!(oversized.len() < 8192);
+    assert_eq!(
+        incoming_links([oversized.as_str()]).err(),
+        Some("incoming_link_too_long")
+    );
+    assert!(inbox.offer(Ok(vec![
+        "https://example.test/also-valid".into(),
+        oversized,
+    ])));
+    assert_eq!(inbox.snapshot().urls, [original]);
+    assert_eq!(inbox.snapshot().error, Some("incoming_link_too_long"));
+    inbox.acknowledge(None);
+    assert!(inbox.offer(Ok(vec!["https://example.test/a\nb".into()])));
+    assert_eq!(inbox.snapshot().urls, [original]);
+    assert_eq!(inbox.snapshot().error, Some("invalid_url"));
+}

@@ -18,7 +18,7 @@ pub fn web_url(text: &str) -> Option<String> {
     parsed_web_url(text).map(Into::into)
 }
 
-fn parsed_web_url(text: &str) -> Option<url::Url> {
+pub(crate) fn parsed_web_url(text: &str) -> Option<url::Url> {
     let value = url::Url::parse(text.trim()).ok()?;
     if !matches!(value.scheme(), "http" | "https")
         || value.host_str().is_none()

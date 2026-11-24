@@ -1,6 +1,25 @@
 //! Native launch arguments carry links, never process options or file permissions.
 use std::collections::HashSet;
 pub const MAX_INCOMING_LINKS: usize = 64;
+const MAX_INCOMING_LINK_BYTES: usize = 8192;
+
+pub(crate) fn validated_web_link(address: &str) -> Result<String, &'static str> {
+    if address.len() > MAX_INCOMING_LINK_BYTES {
+        return Err("incoming_link_too_long");
+    }
+    if address
+        .chars()
+        .any(|character| character.is_control() || character == '\u{fffd}')
+    {
+        return Err("invalid_url");
+    }
+    let url = crate::input::web_url(address).ok_or("invalid_url")?;
+    if url.len() > MAX_INCOMING_LINK_BYTES {
+        return Err("incoming_link_too_long");
+    }
+    Ok(url)
+}
+
 #[derive(Default)]
 pub struct LaunchInbox {
     urls: Vec<String>,
@@ -26,10 +45,13 @@ impl LaunchInbox {
         let mut seen = self.urls.iter().cloned().collect::<HashSet<_>>();
         let mut added = Vec::new();
         for url in urls {
-            let Some(url) = crate::input::web_url(&url) else {
-                self.error = Some("invalid_url");
-                self.sequence += 1;
-                return true;
+            let url = match validated_web_link(&url) {
+                Ok(url) => url,
+                Err(error) => {
+                    self.error = Some(error);
+                    self.sequence += 1;
+                    return true;
+                }
             };
             if seen.insert(url.clone()) {
                 added.push(url);
@@ -106,7 +128,7 @@ pub fn incoming_links<'a>(
         if !protocol && !web {
             continue;
         }
-        if value.len() > 8192 {
+        if value.len() > MAX_INCOMING_LINK_BYTES {
             return Err("incoming_link_too_long");
         }
         let address = if protocol {
@@ -128,10 +150,7 @@ pub fn incoming_links<'a>(
         } else {
             value.to_owned()
         };
-        if address.contains('\u{fffd}') {
-            return Err("invalid_url");
-        }
-        let address = crate::input::web_url(&address).ok_or("invalid_url")?;
+        let address = validated_web_link(&address)?;
         if seen.insert(address.clone()) {
             if urls.len() == MAX_INCOMING_LINKS {
                 return Err("incoming_links_limit");

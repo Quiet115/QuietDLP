@@ -313,6 +313,7 @@ pub struct Playlist {
     pub entries: Vec<PlaylistEntry>,
     pub overflow: bool,
 }
+pub const PLAYLIST_PREVIEW_LIMIT: usize = 1000;
 fn title(value: &Value) -> Option<&str> {
     value
         .as_str()
@@ -332,8 +333,10 @@ pub fn playlist(text: &str, source: Option<&str>) -> Option<Playlist> {
     }
     let mut seen = HashSet::new();
     let mut entries = Vec::new();
-    let mut overflow = false;
-    for row in root["entries"].as_array()? {
+    let rows = root["entries"].as_array()?;
+    // A row beyond the scan limit marks an incomplete listing even if it is invalid or repeated.
+    let overflow = rows.len() > PLAYLIST_PREVIEW_LIMIT;
+    for row in rows.iter().take(PLAYLIST_PREVIEW_LIMIT) {
         let Some(url) = ["url", "webpage_url"]
             .into_iter()
             .filter_map(|key| row[key].as_str())
@@ -343,10 +346,6 @@ pub fn playlist(text: &str, source: Option<&str>) -> Option<Playlist> {
         };
         if !seen.insert(url.clone()) {
             continue;
-        }
-        if entries.len() == 1000 {
-            overflow = true;
-            break;
         }
         let thumbnail = row["thumbnail"].as_str().and_then(web_url).or_else(|| {
             row["thumbnails"]

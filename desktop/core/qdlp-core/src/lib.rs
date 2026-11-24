@@ -13,6 +13,7 @@ pub mod names;
 pub mod notes;
 pub mod options;
 pub mod palettes;
+pub mod phone_link;
 pub mod processing;
 pub mod profile;
 pub mod releases;

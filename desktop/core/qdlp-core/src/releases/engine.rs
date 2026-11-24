@@ -1,13 +1,12 @@
-//! Validation of the stable Windows download engine release, without network I/O.
-use super::candidate::MAX_METADATA_BYTES;
+//! Validation of stable Windows media-engine releases, without network I/O.
+use super::candidate::{MAX_METADATA_BYTES, stable_version};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 pub const DOWNLOAD_ENGINE_LATEST: &str =
     "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
 const DOWNLOAD_BASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/download";
-const BINARY_NAME: &str = "yt-dlp.exe";
-const CHECKSUM_NAME: &str = "SHA2-256SUMS";
+const GALLERY_BASE: &str = "https://codeberg.org/mikf/gallery-dl/releases/download";
 const MAX_BINARY_BYTES: usize = 128 * 1024 * 1024;
 const MAX_CHECKSUM_BYTES: usize = 64 * 1024;
 const MAX_ASSETS: usize = 128;
@@ -51,6 +50,7 @@ pub struct EngineRelease {
     version: String,
     binary: EngineAsset,
     checksums: EngineAsset,
+    binary_name: &'static str,
 }
 impl EngineRelease {
     pub fn version(&self) -> &str {
@@ -79,7 +79,7 @@ impl EngineRelease {
             let mut fields = line.split_ascii_whitespace();
             let Some(hash) = fields.next() else { continue };
             let Some(name) = fields.next() else { continue };
-            if name.strip_prefix('*').unwrap_or(name) != BINARY_NAME {
+            if name.strip_prefix('*').unwrap_or(name) != self.binary_name {
                 continue;
             }
             if selected.is_some() || fields.next().is_some() || !valid_digest(hash) {
@@ -126,6 +126,7 @@ fn version_parts(tag: &str) -> Option<[u32; 3]> {
 
 fn asset(
     assets: &[Value],
+    base: &'static str,
     tag: &str,
     name: &str,
     max_size: usize,
@@ -135,10 +136,12 @@ fn asset(
         .iter()
         .filter(|asset| asset["name"].as_str() == Some(name));
     let asset = matches.next().ok_or(Metadata)?;
-    if matches.next().is_some() || asset["state"].as_str() != Some("uploaded") {
+    let uploaded = asset["state"].as_str() == Some("uploaded");
+    let state_matches = uploaded || (base == GALLERY_BASE && asset.get("state").is_none());
+    if matches.next().is_some() || !state_matches {
         return Err(Metadata);
     }
-    let url = format!("{DOWNLOAD_BASE}/{tag}/{name}");
+    let url = format!("{base}/{tag}/{name}");
     if asset["browser_download_url"].as_str() != Some(&url) {
         return Err(Origin);
     }
@@ -165,17 +168,65 @@ pub fn select_download_engine(
     text: &str,
     current: &str,
 ) -> Result<Option<EngineRelease>, EngineReleaseError> {
+    select_engine(
+        text,
+        current,
+        DOWNLOAD_BASE,
+        "yt-dlp.exe",
+        "SHA2-256SUMS",
+        |tag| Some((tag, version_parts(tag)?)),
+    )
+}
+
+pub fn select_gallery_engine(
+    text: &str,
+    current: &str,
+) -> Result<Option<EngineRelease>, EngineReleaseError> {
+    let current = format!("v{current}");
+    select_engine(
+        text,
+        &current,
+        GALLERY_BASE,
+        "gallery-dl.exe",
+        "SHA256SUMS",
+        |tag| {
+            let version = tag.strip_prefix('v')?;
+            if !stable_version(version) {
+                return None;
+            }
+            let mut parts = version.split('.');
+            Some((
+                version,
+                [
+                    parts.next()?.parse().ok()?,
+                    parts.next()?.parse().ok()?,
+                    parts.next()?.parse().ok()?,
+                ],
+            ))
+        },
+    )
+}
+
+fn select_engine(
+    text: &str,
+    current: &str,
+    base: &'static str,
+    binary_name: &'static str,
+    checksum_name: &'static str,
+    version: impl Fn(&str) -> Option<(&str, [u32; 3])>,
+) -> Result<Option<EngineRelease>, EngineReleaseError> {
     use EngineReleaseError::{Bounds, Metadata};
     if text.len() > MAX_METADATA_BYTES {
         return Err(Bounds);
     }
-    let current = version_parts(current).ok_or(Metadata)?;
+    let (_, current) = version(current).ok_or(Metadata)?;
     let release: Value = serde_json::from_str(text).map_err(|_| Metadata)?;
     if release["draft"].as_bool() != Some(false) || release["prerelease"].as_bool() != Some(false) {
         return Err(Metadata);
     }
     let tag = release["tag_name"].as_str().ok_or(Metadata)?;
-    if version_parts(tag).ok_or(Metadata)? <= current {
+    let (displayed_version, numeric_version) = version(tag).ok_or(Metadata)?;
+    if numeric_version <= current {
         return Ok(None);
     }
     let assets = release["assets"].as_array().ok_or(Metadata)?;
@@ -183,8 +234,9 @@ pub fn select_download_engine(
         return Err(Bounds);
     }
     Ok(Some(EngineRelease {
-        version: tag.to_owned(),
-        binary: asset(assets, tag, BINARY_NAME, MAX_BINARY_BYTES)?,
-        checksums: asset(assets, tag, CHECKSUM_NAME, MAX_CHECKSUM_BYTES)?,
+        version: displayed_version.to_owned(),
+        binary: asset(assets, base, tag, binary_name, MAX_BINARY_BYTES)?,
+        checksums: asset(assets, base, tag, checksum_name, MAX_CHECKSUM_BYTES)?,
+        binary_name,
     }))
 }

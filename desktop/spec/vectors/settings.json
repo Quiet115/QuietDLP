@@ -20,6 +20,8 @@
     "last_height": 0,
     "last_audio_format": "m4a",
     "last_audio_bitrate": 0,
+    "remember_subtitles": false,
+    "last_subtitles": null,
     "mode": "best_video",
     "site_rules": "[]",
     "cover_audio": true,

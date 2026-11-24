@@ -40,5 +40,15 @@
     "origin": "official_license",
     "basis": "MPL 2.0 URL in source header from verified selectors archive; repository has no root license text",
     "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+  },
+  {
+    "file": "qrcodegen-1.8.0-MIT.txt",
+    "url": "https://raw.githubusercontent.com/nayuki/QR-Code-generator/720f62bddb7226106071d4728c292cb1df519ceb/rust/src/lib.rs",
+    "packages": [
+      "qrcodegen@1.8.0"
+    ],
+    "origin": "pinned_repository",
+    "basis": "MIT text in the source header of the checksum-verified registry archive; comment markers removed",
+    "sha256": "f923540aad0c2c36a00895a141eedd086868282775a377e2f060cf9d2bf5b3df"
   }
 ]

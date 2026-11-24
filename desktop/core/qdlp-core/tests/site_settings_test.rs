@@ -66,14 +66,22 @@ fn rule_limit_and_invalid_inputs_preserve_the_previous_settings() {
         50
     );
     assert_eq!(settings.site_rules()[0].quality, Quality::default());
+    let empty = Settings::default();
     for host in [
         "",
         "localhost",
         "user:secret@media.example",
+        "https://music.example:secret@media.example/path",
+        "music.example:secret@media.example",
+        "ftp://media.example/path",
         "a..example",
         "-bad.example",
     ] {
-        assert!(settings.with_site_rule(host, "best_video").is_err());
+        assert_eq!(
+            empty.with_site_rule(host, "best_video").err(),
+            Some(RuleError::Invalid),
+            "accepted invalid rule: {host}",
+        );
     }
     for text in [
         "not JSON",
@@ -85,6 +93,20 @@ fn rule_limit_and_invalid_inputs_preserve_the_previous_settings() {
         assert!(settings.updated(&json!({"site_rules":text})).is_err());
     }
     assert_eq!(settings.site_rules().len(), 50);
+}
+
+#[test]
+fn windows_rules_accept_bare_domains_and_web_urls_with_ports() {
+    for input in [
+        "media.example:8443",
+        "HTTPS://media.example:8443/path?test=1",
+        "media.example/path?return=https://other.example",
+    ] {
+        assert_eq!(
+            qdlp_core::rules::canonical_host(input).unwrap(),
+            "media.example"
+        );
+    }
 }
 #[test]
 fn international_hosts_are_canonical_and_legacy_rows_do_not_silently_disappear() {

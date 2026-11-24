@@ -196,7 +196,20 @@ impl FollowedPage {
         })
     }
     fn value(&self) -> Value {
-        json!({"id":self.id,"url":self.url,"title":self.title,"thumb":self.thumbnail,"engine":match self.engine{FollowEngine::YtDlp=>"YTDLP",FollowEngine::Gallery=>"GALLERY"},"kind":match self.quality.kind{Kind::Video=>"VIDEO",Kind::Audio=>"AUDIO",Kind::Photo=>"PHOTO"},"height":self.quality.height,"audioFmt":self.quality.audio_format,"audioBr":self.quality.audio_bitrate,"auto":self.auto,"days":clamp_days(self.days),"last":self.last_check,"error":self.last_error,"counter":self.counter,"pending":self.pending.iter().map(|e|json!({"u":e.url,"t":e.title,"i":e.thumbnail})).collect::<Vec<_>>()})
+        let mut row = self.description();
+        row["last"] = json!(self.last_check);
+        row["error"] = json!(self.last_error);
+        row["counter"] = json!(self.counter);
+        row["pending"] = json!(
+            self.pending
+                .iter()
+                .map(|entry| { json!({"u":entry.url,"t":entry.title,"i":entry.thumbnail}) })
+                .collect::<Vec<_>>()
+        );
+        row
+    }
+    pub(crate) fn description(&self) -> Value {
+        json!({"id":self.id,"url":self.url,"title":self.title,"thumb":self.thumbnail,"engine":match self.engine{FollowEngine::YtDlp=>"YTDLP",FollowEngine::Gallery=>"GALLERY"},"kind":match self.quality.kind{Kind::Video=>"VIDEO",Kind::Audio=>"AUDIO",Kind::Photo=>"PHOTO"},"height":self.quality.height,"audioFmt":self.quality.audio_format,"audioBr":self.quality.audio_bitrate,"auto":self.auto,"days":clamp_days(self.days)})
     }
 }
 pub fn job_period_ms(pages: &[FollowedPage]) -> i64 {

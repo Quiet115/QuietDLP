@@ -30,6 +30,33 @@ fn settings_round_trip_and_import_types_match_android() {
             .is_empty()
     );
 }
+
+#[test]
+fn desktop_materializes_only_the_domain_from_imported_site_rules() {
+    use qdlp_core::settings::Settings;
+
+    let input = json!({"language":"es","site_rules":json!([
+        {"host":"https://www.media.example/private-path?proof=synthetic-marker","kind":"VIDEO","height":720},
+        {"host":"music.example","kind":"AUDIO","fmt":"mp3","br":192}
+    ]).to_string()});
+    let profile =
+        Profile::check(&json!({"app":"QuietDLP","format":1,"settings":input}).to_string()).unwrap();
+    let (imported, _) = profile.prepare_settings(&Settings::default()).unwrap();
+    let reopened: Settings = serde_json::from_value(input.clone()).unwrap();
+    let updated = Settings::default().updated(&input).unwrap();
+    for settings in [imported, reopened, updated] {
+        assert_eq!(settings.values()["language"], "es");
+        assert_eq!(settings.site_rules()[0].host, "media.example");
+        assert_eq!(settings.site_rules()[1].quality.audio_bitrate, 192);
+        let exported = Profile::encode(settings.values(), vec![], vec![]).unwrap();
+        assert!(!exported.contains("private-path"));
+        assert!(!exported.contains("synthetic-marker"));
+        assert_eq!(
+            Profile::check(&exported).unwrap().settings["site_rules"],
+            settings.values()["site_rules"]
+        );
+    }
+}
 #[test]
 fn complete_android_typed_snapshot_keeps_every_applicable_field_and_declared_type() {
     let snapshot: Value =

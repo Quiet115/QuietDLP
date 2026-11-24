@@ -47,6 +47,15 @@ pub struct DesktopCandidate {
     /// Transported to the official updater; not a verified signature here.
     pub signature: String,
 }
+impl DesktopCandidate {
+    pub fn installer_has_release_origin(&self, repository: &str) -> bool {
+        if !stable_version(&self.version) {
+            return false;
+        }
+        release_base(repository, &format!("desktop-v{}", self.version), None)
+            .is_ok_and(|base| installer_name(&self.version, &base, &self.installer.url).is_some())
+    }
+}
 #[derive(Debug, Clone)]
 pub struct ManifestSource {
     version: String,
@@ -138,6 +147,14 @@ fn unique_asset<'a>(assets: &'a [Value], name: &str) -> Result<&'a Value, Candid
         return Err(CandidateError::Invalid);
     }
     Ok(first)
+}
+fn installer_name(version: &str, base: &str, address: &str) -> Option<String> {
+    [
+        format!("QuietDLP_{version}_x64-setup.exe"),
+        format!("QuietDLP-Setup-{version}-x64.exe"),
+    ]
+    .into_iter()
+    .find(|name| address.strip_prefix(base) == Some(name.as_str()))
 }
 fn asset(
     value: &Value,
@@ -256,17 +273,11 @@ impl ManifestSource {
             })
             .ok_or(CandidateError::Invalid)?;
         let address = target["url"].as_str().ok_or(CandidateError::Invalid)?;
-        let names = [
-            format!("QuietDLP_{}_x64-setup.exe", self.version),
-            format!("QuietDLP-Setup-{}-x64.exe", self.version),
-        ];
-        let name = names
-            .iter()
-            .find(|name| address == format!("{}{}", self.base, name))
+        let name = installer_name(&self.version, &self.base, address)
             .ok_or(CandidateError::UntrustedOrigin)?;
         let installer = asset(
-            unique_asset(&self.assets, name)?,
-            name,
+            unique_asset(&self.assets, &name)?,
+            &name,
             &self.base,
             MAX_INSTALLER_BYTES,
         )?;

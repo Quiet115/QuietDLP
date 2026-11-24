@@ -83,6 +83,29 @@ fn settings(values: &Map<String, Value>) -> Map<String, Value> {
         .collect()
 }
 impl Profile {
+    pub fn records_for_restore(
+        &self,
+    ) -> Result<
+        (
+            Vec<crate::history::HistoryItem>,
+            Vec<crate::follow::FollowedPage>,
+        ),
+        ProfileError,
+    > {
+        let history = self
+            .history
+            .iter()
+            .map(crate::history::HistoryItem::parse)
+            .collect::<Option<Vec<_>>>()
+            .ok_or(ProfileError::Invalid)?;
+        let follows = crate::follow::decode_pages(&Value::Array(self.follows.clone()).to_string())
+            .map_err(|_| ProfileError::Invalid)?;
+        if follows.omitted != 0 {
+            return Err(ProfileError::Invalid);
+        }
+        Ok((history, follows.pages))
+    }
+
     /// Apply desktop defaults to unlisted preferences and validate the final state.
     pub fn prepare_settings(
         &self,
@@ -180,7 +203,7 @@ impl Profile {
                     continue;
                 };
                 let url = parsed.url.clone();
-                let valid = !parsed.id.is_empty()
+                let valid = super::follow::safe_id(&parsed.id)
                     && (super::input::web_url(&url).is_some()
                         || url.starts_with("quietdlp-convert:"));
                 if !valid || !known.insert(parsed.id.clone()) {
@@ -294,6 +317,29 @@ impl Profile {
             })
             .collect()
     }
+    pub fn encode_records(
+        values: &Map<String, Value>,
+        history: &[crate::history::HistoryItem],
+        follows: &[crate::follow::FollowedPage],
+    ) -> Result<String, ProfileError> {
+        let history = history
+            .iter()
+            .filter(|item| !item.is_active() && item.state != crate::history::HistoryState::Paused)
+            .map(|item| {
+                let mut row = item.value();
+                row["savedUris"] = json!([]);
+                row["loginHost"] = Value::Null;
+                row["message"] = Value::Null;
+                row
+            })
+            .collect();
+        let follows = follows
+            .iter()
+            .map(crate::follow::FollowedPage::description)
+            .collect();
+        Self::encode(values, history, follows)
+    }
+
     pub fn encode(
         values: &Map<String, Value>,
         history: Vec<Value>,
@@ -423,6 +469,71 @@ mod tests {
         let profile = Profile::check(&encoded).unwrap();
         assert_eq!(profile.settings["language"], "es");
         assert_eq!(profile.settings["win_metered"], true);
+    }
+    #[test]
+    fn exported_native_records_keep_descriptions_and_discard_file_authority_and_follow_activity() {
+        use crate::{
+            follow::{FollowEngine, FollowedPage},
+            history::{HistoryItem, HistoryState},
+            selection::PlaylistEntry,
+        };
+        let mut row = HistoryItem::new(
+            "completed",
+            "https://example.test/media",
+            "Synthetic video",
+            crate::media::Quality::default(),
+            HistoryState::Done,
+        );
+        row.saved_uris
+            .push("file:///synthetic/private-output".into());
+        row.details.login_host = Some("synthetic-login".into());
+        row.message = Some("synthetic-private-diagnostic".into());
+        let active = HistoryItem::new(
+            "active",
+            "https://example.test/active",
+            "Active transfer",
+            crate::media::Quality::default(),
+            HistoryState::Downloading,
+        );
+        let page = FollowedPage {
+            id: "page-1".into(),
+            url: "https://example.test/channel".into(),
+            title: "Synthetic channel".into(),
+            thumbnail: None,
+            engine: FollowEngine::YtDlp,
+            quality: crate::media::Quality::default(),
+            auto: false,
+            days: 7.0,
+            last_check: 100,
+            last_error: Some("synthetic-private-follow-error".into()),
+            counter: 2,
+            pending: vec![PlaylistEntry {
+                url: "https://example.test/private-pending".into(),
+                title: "Pending".into(),
+                thumbnail: None,
+            }],
+        };
+        let text = Profile::encode_records(&Map::new(), &[row, active], &[page]).unwrap();
+        for absent in [
+            "private-output",
+            "synthetic-login",
+            "private-diagnostic",
+            "private-pending",
+            "private-follow-error",
+            "Active transfer",
+        ] {
+            assert!(!text.contains(absent), "{absent}");
+        }
+        let profile = Profile::check(&text).unwrap();
+        assert_eq!(profile.history.len(), 1);
+        assert_eq!(profile.history[0]["id"], "completed");
+        assert_eq!(profile.history[0]["savedUris"], json!([]));
+        assert_eq!(profile.follows.len(), 1);
+        assert_eq!(profile.follows[0]["title"], "Synthetic channel");
+        assert_eq!(profile.follows[0]["days"], 7.0);
+        assert_eq!(profile.follows[0]["auto"], false);
+        assert_eq!(profile.follows[0]["counter"], 0);
+        assert_eq!(profile.follows[0]["pending"], json!([]));
     }
     #[test]
     fn imported_history_never_authorizes_local_files_and_bad_rows_are_counted() {

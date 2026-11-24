@@ -11,6 +11,8 @@ pub struct DownloadOptions {
     pub filename: Option<String>,
     pub subtitles: Option<SubtitleChoice>,
     pub embed_chapters: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub split_chapters: bool,
     pub speed_kib: u32,
     pub proxy: Option<String>,
     pub sponsor: Option<SponsorChoice>,
@@ -27,7 +29,10 @@ impl DownloadOptions {
     }
     pub fn validate_timing(&self, trim: Option<crate::media::TrimRange>) -> Result<(), String> {
         if trim.is_some()
-            && (self.subtitles.is_some() || self.embed_chapters || self.sponsor.is_some())
+            && (self.subtitles.is_some()
+                || self.embed_chapters
+                || self.split_chapters
+                || self.sponsor.is_some())
         {
             return Err("video_options_with_trim".into());
         }
@@ -58,8 +63,13 @@ impl DownloadOptions {
         if self.speed_kib > 1_048_576 {
             return Err("invalid_speed_limit".into());
         }
-        if (self.subtitles.is_some() || self.embed_chapters) && quality.kind != Kind::Video {
+        if (self.subtitles.is_some() || self.embed_chapters || self.split_chapters)
+            && quality.kind != Kind::Video
+        {
             return Err("invalid_video_options".into());
+        }
+        if self.split_chapters && (self.embed_chapters || self.subtitles.is_some()) {
+            return Err("chapter_split_conflict".into());
         }
         if self.music_tags && quality.kind != Kind::Audio {
             return Err("invalid_processing_options".into());
@@ -109,7 +119,7 @@ impl DownloadOptions {
             }
         }
         if let Some(subtitles) = &self.subtitles {
-            if !["inside", "mkv"].contains(&subtitles.mode.as_str())
+            if !["inside", "mkv", "file"].contains(&subtitles.mode.as_str())
                 || subtitles.codes.is_empty()
                 || subtitles.codes.len() > 8
                 || subtitles.codes.iter().enumerate().any(|(index, code)| {
@@ -120,18 +130,23 @@ impl DownloadOptions {
                         || !code
                             .bytes()
                             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
-                        || subtitles.codes[..index].contains(code)
+                        || subtitles.codes[..index].iter().any(|prior| {
+                            prior == code
+                                || (subtitles.mode == "file" && prior.eq_ignore_ascii_case(code))
+                        })
                 })
             {
                 return Err("invalid_subtitle_choice".into());
             }
             args.extend(subtitles.arguments()?);
-            args.extend([
-                "--merge-output-format".into(),
-                subtitles.container().into(),
-                "--remux-video".into(),
-                subtitles.container().into(),
-            ]);
+            if subtitles.mode != "file" {
+                args.extend([
+                    "--merge-output-format".into(),
+                    subtitles.container().into(),
+                    "--remux-video".into(),
+                    subtitles.container().into(),
+                ]);
+            }
         }
         if let Some(sponsor) = &self.sponsor {
             args.extend([
@@ -143,6 +158,9 @@ impl DownloadOptions {
                 .into(),
                 clean_categories(&sponsor.categories).join(","),
             ]);
+        }
+        if self.split_chapters {
+            args.push("--split-chapters".into());
         }
         if self.embed_chapters
             || self
