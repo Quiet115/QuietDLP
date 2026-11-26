@@ -1,8 +1,10 @@
 # QuietDLP Windows · Estado comprobado
 
-Actualizado el 2026-11-24. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2 y M3 cerrados (3 de 9).
+Actualizado el 2026-11-25. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2 y M3 cerrados (3 de 9).
 
 ## Ejecutado
+
+- 25 de noviembre (Claude). Las descargas pedidas desde el teléfono salen ahora por una compuerta local que comprueba cada conexión. Una revisión de seguridad encontró cinco defectos en la primera versión y quedaron corregidos. Pasaron las pruebas dirigidas y el ensayo con yt-dlp y FFmpeg incluidos, con el puerto trampa sin conexiones. `tools/check.ps1 -Shell` pasó con 542 pruebas de Rust y 183 de JavaScript (ejecutable `36a71893…446431`). No es aislamiento de red y falta el teléfono físico. [Compuerta](docs/evidence/M8-AVISOS-WINDOWS.md#compuerta-por-conexión-de-enlace-tel).
 
 - 24 de noviembre. La respuesta de arranque ya se prepara sin copiar el almacén completo de ajustes. Una prueba nativa importó un perfil con paleta propia y regla de sitio, conservó un campo local en disco y obtuvo una exportación idéntica al perfil original. El selector de Windows se abrió, pero la herramienta de control no pudo escribir la ruta durante el ensayo combinado. La compilación `1155e371…e80295` pasó 708 pruebas ordinarias, formato, Clippy e inspección PE. [Perfil](docs/evidence/M6-EXPORTAR-PERFIL.md#perfil-con-paleta-y-regla-tras-acotar-los-ajustes-de-ventana).
 

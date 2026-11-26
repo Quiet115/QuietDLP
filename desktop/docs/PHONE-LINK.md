@@ -82,6 +82,13 @@ Cuerpo ≤ 8 KiB, URL ≤ 2048 caracteres, 30 peticiones/min por teléfono, 20 e
 - **Reiniciar enlace con el teléfono:** acción en Ajustes (con confirmación) que manda a la Papelera los cuatro almacenes y `phone-identities/`, y crea una identidad y certificado nuevos; todos los teléfonos deben emparejar otra vez.
 - **Respuestas:** un envío que el usuario rechazó en el PC devuelve `cancelled`; uno aprobado devuelve `queued` con su `jobId`.
 
+### Compuerta por conexión (implementada el 2026-11-25)
+
+- Un destino privado aprobado en el PC abre solo ese anfitrión y puerto. El bucle invertido y la multidifusión se rechazan aun aprobados, salvo que la dirección aprobada sea literalmente local (`localhost`, `127.x`, `::1`).
+- Las respuestas DNS `0.0.0.0` y `::` se tratan como destino inalcanzable (filtros de nombres), no como destino prohibido.
+- El motor de una descarga por teléfono solo encuentra programas en la carpeta de motores y en `System32`, y no recibe formatos cuya dirección no sea `http` o `https`.
+- Detalle y pruebas: `docs/evidence/M8-AVISOS-WINDOWS.md`.
+
 ## Reparto
 
 | Parte | Quién | Contenido |

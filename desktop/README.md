@@ -47,7 +47,7 @@ Comentarios muestra el diagnóstico y el enlace antes de copiar. Sin acceso al p
 
 Quedan el seguimiento de galerías y el audio remoto de una galería para presentaciones. También faltan las claves de sitios, la instalación de actualizaciones y la restauración de un perfil completo desde una instalación limpia. Queda la aceptación de envío a la Papelera desde la ventana. SponsorBlock requiere pruebas en la ventana, con el servicio real y con más formatos.
 
-El receptor de enlaces del teléfono está en pruebas y se activa desde Ajustes. QuietDLP comprueba el destino inicial al recibir el enlace y vuelve a comprobarlo antes de ejecutar el motor. La verificación de cada redirección y conexión posterior sigue pendiente. Los trabajos enviados desde el teléfono con proxy configurado quedan bloqueados hasta incorporar esa comprobación. [Pruebas del receptor](docs/evidence/M7-ENLACE-TEL-WINDOWS.md).
+El receptor de enlaces del teléfono está en pruebas y se activa desde Ajustes. QuietDLP comprueba el destino al recibir el enlace y justo antes de ejecutar el motor, y las descargas por teléfono salen por una compuerta local que comprueba cada conexión y redirección. No es un aislamiento de red: un componente externo que ignorase el proxy no pasaría por ella. Los trabajos enviados desde el teléfono quedan bloqueados si hay un proxy configurado en el PC. [Pruebas del receptor](docs/evidence/M7-ENLACE-TEL-WINDOWS.md).
 
 La app separa las carpetas de datos y de trabajo. Retira una copia privada registrada cuando verifica la identidad de ambos archivos y confirma que su SHA-256 coincide. Si la verificación o la retirada falla, conserva la copia y muestra un aviso. [Pruebas de limpieza](docs/evidence/M4-LIMPIEZA-COPIAS-PRIVADAS.md).
 

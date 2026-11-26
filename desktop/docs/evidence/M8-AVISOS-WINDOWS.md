@@ -162,3 +162,23 @@ El receptor rechaza los enlaces con puerto cero. La prueba que antes aceptaba es
 En Windows guardé y volví a abrir una paleta propia en un perfil aislado. La paleta quedó activa y se podía editar. Sitios mostró una regla sintética de 720p y Cola y red conservó el límite de 64 KiB/s. Ambas aperturas acabaron con código cero y la segunda conservó el archivo intacto. Pasaron 527 pruebas de Rust, las pruebas de JavaScript, formato, Clippy e inspección PE de `d99af9a5…19677f`. Registros `spikes/evidence/m8-preference-projection-red-20261124.log`, `spikes/evidence/m8-preference-projection-green-20261124.log`, `spikes/evidence/m8-preferences-window-20261124.log` y `spikes/evidence/quietdlp-preference-projection-final-20261124.log`.
 
 El arranque y los ajustes aplicados comparten el mismo constructor de respuesta. El arranque toma la proyección bajo el bloqueo de ajustes y lo libera antes de consultar los otros servicios. La prueba nativa de perfil verificó que una exportación conserva las preferencias portables y excluye el campo local de ensayo. [Perfil](M6-EXPORTAR-PERFIL.md#perfil-con-paleta-y-regla-tras-acotar-los-ajustes-de-ventana).
+
+## Compuerta por conexión de ENLACE-TEL
+
+25 de noviembre (Claude, con Codex sin cupo). Cada descarga pedida por un teléfono arranca un proxy propio en bucle invertido (`core/qdlp-engine/src/phone_gate.rs`), con credencial nueva, que se cierra al acabar la descarga. Resuelve cada destino, rechaza la conexión si alguna respuesta no es pública y marca la dirección comprobada. Atiende `CONNECT` y una petición `http://` por conexión. Si el motor pide un destino prohibido, la tarea falla con `phone_destination_blocked` y no publica nada, aunque el motor termine con código cero. La credencial se retira de los mensajes antes de recortarlos.
+
+El motor recibe `--proxy`, las tres variables de proxy, una lista de protocolos para FFmpeg, el filtro `url~=?^(?i:https?)://` y un `PATH` reducido a la carpeta de motores y `System32` con `NoDefaultCurrentDirectoryInExePath`.
+
+Una revisión de seguridad independiente encontró cinco defectos en la primera versión. Quedaron corregidos:
+
+1. yt-dlp podía arrancar reproductores instalados en el equipo, que conectan sin proxy. Ahora el `PATH` es el reducido.
+2. Un destino privado aprobado permitía llegar al propio PC por un nombre que resolviera a bucle invertido. Ahora el bucle invertido solo vale si la dirección aprobada lo dice (`localhost`, `127.x`, `::1`).
+3. Un filtro DNS que responde `0.0.0.0` hacía fallar la descarga entera. Ahora ese dominio queda inalcanzable y el motor sigue.
+4. La credencial se retiraba después de recortar el mensaje.
+5. FFmpeg podía abrir una dirección `tcp://` dada como origen. Lo detiene el filtro de direcciones web.
+
+Pruebas ejecutadas: 12 del proxy con direcciones inventadas en bucle invertido, 12 de entrega desde el teléfono (dos nuevas fallaban antes de la corrección) y una expresa con yt-dlp y FFmpeg incluidos: descarga directa, HLS nativo y HLS por FFmpeg a través de la compuerta; petición de túnel autenticada; cinco redirecciones o listas hacia una dirección local rechazadas sin ninguna conexión al puerto trampa; dirección `tcp://` sin restricción, una conexión al puerto trampa; con la restricción, ninguna. Registro `spikes/evidence/m8-phone-gate-engines-20261125.log`.
+
+Después de las correcciones, `tools/check.ps1 -Shell` pasó formato, Clippy, 542 pruebas de Rust ordinarias (37 expresas omitidas), 183 de JavaScript, las nativas, compilación e inspección PE del ejecutable x64 `36a71893…446431`. La misma orden había pasado antes de los cambios con 528 y 183.
+
+Límites: no es aislamiento de red (requiere privilegios que 0.1 no pide); un componente que ignorase el proxy no pasaría por la compuerta. El filtro de direcciones web no ve las direcciones separadas de vídeo y audio de un formato combinado. No se ensayó con un reproductor instalado ni con un destino público real por HTTPS a través de esta compuerta. Un enlace aprobado vale para su anfitrión y puerto: si redirige a otro puerto privado, la descarga falla.
