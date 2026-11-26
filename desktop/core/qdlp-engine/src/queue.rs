@@ -2716,8 +2716,37 @@ impl Queue {
             {
                 return Ok(false);
             }
-            args.extend(["--proxy".into(), String::new()]);
         }
+        // Everything a phone download asks the network for goes through its own gate.
+        #[cfg(windows)]
+        let gate = if from_phone {
+            let approved = item
+                .phone_approved_url
+                .as_deref()
+                .filter(|approved| *approved == url)
+                .and_then(crate::phone_gate::ApprovedDestination::from_url);
+            let gate = crate::phone_gate::PhoneGate::start(approved)
+                .await
+                .map_err(|_| io::Error::other("phone_destination_blocked"))?;
+            args.extend(gate.engine_arguments());
+            Some(gate)
+        } else {
+            None
+        };
+        #[cfg(windows)]
+        let phone_route = match &gate {
+            Some(gate) => Some(crate::process::PhoneRoute {
+                proxy: gate.proxy_url(),
+                tools: self
+                    .0
+                    .engine
+                    .parent()
+                    .ok_or_else(|| io::Error::other("engine_missing"))?,
+            }),
+            None => None,
+        };
+        #[cfg(not(windows))]
+        let phone_route = None;
         args.extend(["--".into(), url]);
         self.change(
             id,
@@ -2731,7 +2760,7 @@ impl Queue {
         )?;
         let (lines, mut rx) = mpsc::channel(128);
         let mut child =
-            ManagedProcess::spawn_download(executable.path(), &args, &work, lines, from_phone)?;
+            ManagedProcess::spawn_download(executable.path(), &args, &work, lines, phone_route)?;
         let mut last = std::time::Instant::now();
         let mut failure = String::new();
         let mut subtitles_missing = false;
@@ -2751,7 +2780,7 @@ impl Queue {
                                 && last.elapsed().as_millis()>=100 {
                                 self.change(id,|item|item.progress=(done/total*100.0).clamp(0.0,100.0),false)?;last=std::time::Instant::now();
                             }
-                        }else if line.starts_with("ERROR:"){failure=line.chars().take(500).collect();}
+                        }else if line.starts_with("ERROR:"){failure=line;}
                         else{ subtitles_missing |= subtitle_selection_omits_tracks(&line, expected_subtitles); }
                     },None=>reading=false
                 },
@@ -2762,10 +2791,19 @@ impl Queue {
         // A ready process status must not discard the error behind a diagnostic burst.
         while let Ok(line) = rx.try_recv() {
             if line.starts_with("ERROR:") {
-                failure = line.chars().take(500).collect();
+                failure = line.clone();
             }
             subtitles_missing |= subtitle_selection_omits_tracks(&line, expected_subtitles);
         }
+        // Checked before the exit code: an engine may carry on after a refusal and report success.
+        #[cfg(windows)]
+        if let Some(gate) = &gate {
+            if gate.refused() {
+                return Err(io::Error::other("phone_destination_blocked"));
+            }
+            failure = gate.redact(&failure);
+        }
+        failure = failure.chars().take(500).collect();
         if !status.success() {
             return Err(io::Error::other(if failure.is_empty() {
                 "download_failed".into()

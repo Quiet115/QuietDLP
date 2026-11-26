@@ -2,7 +2,7 @@ export default {
   phoneReceiver:'Receive links from your phone',
   featurePhoneReceiver:'Send links from a paired phone and download them on this PC with your Windows settings. You can reset pairings in Queue and network.',
   phoneHelp:'Choose a private network that both devices use. Keep QuietDLP open on this PC to receive links.',
-  phoneInitialDestinationCheck:'Private destinations are checked when an automatic download starts.',
+  phoneInitialDestinationCheck:'QuietDLP checks every connection of phone downloads, but it cannot stop an external component from skipping that check. If you do not trust your links, choose Ask on this PC.',
   phoneThisComputer:'This PC only (test)',
   phoneAddress:'Listen on',
   phoneInterfaceWarning:'Windows lists this network as public or unidentified. Turn on the receiver only if you trust the network.',

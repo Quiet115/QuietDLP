@@ -163,26 +163,90 @@ fn main() {
         std::fs::write("Synthetic.media", serde_json::to_vec(&args).unwrap()).unwrap();
         return;
     }
+    #[cfg(windows)]
+    if let Some(outcome) = args
+        .last()
+        .and_then(|arg| arg.strip_prefix("https://93.184.216.34/gate-refusal/"))
+    {
+        // Behaves like an engine that is refused a local destination and carries on: some of
+        // them end with code zero and a file anyway.
+        use base64::Engine as _;
+        use std::io::Read;
+        let proxy = args
+            .windows(2)
+            .find(|pair| pair[0] == "--proxy")
+            .map(|pair| pair[1].clone())
+            .unwrap();
+        let (credential, address) = proxy
+            .strip_prefix("http://")
+            .unwrap()
+            .split_once('@')
+            .unwrap();
+        let mut gate = std::net::TcpStream::connect(address).unwrap();
+        write!(
+            gate,
+            "CONNECT 127.0.0.1:9 HTTP/1.1\r\nProxy-Authorization: Basic {}\r\n\r\n",
+            base64::engine::general_purpose::STANDARD.encode(credential)
+        )
+        .unwrap();
+        let mut answer = [0; 12];
+        gate.read_exact(&mut answer).unwrap();
+        assert_eq!(&answer, b"HTTP/1.1 403");
+        std::fs::write("Synthetic.media", b"must not be published").unwrap();
+        if outcome == "failure" {
+            eprintln!("ERROR: Unable to connect to proxy {proxy}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if args
         .last()
         .is_some_and(|arg| arg == "https://93.184.216.34/engine-network-settings")
     {
-        let names = env::vars_os()
-            .filter_map(|(key, _)| key.to_str().map(str::to_ascii_uppercase))
-            .filter(|key| {
-                [
-                    "HTTP_PROXY",
-                    "HTTPS_PROXY",
-                    "ALL_PROXY",
-                    "NO_PROXY",
-                    "FTP_PROXY",
-                    "SOCKS_PROXY",
-                ]
-                .contains(&key.as_str())
-            })
-            .collect::<Vec<_>>();
-        let direct = args.windows(2).any(|pair| pair == ["--proxy", ""]);
-        let observations = serde_json::json!({"ambient_proxy_keys":names,"direct":direct});
+        let proxy = args
+            .windows(2)
+            .find(|pair| pair[0] == "--proxy")
+            .map(|pair| pair[1].as_str())
+            .unwrap_or_default();
+        let mut inherited = Vec::new();
+        let mut gated = Vec::new();
+        for (key, value) in env::vars_os() {
+            let Some(key) = key.to_str().map(str::to_ascii_uppercase) else {
+                continue;
+            };
+            if [
+                "HTTP_PROXY",
+                "HTTPS_PROXY",
+                "ALL_PROXY",
+                "NO_PROXY",
+                "FTP_PROXY",
+                "SOCKS_PROXY",
+            ]
+            .contains(&key.as_str())
+            {
+                if value.to_str() == Some(proxy) {
+                    gated.push(key);
+                } else {
+                    inherited.push(key);
+                }
+            }
+        }
+        gated.sort();
+        let own = env::current_exe().unwrap();
+        let system = std::path::PathBuf::from(env::var_os("SystemRoot").unwrap()).join("System32");
+        let search = env::split_paths(&env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>();
+        let observations = serde_json::json!({
+            "helpers_only_from_package_and_system": search == [own.parent().unwrap().to_path_buf(), system]
+                && env::var_os("NoDefaultCurrentDirectoryInExePath").is_some(),
+            "http_only_format": args.windows(2).any(|pair| pair == ["--match-filters", "url~=?^(?i:https?)://"]),
+            "inherited_proxy_keys": inherited,
+            "gated_proxy_keys": gated,
+            "proxy_is_loopback_gate": proxy.starts_with("http://qdlp:") && proxy.contains("@127.0.0.1:"),
+            "restricted_ffmpeg_input": args.windows(2).any(|pair| pair == [
+                "--downloader-args",
+                "ffmpeg_i:-protocol_whitelist http,https,tls,tcp,crypto,httpproxy",
+            ]),
+        });
         std::fs::write(
             "Synthetic.media",
             serde_json::to_vec(&observations).unwrap(),

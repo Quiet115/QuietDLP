@@ -20,6 +20,8 @@ pub mod instance;
 pub mod languages;
 pub mod network;
 #[cfg(windows)]
+mod phone_gate;
+#[cfg(windows)]
 pub mod phone_receiver;
 #[cfg(windows)]
 pub mod power;

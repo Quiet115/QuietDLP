@@ -628,8 +628,72 @@ async fn a_phone_download_cannot_inherit_the_pc_process_proxy_environment() {
     .unwrap();
     let observed: serde_json::Value =
         serde_json::from_slice(&fs::read(output.path).unwrap()).unwrap();
-    assert_eq!(observed["ambient_proxy_keys"], serde_json::json!([]));
-    assert_eq!(observed["direct"], true);
+    assert_eq!(observed["inherited_proxy_keys"], serde_json::json!([]));
+    assert_eq!(
+        observed["gated_proxy_keys"],
+        serde_json::json!(["ALL_PROXY", "HTTPS_PROXY", "HTTP_PROXY"])
+    );
+    assert_eq!(observed["proxy_is_loopback_gate"], true);
+    assert_eq!(observed["restricted_ffmpeg_input"], true);
+    assert_eq!(observed["helpers_only_from_package_and_system"], true);
+    assert_eq!(observed["http_only_format"], true);
+    queue.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_phone_download_that_asks_for_a_local_destination_fails_even_if_the_engine_succeeds() {
+    use qdlp_engine::queue::State;
+
+    let (root, offline) = fixture();
+    offline.shutdown().await;
+    drop(offline);
+    let state = root.join("state");
+    let destination = root.join("result");
+    let queue = Queue::open(
+        state.clone(),
+        destination.clone(),
+        env!("CARGO_BIN_EXE_fake-engine").into(),
+        1,
+    )
+    .unwrap();
+    queue.configure_network(true, NetworkState::Unmetered);
+    let settings = Settings::default();
+    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let mut changes = queue.subscribe();
+    for (number, outcome) in [(1, "success"), (2, "failure")] {
+        let accepted = delivery.handle(
+            submission(
+                FIRST,
+                number,
+                &format!("https://93.184.216.34/gate-refusal/{outcome}"),
+            ),
+            &settings,
+            None,
+        );
+        let id = accepted.body["jobId"].as_str().unwrap();
+        let row = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let row = changes.recv().await.unwrap().item;
+                if row.id == id && matches!(row.state, State::Done | State::Failed) {
+                    break row;
+                }
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(row.state, State::Failed, "{outcome}");
+        assert!(row.output.is_none(), "{outcome}");
+        // The engine message carried the credential of the gate; none of it is kept.
+        assert_eq!(row.message.as_deref(), Some("phone_destination_blocked"));
+        assert_eq!(
+            status(&delivery, &settings, FIRST, number).body["error"],
+            "phone_destination_blocked"
+        );
+    }
+    assert!(
+        !destination.exists() || fs::read_dir(&destination).unwrap().next().is_none(),
+        "nothing may be published"
+    );
     queue.shutdown().await;
 }
 

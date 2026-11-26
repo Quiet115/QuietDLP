@@ -2,7 +2,7 @@ export default {
   phoneReceiver:'Recibir enlaces del teléfono',
   featurePhoneReceiver:'Envía enlaces desde un teléfono vinculado para descargarlos en este PC con tus ajustes de Windows. Puedes reiniciar las asociaciones en Cola y red.',
   phoneHelp:'Elige una red privada que usen los dos dispositivos. Deja QuietDLP abierto en este PC para recibir enlaces.',
-  phoneInitialDestinationCheck:'Los destinos privados se revisan al empezar una descarga automática.',
+  phoneInitialDestinationCheck:'QuietDLP revisa cada conexión de las descargas por teléfono, pero no puede impedir que un componente externo se salte esa revisión. Si no confías en tus enlaces, elige Preguntar en este PC.',
   phoneThisComputer:'Solo este PC (prueba)',
   phoneAddress:'Escuchar en',
   phoneInterfaceWarning:'Windows clasifica esta red como pública o desconocida. Activa el receptor solo si confías en la red.',

@@ -5,6 +5,14 @@ use tokio::{
     sync::mpsc,
 };
 
+/// How a download requested by a phone reaches the network.
+pub(crate) struct PhoneRoute<'a> {
+    /// Proxy address of the gate of this download.
+    pub(crate) proxy: &'a str,
+    /// Folder of the packaged engines, the only programs the engine may start by name.
+    pub(crate) tools: &'a Path,
+}
+
 pub struct ManagedProcess {
     child: Child,
     readers: [Option<tokio::task::JoinHandle<io::Result<()>>>; 2],
@@ -24,16 +32,17 @@ impl ManagedProcess {
         Self::spawn_mode(Command::new(exe), args, cwd, lines.clone(), lines, false)
     }
 
+    /// `phone` is set for a download requested by a phone; None for downloads started on the PC.
     pub(crate) fn spawn_download(
         exe: &Path,
         args: &[String],
         cwd: &Path,
         lines: mpsc::Sender<String>,
-        from_phone: bool,
+        phone: Option<PhoneRoute<'_>>,
     ) -> io::Result<Self> {
-        if !from_phone {
+        let Some(phone) = phone else {
             return Self::spawn(exe, args, cwd, lines);
-        }
+        };
         let mut command = Command::new(exe);
         // The explicit route is selected by the queue. Helpers must not inherit
         // an unrelated proxy or bypass list from the parent process.
@@ -47,6 +56,22 @@ impl ManagedProcess {
         ] {
             command.env_remove(name);
         }
+        // A helper that reads the environment instead of the arguments uses the same gate.
+        for name in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
+            command.env(name, phone.proxy);
+        }
+        // yt-dlp starts players and streaming tools it finds installed, and those would connect on
+        // their own. It only finds the packaged engines and Windows here.
+        let system = std::env::var_os("SystemRoot")
+            .ok_or_else(|| io::Error::other("system folder unavailable"))?;
+        let search = std::env::join_paths([
+            phone.tools.to_path_buf(),
+            Path::new(&system).join("System32"),
+        ])
+        .map_err(io::Error::other)?;
+        command
+            .env("PATH", search)
+            .env("NoDefaultCurrentDirectoryInExePath", "1");
         Self::spawn_mode(command, args, cwd, lines.clone(), lines, false)
     }
     /// Metadata may be one large JSON record. The caller must drain both channels
