@@ -1,8 +1,10 @@
 # QuietDLP Windows · Estado comprobado
 
-Actualizado el 2026-11-25. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2 y M3 cerrados (3 de 9).
+Actualizado el 2026-11-26. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2 y M3 cerrados (3 de 9).
 
 ## Ejecutado
+
+- 26 de noviembre (Claude). El cliente Kotlin repitió el recorrido contra la ventana con la compuerta y el vídeo sintético descargado coincide con la fuente. Falta el teléfono físico. [Recorrido](docs/evidence/M7-ENLACE-TEL-WINDOWS.md#cliente-kotlin-contra-el-receptor-con-la-compuerta).
 
 - 25 de noviembre (Claude). Las descargas pedidas desde el teléfono salen ahora por una compuerta local que comprueba cada conexión. Una revisión de seguridad encontró cinco defectos en la primera versión y quedaron corregidos. Pasaron las pruebas dirigidas y el ensayo con yt-dlp y FFmpeg incluidos, con el puerto trampa sin conexiones. `tools/check.ps1 -Shell` pasó con 542 pruebas de Rust y 183 de JavaScript (ejecutable `36a71893…446431`). No es aislamiento de red y falta el teléfono físico. [Compuerta](docs/evidence/M8-AVISOS-WINDOWS.md#compuerta-por-conexión-de-enlace-tel).
 
