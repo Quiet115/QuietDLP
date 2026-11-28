@@ -21,6 +21,26 @@ pub fn require_main(window: &tauri::WebviewWindow) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
+    fn packaged_windows_disable_the_inspector_without_adding_webview_debug_arguments() {
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        let windows = &context.config().app.windows;
+        assert!(!windows.is_empty());
+        for window in windows {
+            assert_eq!(window.devtools, Some(false), "{}", window.label);
+            assert!(window.additional_browser_args.is_none(), "{}", window.label);
+        }
+        let main: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/main.json")).unwrap();
+        assert!(
+            main["permissions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|permission| permission == "core:webview:deny-internal-toggle-devtools")
+        );
+    }
+
+    #[test]
     fn main_packaged_origins_are_allowed_without_relying_on_a_display_name() {
         for url in [
             "tauri://localhost/index.html",
