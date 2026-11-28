@@ -160,6 +160,48 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
   border-block-start: 1px solid color-mix(in srgb, var(--text) 50%, var(--bg));
 }
 .workspace .empty { padding-block: clamp(20px, 7vh, 64px) }
+.workspace:has(> .advanced-controls) {
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+}
+.workspace-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.workspace-content > main { flex: 1; min-height: 0 }
+.workspace-content > .history-search label:not(.history-hidden-toggle) { flex-basis: 100% }
+.workspace-content > .history-search button { margin-inline-start: auto }
+.workspace > .advanced-controls {
+  inline-size: 13rem;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-inline-start: 1px solid color-mix(in srgb, var(--text) 50%, var(--bg));
+  border-radius: 0;
+  background: var(--surface);
+}
+.workspace > .advanced-controls[open] { inline-size: clamp(19rem, 26vw, 29rem) }
+.workspace > .advanced-controls > section { padding: 14px 18px }
+.workspace > .advanced-controls :is(button,select) {
+  max-width: 100%;
+  white-space: normal;
+}
+.workspace > .advanced-controls :is(.trim-controls,.video-options,.filename-controls) label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workspace > .advanced-controls label:has(> input[type=checkbox]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.workspace > .advanced-controls label > input[type=checkbox] { margin: 0 }
+.workspace > .advanced-controls label:has(> select) {
+  display: grid;
+  gap: 6px;
+}
+.workspace > .advanced-controls label > select { width: 100% }
 .advanced-controls :is(button,input,select) { scroll-margin-block-start: 48px }
 .incoming {
   display: flex;
@@ -377,6 +419,7 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 
 @media (forced-colors: active) {
   .workspace,.advanced-controls { border-block-start-color: CanvasText }
+  .workspace > .advanced-controls { border-inline-start-color: CanvasText }
   .stacked nav { border-bottom-color: CanvasText }
   button,input,select,dialog { border-color: ButtonText }
   button.primary:not(:disabled),button[aria-current=page],button[aria-selected=true] {

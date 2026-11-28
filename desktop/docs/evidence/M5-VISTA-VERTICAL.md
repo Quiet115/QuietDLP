@@ -30,3 +30,9 @@ Compilación de desarrollo, datos sintéticos aislados, ventana real movida por 
 - Capturas `spikes/evidence/m5-vertical-*-20261127.png`.
 
 Sin comprobar: Narrator, alto contraste de Windows, escalado del sistema distinto de 125 %, un monitor girado y el arrastre desde otra aplicación. La revisión visual de Sebas (Puerta 3) sigue abierta.
+
+## División lateral en apaisado
+
+28 de noviembre. A petición de Sebas, desde 960 px de ancho útil la Cola y el Historial tienen las opciones avanzadas a la derecha, con una línea vertical y desplazamiento propio. El formulario del enlace sigue arriba. En Historial, el buscador queda encima de sus resultados. Cerrar las opciones devuelve ancho a la lista. En ventanas más estrechas se apilan los controles y en orientación vertical se conserva la vista en lista.
+
+En WebView2, la compilación `936111d5…c38943` comprobó la vista ancha a 1.536, 1.120 y 960 px, el cambio a 959 px y el modo vertical a 760 × 820. En español con Obsidian y en inglés con Paper, la lista mantuvo su posición al desplazar las opciones y la cabecera del panel quedó visible. Historial filtró 5.000 filas a una coincidencia y conservó el foco en el buscador. Se comprobó el separador con colores forzados de WebView2 y los controles ajustaron su ancho sin desbordar. Registros `spikes/evidence/m5-m6-native-final-side-20261128.log` y `spikes/evidence/m5-m6-native-final-side-paper-20261128.log`.

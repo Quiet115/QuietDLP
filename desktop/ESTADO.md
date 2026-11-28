@@ -1,8 +1,10 @@
 # QuietDLP Windows · Estado comprobado
 
-Actualizado el 2026-11-27. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2 y M3 cerrados (3 de 9).
+Actualizado el 2026-11-28. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2 y M3 cerrados (3 de 9).
 
 ## Ejecutado
+
+- 28 de noviembre. Opciones de descarga pasó a la derecha de la Cola y el Historial en ventanas anchas. Se verificaron ambos temas, la disposición en una columna y el filtro de 5.000 filas. En M6, Acerca de ya muestra la versión compilada y el aviso simulado pasó con movimiento reducido en español e inglés. La compilación `936111d5…c38943` pasó 544 pruebas de Rust y 186 de JavaScript y herramientas. [División lateral](docs/evidence/M5-VISTA-VERTICAL.md#división-lateral-en-apaisado) · [M6](docs/M6-ESTANDAR-COMUN.md#versión-en-acerca-de).
 
 - 27 de noviembre (Claude, a petición de Sebas). La ventana vertical o estrecha pasa a una sola columna: secciones arriba, formulario a lo ancho, opciones en lista y cerradas al empezar, y títulos en dos líneas. El ancho mínimo baja a 480 px para usar media pantalla. Pasó `tools/check.ps1 -Shell` con 544 pruebas de Rust y 186 de JavaScript y herramientas; la compilación `8179173e…1090c` se comprobó a media pantalla. [Vista vertical](docs/evidence/M5-VISTA-VERTICAL.md).
 

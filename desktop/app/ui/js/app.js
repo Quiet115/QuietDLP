@@ -26,6 +26,7 @@ const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
 let engineUpdate=null,engineUpdateEvents=0;
 let isolated=false;
+let appVersion='';
 let profileBusy=null;
 let profileExportHistory=false,profileExportFollows=false;
 let probeBusy=false,inspection=null,modeMenu=[],siteRules=[],sessionInfo={cookie_count:0,domains:[]};
@@ -44,6 +45,7 @@ let followPagesWithNew=null;
 const downloadOptionsOpen={};
 // Tall or narrow windows read as one column.
 const stackedLayout=matchMedia(STACKED_LAYOUT_QUERY);
+const wideLayout=matchMedia('(min-width: 960px)');
 let startupError=null;
 let phoneReviewPending=false,readingPhoneReview=false,phoneReviewAgain=false;
 let incomingPending=[],incomingError=null,incomingSequence=-1,readingIncoming=false,incomingAgain=false,incomingAcknowledgements=0,submitting=false;
@@ -333,7 +335,7 @@ function render(){
   const active=document.activeElement,id=active?.id;
   const start=active?.selectionStart,end=active?.selectionEnd;
   const controls=document.querySelector('.view-controls');
-  const options=controls?.querySelector('.advanced-controls');
+  const options=document.querySelector('.advanced-controls');
   const controlsScroll=controls?.scrollTop,optionsScroll=options?.scrollTop;
   const mainScroll=active?.closest('main')?.scrollTop;
   renderApp();
@@ -341,7 +343,7 @@ function render(){
   const newControls=document.querySelector('.view-controls');
   if(controls&&newControls?.dataset.page===controls.dataset.page){
     newControls.scrollTop=controlsScroll;
-    const newOptions=newControls.querySelector('.advanced-controls');
+    const newOptions=document.querySelector('.advanced-controls');
     if(options&&newOptions)newOptions.scrollTop=optionsScroll;
   }
   const next=id&&document.getElementById(id);
@@ -352,7 +354,7 @@ function render(){
   }
   const main=next.closest('main');
   if(main&&mainScroll!==undefined)main.scrollTop=mainScroll;
-  if(next.closest('.view-controls,main')){
+  if(next.closest('.view-controls,.advanced-controls,.history-search,main')){
     next.scrollIntoView({block:'nearest',inline:'nearest'});
   }
 }
@@ -767,9 +769,11 @@ function renderApp(){const typing=Boolean(document.activeElement?.closest?.('.in
   }
   const main=el('main',{id:'content',tabindex:'-1'}),nav=el('nav',{},['queue','history','groups',...(settings.advanced?['convert']:[]),'following'].map(key=>button(t(key),()=>{page=key;render();},{id:'nav-'+key,'aria-current':page===key?'page':'false'})));
   const stacked=stackedLayout.matches;
+  const sideOptions=!stacked&&wideLayout.matches&&(page==='queue'||page==='history');
   document.body.classList.toggle('stacked',stacked);
   const linkTools=showsLinkTools({stacked,page,link,typing});
   const viewControls=el('div',{class:'view-controls','data-page':page},linkTools?[bar]:[]);
+  let downloadOptions;
   root.append(header);
   // The order on screen is the order of the keyboard: in one column the sections come first.
   if(stacked)root.append(nav);
@@ -799,12 +803,21 @@ function renderApp(){const typing=Boolean(document.activeElement?.closest?.('.in
       el('p',{text:t(wav?'coverWavUnavailable':'coverHelp')}),
     ]);
     if(kind==='audio')controls.append(label('musicNamesTags',el('input',{type:'checkbox',checked:musicTags,onchange:event=>musicTags=event.target.checked})),el('p',{text:t('musicTagsHelp')}));
-    advanced.append(galleryControls(),controls,videoControls(),filenameControls());viewControls.append(advanced);
+    advanced.append(galleryControls(),controls,videoControls(),filenameControls());
+    downloadOptions=advanced;
+    if(!sideOptions)viewControls.append(advanced);
   }
   const inspected=currentInspection(inspection,link);if(linkTools&&!photoMode&&inspected?.media){const info=el('section',{id:'inspection',class:'inspection','aria-live':'polite'},[el('h2',{text:inspected.media.title||t('inspectLink')})]);if(inspected.media.duration>0)info.append(el('p',{text:inspected.media.duration+' '+t('seconds')}));if(inspected.warnings)info.append(el('details',{},[el('summary',{text:t('engineWarnings')}),el('pre',{text:inspected.warnings})]));viewControls.append(info);}
   if(incomingPending.length||incomingError){const notice=el('section',{class:'incoming'},[el('p',{text:t('incomingCount').replace('{count}',incomingPending.length)})]);if(incomingPending.length)notice.append(button(t('useNextLink'),()=>{if(!link.trim()){link=incomingPending[0];applyQualityDefaults();render();}},{id:'next-incoming',disabled:Boolean(link.trim())||submitting||incomingAcknowledgements>0}));if(incomingError)notice.append(el('p',{role:'status',text:t(incomingError)}),button(t('close'),()=>acknowledgeIncoming(null),{disabled:incomingAcknowledgements>0}));viewControls.append(notice);}
-  if(page==='history')viewControls.append(historySearchControls(main));
-  root.append(el('div',{class:'workspace'},stacked?[main]:[nav,main]));
+  let content=main;
+  if(page==='history'){
+    const searchBox=historySearchControls(main);
+    if(sideOptions)content=el('div',{class:'workspace-content'},[searchBox,main]);
+    else viewControls.append(searchBox);
+  }
+  const workspace=el('div',{class:'workspace'},stacked?[content]:[nav,content]);
+  if(sideOptions&&downloadOptions)workspace.append(downloadOptions);
+  root.append(workspace);
   updateFollowNavigation();
   if(page==='settings'){renderSettings(main);return;}
   if(page==='groups'){groups.render(main);return;}
@@ -1102,12 +1115,13 @@ function renderSettingsResults(target){
     ]));
     target.append(el('ul',{class:'feature-catalog'},entries));
   }
-  else if(settingsPage==='about')target.append(el('h2',{text:t('app')+' 0.1.0'}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
+  else if(settingsPage==='about')target.append(el('h2',{text:[t('app'),appVersion].filter(Boolean).join(' ')}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')feedback.render(target);
   else if(!groups.size)target.append(el('p',{text:t('unimplemented')}));
 }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 stackedLayout.addEventListener('change',()=>render());
+wideLayout.addEventListener('change',()=>render());
 document.addEventListener('visibilitychange',()=>updateNotice.refresh());
 document.addEventListener('dragover',event=>event.preventDefault());
 document.addEventListener('drop',event=>{
@@ -1157,6 +1171,7 @@ if(invoke){
     else{
       if(engineUpdateEvents===initialSequence)engineUpdate=initial.engineUpdate;
       isolated=initial.isolated===true;
+      appVersion=typeof initial.version==='string'?initial.version:'';
       settings={...defaults,...initial.settings};
       applyPaletteCatalog(initial);
       audioMenu=audioOptionsView(initial.audioChoices);

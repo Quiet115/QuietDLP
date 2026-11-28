@@ -41,3 +41,11 @@ La lista queda abierta hasta completar las funciones y repetir sus recorridos pe
 El 22 de noviembre, desde la fila de pestañas en español, Fin activó «Acerca de» e Inicio regresó a «Descargas». El árbol de accesibilidad mostró el panel activo después de cada tecla. La copia cerró con código cero y conservó sus archivos de cola y ajustes. Ejecutable `29d22f84…58433`. [Prueba de ventana](evidence/M7-LECTURA-HISTORIAL-GRANDE.md#comparación-con-y-sin-historial--2026-11-22).
 
 El 23 de noviembre, la interfaz real respondió a una secuencia simulada de cambios de preferencia claro, oscuro y claro con «Seguir el modo del sistema» activado. El fondo y la línea del separador cambiaron y recuperaron sus colores iniciales. El campo de enlace conservó el foco. Queda observar el cambio desde Windows con WebView2 abierto. Registro `spikes/evidence/m6-system-theme-dom-20261123.log`.
+
+## Versión en Acerca de
+
+28 de noviembre. El comando de estado ya entregaba la versión de Cargo. La primera prueba le dio `12.34.56` a la pantalla y esta mostró `0.1.0`. Ahora «Acerca de» usa la versión recibida, igual que el diagnóstico y el actualizador usan la versión compilada. La repetición mostró `QuietDLP 12.34.56` y el caso sin versión mostró `QuietDLP`. Registros `spikes/evidence/m6-about-version-red-20261128.log` y `spikes/evidence/m6-about-version-green-20261128.log`.
+
+En la ventana de Windows de `936111d5…c38943`, Acerca de mostró la versión de Cargo `0.1.0`. Con movimiento reducido simulado en WebView2, el aviso de actualización conservó sus 20 segundos y su etiqueta accesible en español e inglés. El anillo avanzó en 20 pasos. El aviso permaneció al estrechar la ventana. Espacio lo cerró y devolvió el foco al botón de simulación. Las dos copias cerraron con código cero. Registros `spikes/evidence/m6-native-final-about-20261128.log` y `spikes/evidence/m6-native-final-about-paper-20261128.log`.
+
+El portapapeles de Windows estaba ocupado al preparar el ensayo de copia de diagnóstico. La comprobación consultó solo si contenía datos. Quedan ese recorrido, la apertura del borrador en el navegador, el cambio del tema de Windows con la app abierta y el perfil completo desde una instalación limpia. Para la ruta de actualización quedan una publicación Windows válida y la clave pública de distribución. La revisión contra el estándar está solicitada a Claude.
