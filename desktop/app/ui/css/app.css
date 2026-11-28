@@ -252,8 +252,132 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 @media (prefers-reduced-motion: reduce) {
   .update-notice-ring { animation: update-ring-countdown 20s steps(20,end) both!important }
 }
+/* One column: tall or narrow windows. The class follows STACKED_LAYOUT_QUERY in model.js.
+   Order on screen: name and mode, sections, what the section needs, the list. */
+.stacked * { scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent }
+.stacked header { flex: none; flex-wrap: wrap; gap: 8px; padding: 10px 16px }
+.stacked h1 { font-size: 20px }
+.stacked nav {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  gap: 4px;
+  padding: 6px 12px;
+  border-right: 0;
+  border-bottom: 1px solid var(--line);
+  overflow: visible;
+}
+/* A long name takes a second line inside its own place instead of leaving one section alone on a row. */
+.stacked nav button { min-width: 0; min-height: 40px; padding: 4px 6px; line-height: 1.25; text-align: center }
+
+/* One scroll for everything above the list, never a small box with its own bar. */
+.stacked .view-controls { --controls-inset: 16px; flex: 0 1 auto; min-height: 0; overflow: auto; scroll-padding-block: 52px 8px }
+.stacked .view-controls:empty { display: none }
+.stacked .view-controls > * { max-height: none }
+.stacked .inputbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.stacked .inputbar > * { grid-column: 1 / -1; min-width: 0 }
+.stacked .inputbar > label,
+.stacked .inputbar > label:has(> #control-quality) { grid-column: auto; min-width: 0 }
+.stacked .download-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.stacked .download-actions button { min-height: 42px }
+.stacked .audio-hint { font-size: .875rem; opacity: .82 }
+.stacked .inspection { overflow: visible; padding: 12px 16px }
+
+.stacked .advanced-controls { overflow: visible; margin: 0 16px 12px }
+.stacked .advanced-controls > summary { border-radius: 7px }
+.stacked .advanced-controls[open] > summary { border-radius: 7px 7px 0 0 }
+.stacked .advanced-controls > section { padding: 10px 14px }
+.stacked .advanced-controls > section > button { width: 100% }
+/* Each option is one line of a list: its name on the left, its control on the right. */
+.stacked .advanced-controls section label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+}
+.stacked .advanced-controls section label > :is(select, input[type=text], input[type=number]) { flex: 0 1 18rem; min-width: 0; max-width: 100% }
+.stacked .advanced-controls section label > select[multiple] { flex-basis: 100% }
+.stacked .advanced-controls section p { max-width: 65ch; margin: 0 0 6px; font-size: .875rem; line-height: 1.5; opacity: .82 }
+.stacked .advanced-controls section p + label { margin-top: 6px }
+
+.stacked .history-search { overflow: visible; gap: 8px 12px; padding: 10px 16px }
+.stacked .history-search label:not(.history-hidden-toggle) { flex-basis: 100% }
+.stacked .history-search p { flex: 1 1 auto }
+.stacked .incoming,
+.stacked .phone-review-notice { padding-inline: 16px }
+
+.stacked .workspace { display: flex; flex-direction: column; flex: 1 1 0; min-height: min(240px, 34vh) }
+/* While the options are open they get the room; two rows of the list stay in view. */
+.stacked .view-controls:has(> .advanced-controls[open]) ~ .workspace { min-height: min(177px, 24vh) }
+.stacked main { flex: 1; min-height: 0; padding: 12px 16px }
+.stacked main:has(> .spacer) { padding-block: 0 }
+.stacked .empty { padding-inline: 8px }
+.stacked .notice { left: 16px; right: 16px }
+
+/* Titles get two lines; the row keeps the 88px the list is measured with. */
+.stacked .row { padding: 10px 0 }
+.stacked .queue-group-row { padding-inline: 12px }
+.stacked .row .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: none;
+  line-height: 1.35;
+  white-space: normal;
+}
+.stacked .row:has(progress) .title,
+.stacked .queue-group-row .title { -webkit-line-clamp: 1 }
+.stacked .row [data-role=state] { opacity: .82 }
+
+/* Settings read as a list: name, explanation, then the control across the width. */
+.stacked .tabs {
+  display: grid;
+  /* Four to a row when there is width for it, three on a small window: no section left alone. */
+  grid-template-columns: repeat(auto-fill, minmax(max(8.5rem, 22%), 1fr));
+  gap: 6px;
+  overflow: visible;
+  padding: 2px 0 12px;
+  white-space: normal;
+}
+.stacked .tabs button { min-width: 0; min-height: 40px; padding: 6px 8px; line-height: 1.25 }
+.stacked .setting { flex-direction: column; align-items: stretch; gap: 10px; min-height: 0; padding-block: 14px }
+.stacked .setting:has(> input[type=checkbox]) { flex-direction: row; align-items: flex-start; justify-content: space-between }
+.stacked .setting > :is(select, input:not([type=checkbox])),
+.stacked .setting > select[multiple] { width: 100%; max-width: 36rem }
+.stacked .setting > button { align-self: flex-start }
+
+/* Forms of several links and of a list: name above, control across the width. */
+.stacked :is(.groups, .playlist) label:not(:has(input[type=checkbox])) { flex-direction: column; align-items: stretch }
+.stacked :is(.groups, .playlist) label > :is(input:not([type=checkbox]), select, textarea) { width: 100% }
+
+/* Very narrow, as with 200% zoom on a small window: the sections take more than one row. */
+@media (max-width: 380px) {
+  .stacked nav { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)) }
+  .stacked .inputbar,
+  .stacked .download-actions { grid-template-columns: minmax(0, 1fr) }
+  .stacked .link-field { display: flex; flex-direction: column; align-items: stretch }
+}
+/* Too short to hold everything: the window scrolls and the list keeps a usable height. */
+@media (max-height: 500px) {
+  .stacked #app { overflow: auto }
+  .stacked .view-controls { flex: none; max-height: none; overflow: visible }
+  .stacked .workspace { flex: none; height: max(11rem, 70vh) }
+}
+
 @media (forced-colors: active) {
   .workspace,.advanced-controls { border-block-start-color: CanvasText }
+  .stacked nav { border-bottom-color: CanvasText }
   button,input,select,dialog { border-color: ButtonText }
   button.primary:not(:disabled),button[aria-current=page],button[aria-selected=true] {
     forced-color-adjust: none;

@@ -21,6 +21,7 @@ import {trimRequest} from './model.js';
 import {videoProcessingRequest,subtitleTracksView,rememberedSubtitleSelection,MAX_VISIBLE_SUBTITLE_TRACKS} from './model.js';
 import {initialQuality,processingPreferences,processingRequest,createFilenamePreview} from './model.js';
 import {qualityForLink,appliedRememberedQuality,downloadModesView,videoHeightForMode,filterHistory,historyChangeAffectsView,droppedMediaLink} from './model.js';
+import {STACKED_LAYOUT_QUERY,showsLinkTools,downloadOptionsStartOpen} from './model.js';
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
 let engineUpdate=null,engineUpdateEvents=0;
@@ -39,7 +40,10 @@ let filenameEnabled=false,filenamePattern='{title}',filenamePresets=[],filenameP
 let downloadsView=null,queueSequence=-1,refreshingQueue=false,queueRecoveryThrough=-1;
 let historyQuery='',historySearchView=null,showHiddenHistory=false;
 let followPagesWithNew=null;
-const downloadOptionsOpen={queue:true};
+// Only what the person opened or closed by hand; otherwise the layout decides.
+const downloadOptionsOpen={};
+// Tall or narrow windows read as one column.
+const stackedLayout=matchMedia(STACKED_LAYOUT_QUERY);
 let startupError=null;
 let phoneReviewPending=false,readingPhoneReview=false,phoneReviewAgain=false;
 let incomingPending=[],incomingError=null,incomingSequence=-1,readingIncoming=false,incomingAgain=false,incomingAcknowledgements=0,submitting=false;
@@ -332,7 +336,6 @@ function render(){
   const options=controls?.querySelector('.advanced-controls');
   const controlsScroll=controls?.scrollTop,optionsScroll=options?.scrollTop;
   const mainScroll=active?.closest('main')?.scrollTop;
-  if(options)downloadOptionsOpen[controls.dataset.page]=options.open;
   renderApp();
   updateNotice.refresh();
   const newControls=document.querySelector('.view-controls');
@@ -567,7 +570,7 @@ async function clearCurrentLink(){
   filenameEnabled=false;
   clearGalleryPreview();
   render();
-  document.querySelector('#control-link')?.focus({preventScroll:true});
+  (document.querySelector('#control-link')??document.querySelector('nav [aria-current="page"]'))?.focus({preventScroll:true});
   await acknowledgeIncoming(address||null);
 }
 async function inspectLink(){
@@ -705,7 +708,7 @@ function galleryControls(showButton=true){
   }
   return section;
 }
-function renderApp(){feedback.hide();downloadsView?.observer.disconnect();downloadsView=null;historySearchView=null;filenamePreview?.cancel();filenamePreview=null;theme();root.replaceChildren();
+function renderApp(){const typing=Boolean(document.activeElement?.closest?.('.inputbar'))&&document.querySelector('.view-controls')?.dataset.page===page;feedback.hide();downloadsView?.observer.disconnect();downloadsView=null;historySearchView=null;filenamePreview?.cancel();filenamePreview=null;theme();root.replaceChildren();
   if(page!=='groups'||startupError||shutdown.active())groups.hide();
   if(page!=='settings'||settingsPage!=='sessions'||query||shutdown.active())sessionEditor.hide();
   if(page!=='settings'||settingsPage!=='network'||query||shutdown.active())phoneSettings.hide();
@@ -748,6 +751,7 @@ function renderApp(){feedback.hide();downloadsView?.observer.disconnect();downlo
   const bar=el('section',{class:'inputbar'},[
     linkField,
     ...(kind==='video'?[label('quality',heightControl())]:[]),
+    ...(kind==='audio'?[label('audioFormat',audioControl())]:[]),
     label('mediaType',mediaType),
     ...(photoMode?[galleryTargetControl(),galleryProbeButton(true)]:[el('div',{class:'download-actions'},[
       button(t(probeBusy?'inspecting':'inspectLink'),inspectLink,{id:'inspect-link',disabled:probeBusy||galleryBusy||!link.trim()}),
@@ -755,15 +759,20 @@ function renderApp(){feedback.hide();downloadsView?.observer.disconnect();downlo
     ])]),
   ]);
   if(!photoMode&&settings.mode==='ask'&&!settings.remember_last)bar.append(el('p',{class:'audio-hint',text:t('askQualityHelp')}));
-  if(kind==='audio')bar.append(label('audioFormat',audioControl()),el('p',{id:'audio-choice-hint',class:'audio-hint',text:t(chosenAudio()?.hintKey??'chooseAudioOption')}));
+  if(kind==='audio')bar.append(el('p',{id:'audio-choice-hint',class:'audio-hint',text:t(chosenAudio()?.hintKey??'chooseAudioOption')}));
   if(kind==='audio'&&!settings.advanced){
     const applied=processingRequest(false,{kind,audio_format:chosenAudio()?.format},coverEnabled,musicTags);
     const options=[applied.music_tags?t('musicNamesTags'):null,applied.cover?t('coverImage'):null].filter(Boolean).join(' · ');
     bar.append(el('p',{class:'audio-hint',text:options?t('processingSummary').replace('{options}',options):t('processingNone')}));
   }
   const main=el('main',{id:'content',tabindex:'-1'}),nav=el('nav',{},['queue','history','groups',...(settings.advanced?['convert']:[]),'following'].map(key=>button(t(key),()=>{page=key;render();},{id:'nav-'+key,'aria-current':page===key?'page':'false'})));
-  const viewControls=el('div',{class:'view-controls','data-page':page},[bar]);
+  const stacked=stackedLayout.matches;
+  document.body.classList.toggle('stacked',stacked);
+  const linkTools=showsLinkTools({stacked,page,link,typing});
+  const viewControls=el('div',{class:'view-controls','data-page':page},linkTools?[bar]:[]);
   root.append(header);
+  // The order on screen is the order of the keyboard: in one column the sections come first.
+  if(stacked)root.append(nav);
   if(phoneReviewPending&&(page!=='settings'||settingsPage!=='network'||query)){
     root.append(el('div',{class:'phone-review-notice'},[
       el('p',{text:t('phoneReviewReady')}),
@@ -777,10 +786,12 @@ function renderApp(){feedback.hide();downloadsView?.observer.disconnect();downlo
     ]));
   }
   root.append(viewControls);
-  if(photoMode&&galleryPreview?.url===link.trim())viewControls.append(galleryControls(false));
-  if(settings.advanced&&!photoMode){
-    const advanced=el('details',{class:'advanced-controls',...(downloadOptionsOpen[page]?{open:''}:{})},[
-      el('summary',{id:'download-options-summary',text:t('downloadOptions')}),trimControls(),
+  if(linkTools&&photoMode&&galleryPreview?.url===link.trim())viewControls.append(galleryControls(false));
+  if(linkTools&&settings.advanced&&!photoMode){
+    const open=downloadOptionsOpen[page]??downloadOptionsStartOpen({stacked,page});
+    const advanced=el('details',{class:'advanced-controls',...(open?{open:''}:{})},[
+      // The click arrives before the panel changes, so the new state is the opposite one.
+      el('summary',{id:'download-options-summary',text:t('downloadOptions'),onclick:()=>{downloadOptionsOpen[page]=!advanced.open;}}),trimControls(),
     ]);
     const wav=kind==='audio'&&chosenAudio()?.format==='wav';
     const controls=el('section',{class:'processing-controls','aria-label':t('advanced')},[
@@ -790,10 +801,10 @@ function renderApp(){feedback.hide();downloadsView?.observer.disconnect();downlo
     if(kind==='audio')controls.append(label('musicNamesTags',el('input',{type:'checkbox',checked:musicTags,onchange:event=>musicTags=event.target.checked})),el('p',{text:t('musicTagsHelp')}));
     advanced.append(galleryControls(),controls,videoControls(),filenameControls());viewControls.append(advanced);
   }
-  const inspected=currentInspection(inspection,link);if(!photoMode&&inspected?.media){const info=el('section',{id:'inspection',class:'inspection','aria-live':'polite'},[el('h2',{text:inspected.media.title||t('inspectLink')})]);if(inspected.media.duration>0)info.append(el('p',{text:inspected.media.duration+' '+t('seconds')}));if(inspected.warnings)info.append(el('details',{},[el('summary',{text:t('engineWarnings')}),el('pre',{text:inspected.warnings})]));viewControls.append(info);}
+  const inspected=currentInspection(inspection,link);if(linkTools&&!photoMode&&inspected?.media){const info=el('section',{id:'inspection',class:'inspection','aria-live':'polite'},[el('h2',{text:inspected.media.title||t('inspectLink')})]);if(inspected.media.duration>0)info.append(el('p',{text:inspected.media.duration+' '+t('seconds')}));if(inspected.warnings)info.append(el('details',{},[el('summary',{text:t('engineWarnings')}),el('pre',{text:inspected.warnings})]));viewControls.append(info);}
   if(incomingPending.length||incomingError){const notice=el('section',{class:'incoming'},[el('p',{text:t('incomingCount').replace('{count}',incomingPending.length)})]);if(incomingPending.length)notice.append(button(t('useNextLink'),()=>{if(!link.trim()){link=incomingPending[0];applyQualityDefaults();render();}},{id:'next-incoming',disabled:Boolean(link.trim())||submitting||incomingAcknowledgements>0}));if(incomingError)notice.append(el('p',{role:'status',text:t(incomingError)}),button(t('close'),()=>acknowledgeIncoming(null),{disabled:incomingAcknowledgements>0}));viewControls.append(notice);}
   if(page==='history')viewControls.append(historySearchControls(main));
-  root.append(el('div',{class:'workspace'},[nav,main]));
+  root.append(el('div',{class:'workspace'},stacked?[main]:[nav,main]));
   updateFollowNavigation();
   if(page==='settings'){renderSettings(main);return;}
   if(page==='groups'){groups.render(main);return;}
@@ -1096,6 +1107,7 @@ function renderSettingsResults(target){
   else if(!groups.size)target.append(el('p',{text:t('unimplemented')}));
 }
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+stackedLayout.addEventListener('change',()=>render());
 document.addEventListener('visibilitychange',()=>updateNotice.refresh());
 document.addEventListener('dragover',event=>event.preventDefault());
 document.addEventListener('drop',event=>{
@@ -1104,7 +1116,7 @@ document.addEventListener('drop',event=>{
   const types=Array.from(transfer?.types??[]);
   if(target&&target.id!=='control-link'&&!types.includes('Files')&&types.includes('text/plain'))return;
   event.preventDefault();
-  if(shutdown.active()||submitting||!document.querySelector('#control-link'))return;
+  if(shutdown.active()||submitting||startupError)return;
   const address=droppedMediaLink(transfer);
   if(address===null){
     status.textContent=t('dropOneWebLink');

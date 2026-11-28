@@ -4,6 +4,8 @@ Actualizado el 2026-11-27. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1
 
 ## Ejecutado
 
+- 27 de noviembre (Claude, a petición de Sebas). La ventana vertical o estrecha pasa a una sola columna: secciones arriba, formulario a lo ancho, opciones en lista y cerradas al empezar, y títulos en dos líneas. El ancho mínimo baja a 480 px para usar media pantalla. Pasó `tools/check.ps1 -Shell` con 544 pruebas de Rust y 186 de JavaScript y herramientas; la compilación `8179173e…1090c` se comprobó a media pantalla. [Vista vertical](docs/evidence/M5-VISTA-VERTICAL.md).
+
 - 27 de noviembre. La ventana de Windows mostró los dos fotogramas de recorte con sus tiempos completos y el foco en la vista previa. En el historial, Escape canceló el diálogo de Papelera y conservó el vídeo de prueba y su huella. [Recorte](docs/evidence/M4-M5-RECORTE.md#recorte-completo-en-windows) · [M5](docs/M5-CIERRE.md).
 
 - 27 de noviembre. Windows verificó que QuietDLP ocultó la ventana en la bandeja y que una segunda instancia restauró esa misma ventana. La aplicación conservó las 5.000 filas de ensayo y cerró con código cero. El ensayo de portapapeles se aplazó porque estaba ocupado. [Bandeja](docs/evidence/M1-M5-BANDEJA.md) · [M5](docs/M5-CIERRE.md).

@@ -22,3 +22,7 @@ En el ensayo posterior de bandeja se comprobó la visibilidad del mismo identifi
 En la ventana de Windows, el diálogo de Papelera abrió con foco en Cancelar. Escape conservó el vídeo, su huella y los dos resultados de descarga. El ensayo posterior con `9fa9b2cf…5586d` esperó confirmación antes de mover el archivo sintético. Al vencer la espera cerró con código cero y dejó ambos vídeos en la carpeta de prueba. Registros `spikes/evidence/m5-windows-recycle-cancel-verified-20261127.log` y `spikes/evidence/m5-closing-window-20261126-dICZd3.json`.
 
 Tras ajustar la vista previa de recorte, `tools/check.ps1 -Shell` volvió a pasar con 544 pruebas de Rust y 184 de JavaScript y herramientas. La compilación `9fa9b2cf…5586d` pasó también la revisión del separador en ambos temas, a tamaño mínimo y con colores forzados. Al desplazar las opciones, la cola mantuvo su posición y el selector quedó legible en los cinco casos. Registros `spikes/evidence/quietdlp-m5-frames-final-shell-20261127.log` y `spikes/evidence/m5-final-layout-{after,paper}-20261127.log`.
+
+## Vista vertical
+
+27 de noviembre. Sebas pidió corregir la ventana en vertical. La disposición en una columna está hecha y comprobada en `8179173e…1090c`. [Detalle y límites](evidence/M5-VISTA-VERTICAL.md). La Puerta 3 se cierra cuando Sebas apruebe esta disposición; la apaisada no cambió salvo el orden del formato de audio.
