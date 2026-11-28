@@ -121,7 +121,12 @@ impl PhoneControl {
                 .join(preference.host.to_string().replace(':', "_"));
             let identity = PhoneIdentity::open(&identity_root, preference.host)?;
             let auth = Arc::new(PhoneAuth::open(&root)?);
-            let delivery = Arc::new(PhoneDelivery::open(&root, queue, Some(notices))?);
+            let delivery = Arc::new(PhoneDelivery::open(
+                &root,
+                queue,
+                auth.clone(),
+                Some(notices),
+            )?);
             Ok::<_, std::io::Error>((identity, auth, delivery))
         })
         .await

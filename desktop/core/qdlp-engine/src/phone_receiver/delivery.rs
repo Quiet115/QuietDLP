@@ -1,4 +1,4 @@
-use super::{PhoneNotice, PhoneResponse, PhoneRoute, VerifiedPhoneRequest};
+use super::{PhoneAuth, PhoneNotice, PhoneResponse, PhoneRoute, VerifiedPhoneRequest};
 use crate::{
     network::{PublicRouteError, public_socket_addresses},
     queue::{PhoneJob, Queue, State},
@@ -19,7 +19,7 @@ use std::{
     io,
     net::SocketAddr,
     path::Path,
-    sync::Mutex,
+    sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::broadcast;
@@ -88,6 +88,7 @@ pub struct PhoneDelivery {
     receipts: Mutex<ReceiptBook>,
     store: AtomicStore,
     queue: Queue,
+    auth: Arc<PhoneAuth>,
     notices: Option<broadcast::Sender<PhoneNotice>>,
 }
 
@@ -100,6 +101,7 @@ impl PhoneDelivery {
     pub fn open(
         root: &Path,
         queue: Queue,
+        auth: Arc<PhoneAuth>,
         notices: Option<broadcast::Sender<PhoneNotice>>,
     ) -> io::Result<Self> {
         let store = AtomicStore::new(root, "phone_links")?;
@@ -126,6 +128,7 @@ impl PhoneDelivery {
             }),
             store,
             queue,
+            auth,
             notices,
         })
     }
@@ -334,6 +337,8 @@ impl PhoneDelivery {
         next.push(receipt);
         self.store.save(&next)?;
         *receipts = next;
+        // Keep an accepted receipt usable when the optional device update fails.
+        let _ = self.auth.record_first_link(device);
         let result = self.submission_response(receipts.last().ok_or(Failure::Unavailable)?);
         self.notice(match (&result, reason) {
             (Ok(_), Some(_)) => PhoneNotice::ReviewChanged,

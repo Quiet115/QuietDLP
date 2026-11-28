@@ -72,6 +72,41 @@ test('opening the phone notice focuses the first review after reading status, wi
   }
 });
 
+test('paired phones distinguish older records, phones without links, and phones that sent a link', async () => {
+  for(const language of ['en','es']){
+    const root=new Element('main');
+    const languagesOfTest={
+      en:['Link activity unknown','No links received yet','Has sent links'],
+      es:['Actividad de envío desconocida','Aún no ha enviado enlaces','Ha enviado enlaces'],
+    };
+    const phones=[
+      {id:'old',name:'Old',ask_on_pc:false},
+      {id:'new',name:'New',ask_on_pc:true,paired_at:1704153600,has_sent_link:false},
+      {id:'sent',name:'Sent',ask_on_pc:false,has_sent_link:true},
+    ];
+    const phone=createPhoneSettings({
+      el:(...args)=>new Element(...args),
+      button:(text,click,attrs)=>Object.assign(new Element('button',{text,...attrs}),{click}),
+      t:key=>languages[language][key],
+      request:async()=>({
+        preference:{enabled:true,host:'127.0.0.1',port:0},running:true,phones,pending:[],
+      }),
+    });
+    globalThis.document={getElementById:id=>root.find([id]),documentElement:{lang:language}};
+    try{
+      phone.render(root);
+      await Promise.resolve();
+      const textOf=node=>[node.text,...node.children.flatMap(textOf)].filter(Boolean);
+      const rows=textOf(root);
+      for(const status of languagesOfTest[language])assert.ok(rows.includes(status));
+      assert.ok(rows.some(text=>text.includes('2024')));
+    }finally{
+      phone.hide();
+      delete globalThis.document;
+    }
+  }
+});
+
 test('selecting a public or unidentified Windows network describes the risk beside the address', async () => {
   const root=new Element('main');
   globalThis.document={getElementById:id=>root.find([id])};

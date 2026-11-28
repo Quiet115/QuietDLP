@@ -22,6 +22,7 @@ pub struct Preview {
     pub history: usize,
     pub follows: usize,
     pub history_omitted: u64,
+    pub follow_items_omitted: usize,
     pub palette_fallbacks: usize,
 }
 
@@ -50,6 +51,7 @@ impl PendingImports {
             history: profile.history.len(),
             follows: profile.follows.len(),
             history_omitted: profile.omitted_history,
+            follow_items_omitted: profile.omitted_follow_items,
             palette_fallbacks,
         };
         *self
@@ -194,12 +196,17 @@ pub fn read_selected(path: &Path) -> Result<Profile, &'static str> {
     })
 }
 
+#[derive(Debug, Serialize)]
+pub struct ExportSummary {
+    pub follow_items_omitted: usize,
+}
+
 pub fn export_selected(
     path: &Path,
     settings: &Settings,
     history: Option<&qdlp_engine::queue::Queue>,
     follows: Option<&qdlp_engine::following::FollowStore>,
-) -> std::io::Result<()> {
+) -> std::io::Result<ExportSummary> {
     let history = history
         .map(qdlp_engine::queue::Queue::profile_history)
         .transpose()?
@@ -211,7 +218,11 @@ pub fn export_selected(
         .into_iter()
         .map(|row| row.page)
         .collect::<Vec<_>>();
-    qdlp_engine::storage::write_new_profile_with_records(path, settings, &history, &follows)
+    let follow_items_omitted = follows.iter().map(|page| page.pending.len()).sum();
+    qdlp_engine::storage::write_new_profile_with_records(path, settings, &history, &follows)?;
+    Ok(ExportSummary {
+        follow_items_omitted,
+    })
 }
 
 #[cfg(test)]
@@ -219,7 +230,7 @@ mod tests {
     use super::*;
     use qdlp_engine::storage::{AtomicStore, write_new_profile};
     use serde_json::json;
-    use std::fs;
+    use std::{fs, io};
 
     #[tokio::test]
     async fn full_restore_recovers_after_the_second_store_fails_without_duplicating_records() {
@@ -431,13 +442,14 @@ mod tests {
             [(false, false), (true, false), (false, true), (true, true)]
         {
             let target = root.join(format!("profile-{include_history}-{include_follows}.json"));
-            export_selected(
+            let summary = export_selected(
                 &target,
                 &settings,
                 include_history.then_some(&queue),
                 include_follows.then_some(&follows),
             )
             .unwrap();
+            assert_eq!(summary.follow_items_omitted, usize::from(include_follows));
             let exported = fs::read_to_string(&target).unwrap();
             let preview = read_selected(&target).unwrap();
             assert_eq!(preview.settings["language"], "es");
@@ -532,13 +544,17 @@ mod tests {
     fn preview_counts_real_defaults_and_does_not_apply_stale_or_cancelled_settings() {
         let original = Settings::default();
         let newer = original.updated(&json!({"max_parallel": 6})).unwrap();
-        let profile =
-            Profile::check(r#"{"app":"QuietDLP","format":1,"settings":{},"historyOmitted":3}"#)
-                .unwrap();
+        let profile = Profile::check(
+            r#"{"app":"QuietDLP","format":1,"settings":{},"historyOmitted":3,
+            "follows":[{"id":"photos","url":"https://example.test/photos",
+            "engine":"GALLERY","kind":"PHOTO","pending":[{"u":"https://example.test/item.jpg"}]}]}"#,
+        )
+        .unwrap();
         let pending = PendingImports::default();
         let first = pending.review(profile.clone(), &original).unwrap();
         assert!(first.groups.is_empty());
         assert_eq!(first.history_omitted, 3);
+        assert_eq!(first.follow_items_omitted, 1);
         assert_eq!(
             pending
                 .apply(&first.token, &newer, |_| unreachable!())
@@ -607,17 +623,18 @@ mod tests {
     }
 
     fn directory() -> std::path::PathBuf {
-        let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/test-fixtures/settings-profiles")
-            .join(format!(
-                "{}-{}",
-                std::process::id(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap()
-                    .as_nanos()
-            ));
-        fs::create_dir_all(&directory).unwrap();
-        directory
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-fixtures/settings-profiles");
+        fs::create_dir_all(&root).unwrap();
+        loop {
+            let next = NEXT.fetch_add(1, Ordering::Relaxed);
+            let directory = root.join(format!("{}-{next}", std::process::id()));
+            match fs::create_dir(&directory) {
+                Ok(()) => return directory,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("creating {}: {error}", directory.display()),
+            }
+        }
     }
 }

@@ -146,7 +146,15 @@ export function createPhoneSettings({el,button,t,request}) {
   function pairedDevices() {
     const list=el('ul',{class:'phone-list'});
     for(const phone of view.phones){
-      const item=el('li',{},[el('strong',{text:phone.name})]);
+      const status=phone.has_sent_link===true?'phoneHasSentLink':phone.has_sent_link===false?'phoneNoLinksYet':'phoneLinkActivityUnknown';
+      const item=el('li',{},[el('strong',{text:phone.name}),el('p',{text:t(status)})]);
+      if(Number.isSafeInteger(phone.paired_at)){
+        const date=new Date(phone.paired_at*1000);
+        if(Number.isFinite(date.getTime())){
+          const formatted=date.toLocaleDateString(document.documentElement.lang||undefined,{dateStyle:'medium'});
+          item.append(el('small',{text:t('phonePairedDate').replace('{date}',()=>formatted)}));
+        }
+      }
       const key='phone-'+phone.id;
       if(revokeId===phone.id){
         item.append(

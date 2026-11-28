@@ -5,17 +5,20 @@ use qdlp_core::{
 };
 use qdlp_engine::{
     phone_receiver::{
-        PhoneDelivery, PhoneNotice, PhoneResponse, PhoneRoute, ReviewReason, VerifiedPhoneRequest,
-        cancel_phone_jobs_for_reset,
+        PhoneAuth, PhoneDelivery, PhoneNotice, PhonePairing, PhoneResponse, PhoneRoute,
+        ReviewReason, VerifiedPhoneRequest, cancel_phone_jobs_for_reset,
     },
     queue::{Queue, State},
     storage::AtomicStore,
 };
 use std::{
     fs,
-    path::PathBuf,
-    sync::atomic::{AtomicU64, Ordering},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 const FIRST: &str = "f397d649-c0fe-4419-839a-b43454777107";
@@ -25,11 +28,80 @@ fn request_id(index: u32) -> String {
     format!("07907bb4-ff20-4417-9e6b-{index:012}")
 }
 
+fn open_delivery(
+    state: &Path,
+    queue: Queue,
+    notices: Option<tokio::sync::broadcast::Sender<PhoneNotice>>,
+) -> std::io::Result<PhoneDelivery> {
+    PhoneDelivery::open(state, queue, Arc::new(PhoneAuth::open(state)?), notices)
+}
+
+#[tokio::test]
+#[ignore = "uses user DPAPI with a new synthetic pairing"]
+async fn only_persisted_links_mark_activity_and_a_failed_mark_retries() {
+    let (root, queue) = fixture();
+    let state = root.join("state");
+    let auth = Arc::new(PhoneAuth::open(&state).unwrap());
+    let pairing = PhonePairing::default();
+    let now = Instant::now();
+    let code = pairing.issue(now).unwrap();
+    let candidate = pairing.begin(&code, "Fixture", now).unwrap();
+    let credentials = pairing.finish(candidate, true, now).unwrap();
+    let device = credentials.device_id();
+    auth.pair_confirmed(&credentials, true).unwrap();
+    let paired_at = auth.paired_phones().unwrap()[0].paired_at.unwrap();
+    let delivery = PhoneDelivery::open(&state, queue.clone(), auth.clone(), None).unwrap();
+    let submit = |index, url| {
+        delivery.handle(
+            submission(device, index, url),
+            &Settings::default(),
+            Some(ReviewReason::AskOnPc),
+        )
+    };
+    let has_sent = || auth.paired_phones().unwrap()[0].has_sent_link;
+
+    let receipt_path = state.join("phone_links.json");
+    fs::create_dir(&receipt_path).unwrap();
+    assert_eq!(submit(1, "https://example.test/unsaved").status, 503);
+    assert_eq!(has_sent(), Some(false));
+    assert!(delivery.pending().unwrap().is_empty());
+    fs::remove_dir(&receipt_path).unwrap();
+
+    let devices_path = state.join("phone_devices.json");
+    let parked = state.join("phone_devices-fixture-parked.json");
+    fs::rename(&devices_path, &parked).unwrap();
+    fs::create_dir(&devices_path).unwrap();
+    assert_eq!(
+        submit(1, "https://example.test/accepted").body["state"],
+        "needs_confirmation"
+    );
+    assert_eq!(has_sent(), Some(false));
+    assert_eq!(delivery.pending().unwrap().len(), 1);
+    fs::remove_dir(&devices_path).unwrap();
+    fs::rename(&parked, &devices_path).unwrap();
+
+    assert_eq!(
+        submit(2, "https://example.test/retry").body["state"],
+        "needs_confirmation"
+    );
+    assert_eq!(has_sent(), Some(true));
+    let reopened = PhoneAuth::open(&state).unwrap().paired_phones().unwrap();
+    assert_eq!(reopened[0].paired_at, Some(paired_at));
+    assert_eq!(reopened[0].has_sent_link, Some(true));
+    let stored_after_mark = fs::read(&devices_path).unwrap();
+    assert_eq!(
+        submit(3, "https://example.test/later").body["state"],
+        "needs_confirmation"
+    );
+    assert_eq!(fs::read(&devices_path).unwrap(), stored_after_mark);
+    queue.shutdown().await;
+}
+
 #[tokio::test]
 async fn resetting_a_damaged_phone_store_cancels_only_pending_phone_jobs() {
     let (root, queue) = fixture();
     let state = root.join("state");
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     for (device, address) in [
         (FIRST, "https://example.test/one"),
         (OTHER, "https://example.test/two"),
@@ -124,7 +196,7 @@ async fn identical_requests_use_one_queue_row_across_restart_and_detect_other_co
         .unwrap();
     let (notices, mut changes) = tokio::sync::broadcast::channel(8);
     let delivery =
-        PhoneDelivery::open(&root.join("state"), queue.clone(), Some(notices.clone())).unwrap();
+        open_delivery(&root.join("state"), queue.clone(), Some(notices.clone())).unwrap();
     let sent = || submission(FIRST, 1, "https://example.test/sample");
     let accepted = delivery.handle(sent(), &settings, None);
     assert_eq!(accepted.status, 202);
@@ -156,7 +228,7 @@ async fn identical_requests_use_one_queue_row_across_restart_and_detect_other_co
     )
     .unwrap();
     let delivery =
-        PhoneDelivery::open(&root.join("state"), reopened_queue.clone(), Some(notices)).unwrap();
+        open_delivery(&root.join("state"), reopened_queue.clone(), Some(notices)).unwrap();
     assert_eq!(
         delivery.handle(sent(), &Settings::default(), None).body,
         accepted.body
@@ -180,7 +252,7 @@ async fn identical_requests_use_one_queue_row_across_restart_and_detect_other_co
 #[tokio::test]
 async fn private_links_wait_for_confirmation_and_consumed_slots_are_released_on_denial() {
     let (root, queue) = fixture();
-    let delivery = PhoneDelivery::open(&root.join("state"), queue.clone(), None).unwrap();
+    let delivery = open_delivery(&root.join("state"), queue.clone(), None).unwrap();
     let settings = Settings::default();
     for index in 1..=20 {
         let response = delivery.handle(
@@ -286,7 +358,7 @@ async fn one_phone_cannot_add_a_two_hundred_and_first_receipt() {
         .unwrap()
         .save(&retained)
         .unwrap();
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let settings = Settings::default();
     let result = delivery.handle(
         submission(FIRST, 201, "http://127.0.0.1/sample"),
@@ -340,7 +412,7 @@ async fn only_finished_receipts_older_than_seven_days_expire_on_reopen() {
         .unwrap()
         .save(&retained)
         .unwrap();
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let settings = Settings::default();
     assert_eq!(status(&delivery, &settings, FIRST, 1).status, 404);
     assert_eq!(
@@ -362,7 +434,7 @@ async fn only_finished_receipts_older_than_seven_days_expire_on_reopen() {
 async fn a_finished_queue_job_expires_its_receipt_but_keeps_the_history_row() {
     let (root, queue) = fixture();
     let state = root.join("state");
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let settings = Settings::default();
     let submitted = delivery.handle(
         submission(FIRST, 1, "https://example.test/sample"),
@@ -392,7 +464,7 @@ async fn a_finished_queue_job_expires_its_receipt_but_keeps_the_history_row() {
         1,
     )
     .unwrap();
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     assert_eq!(status(&delivery, &settings, FIRST, 1).status, 404);
     assert_eq!(queue.items()[0].id, id);
     assert_eq!(queue.items()[0].state, qdlp_engine::queue::State::Canceled);
@@ -403,7 +475,7 @@ async fn a_finished_queue_job_expires_its_receipt_but_keeps_the_history_row() {
 async fn removing_a_phone_retires_its_queued_jobs_and_keeps_the_other_phone() {
     let (root, queue) = fixture();
     let state = root.join("state");
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let settings = Settings::default();
     let removed = delivery.handle(
         submission(FIRST, 1, "https://example.test/removed"),
@@ -437,7 +509,7 @@ async fn removing_a_phone_retires_its_queued_jobs_and_keeps_the_other_phone() {
         qdlp_engine::queue::State::Canceled
     );
     drop(delivery);
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     assert_eq!(status(&delivery, &settings, FIRST, 1).status, 404);
     assert_eq!(
         status(&delivery, &settings, OTHER, 1).body["state"],
@@ -462,7 +534,7 @@ async fn removing_a_phone_stops_an_active_download_and_preserves_its_completed_o
     .unwrap();
     queue.configure_network(true, NetworkState::Unmetered);
     let settings = Settings::default();
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let mut changes = queue.subscribe();
     let completed = delivery.handle(
         submission(FIRST, 1, "https://93.184.216.34/trim"),
@@ -538,7 +610,7 @@ async fn a_queued_phone_link_requires_a_valid_destination_before_the_engine_star
     )
     .unwrap();
     queue.configure_network(true, NetworkState::Offline);
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let settings = Settings::default();
     let mut changes = queue.subscribe();
     let accepted = delivery.handle(
@@ -607,7 +679,7 @@ async fn a_phone_download_cannot_inherit_the_pc_process_proxy_environment() {
     .unwrap();
     queue.configure_network(true, NetworkState::Unmetered);
     let settings = Settings::default();
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let mut changes = queue.subscribe();
     let accepted = delivery.handle(
         submission(FIRST, 1, "https://93.184.216.34/engine-network-settings"),
@@ -658,7 +730,7 @@ async fn a_phone_download_that_asks_for_a_local_destination_fails_even_if_the_en
     .unwrap();
     queue.configure_network(true, NetworkState::Unmetered);
     let settings = Settings::default();
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let mut changes = queue.subscribe();
     for (number, outcome) in [(1, "success"), (2, "failure")] {
         let accepted = delivery.handle(
@@ -714,7 +786,7 @@ async fn revocation_keeps_the_receipt_until_queue_cancellation_survives_a_save_f
     .unwrap();
     queue.configure_network(true, NetworkState::Unmetered);
     let settings = Settings::default();
-    let delivery = PhoneDelivery::open(&state, queue.clone(), None).unwrap();
+    let delivery = open_delivery(&state, queue.clone(), None).unwrap();
     let mut changes = queue.subscribe();
     let accepted = delivery.handle(
         submission(FIRST, 1, "https://93.184.216.34/policy-active"),

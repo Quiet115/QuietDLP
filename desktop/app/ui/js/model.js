@@ -375,6 +375,7 @@ export function describeSettingsProfile(preview,t){
   if(preview.history||preview.follows||preview.history_omitted){
     details.push(t('profileOtherData').replace('{history}',preview.history).replace('{follows}',preview.follows).replace('{omitted}',preview.history_omitted));
   }
+  if(preview.follow_items_omitted)details.push(t('profileImportOmittedFollows').replace('{count}',preview.follow_items_omitted));
   if(hasRecords)details.push(t('profileRestoreNextStart'));
   return {title:'profileReview',help:hasChanges?'profileReviewHelp':'profileNoChanges',details,
     confirm:hasChanges?'profileImportSettings':null,...(hasRecords?{alternate:'profileImportWithRecords'}:{})};

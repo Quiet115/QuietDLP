@@ -366,6 +366,9 @@ test('profile review describes changed settings and counts other content without
     assert.equal(settingsOnly.alternate,undefined);
     const withFallback=describeSettingsProfile({...profile,palette_fallbacks:2},translate);
     assert.ok(withFallback.details.includes(strings.profilePaletteFallback));
+    const withFollowOmissions=describeSettingsProfile({...profile,follow_items_omitted:71},translate);
+    assert.ok(withFollowOmissions.details.some(line=>line.includes('71')));
+    assert.equal(withFollowOmissions.alternate,'profileImportWithRecords');
   }
 });
 test('theme follows validated system pair',()=>{assert.equal(effectivePalette({...defaults,follow_system_mode:true},true),'obsidian');assert.equal(effectivePalette({...defaults,follow_system_mode:true},false),'paper');assert.equal(effectivePalette({...defaults,follow_system_mode:true,palette_dark:'paper'},true),'obsidian');});

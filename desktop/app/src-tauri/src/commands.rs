@@ -1582,7 +1582,7 @@ pub async fn export_settings_profile(
     include_history: Option<bool>,
     include_follows: Option<bool>,
     state: tauri::State<'_, Application>,
-) -> Result<bool, String> {
+) -> Result<Option<crate::profiles::ExportSummary>, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     let _picking = state.local.begin_pick()?;
@@ -1608,12 +1608,12 @@ pub async fn export_settings_profile(
             let _ = send.send(chosen);
         });
     let Some(chosen) = receive.await.map_err(|_| "profile_export_failed")? else {
-        return Ok(false);
+        return Ok(None);
     };
     let path = chosen.into_path().map_err(|_| "profile_export_name")?;
     let queue = state.queue.clone();
     let follows = state.follows.clone();
-    tokio::task::spawn_blocking(move || {
+    let summary = tokio::task::spawn_blocking(move || {
         crate::profiles::export_selected(
             &path,
             &settings,
@@ -1632,7 +1632,7 @@ pub async fn export_settings_profile(
         };
         key.to_owned()
     })?;
-    Ok(true)
+    Ok(Some(summary))
 }
 #[tauri::command]
 pub async fn pick_settings_profile(

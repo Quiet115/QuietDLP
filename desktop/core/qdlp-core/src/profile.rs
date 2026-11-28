@@ -52,6 +52,8 @@ pub struct Profile {
     pub history: Vec<Value>,
     pub follows: Vec<Value>,
     pub omitted_history: u64,
+    #[serde(skip)]
+    pub omitted_follow_items: usize,
 }
 fn schema() -> Map<String, Value> {
     serde_json::from_str(
@@ -256,6 +258,7 @@ impl Profile {
             return Err(ProfileError::TooLarge);
         }
         let mut follows = Vec::new();
+        let mut omitted_follow_items = 0;
         if let Some(rows) = root.get("follows") {
             for row in rows.as_array().ok_or(ProfileError::Invalid)? {
                 if !row["id"].as_str().is_some_and(super::follow::safe_id)
@@ -265,25 +268,27 @@ impl Profile {
                 {
                     return Err(ProfileError::Invalid);
                 }
-                let mut row = row.clone();
-                let object = row.as_object_mut().ok_or(ProfileError::Invalid)?;
+                omitted_follow_items += row["pending"].as_array().map_or(0, Vec::len);
                 const FOLLOW_FIELDS: &[&str] = &[
                     "id", "url", "title", "thumb", "engine", "kind", "height", "audioFmt",
                     "audioBr", "auto", "days",
                 ];
-                object.retain(|key, _| FOLLOW_FIELDS.contains(&key.as_str()));
-                if object
+                let mut fields: Map<String, Value> = FOLLOW_FIELDS
+                    .iter()
+                    .filter_map(|&key| row.get(key).map(|value| (key.to_owned(), value.clone())))
+                    .collect();
+                if fields
                     .get("thumb")
                     .and_then(Value::as_str)
                     .is_some_and(|u| super::input::web_url(u).is_none())
                 {
-                    object.remove("thumb");
+                    fields.remove("thumb");
                 }
-                row["pending"] = json!([]);
-                row["counter"] = json!(0);
-                row["error"] = Value::Null;
-                row["last"] = json!(0);
-                follows.push(row);
+                fields.insert("pending".into(), json!([]));
+                fields.insert("counter".into(), json!(0));
+                fields.insert("error".into(), Value::Null);
+                fields.insert("last".into(), json!(0));
+                follows.push(Value::Object(fields));
             }
         }
         Ok(Self {
@@ -291,6 +296,7 @@ impl Profile {
             history,
             follows,
             omitted_history: omitted,
+            omitted_follow_items,
         })
     }
     pub fn fresh_follow_ids(
@@ -559,6 +565,7 @@ mod tests {
         assert!(!text.contains("synthetic"));
         assert!(!text.contains("savedUris"));
         assert_eq!(profile.follows[0]["pending"], json!([]));
+        assert_eq!(profile.omitted_follow_items, 1);
         let mut next = 0;
         let imported = profile
             .fresh_follow_ids(|| {

@@ -18,11 +18,21 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 
 .processing-controls{flex:none;max-height:25vh;overflow:auto;padding:12px 26px;border-bottom:1px solid var(--line);line-height:1.5}.processing-controls label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.processing-controls p{margin:4px 0 12px;max-width:65ch}
 
-.advanced-controls{flex:none;max-height:30vh;overflow:auto}.advanced-controls .trim-controls,.advanced-controls .processing-controls{max-height:none;overflow:visible}
-.advanced-controls[open] {
-  background: color-mix(in srgb, var(--surface) 72%, var(--bg));
-  padding-block-end: 8px;
-  scrollbar-gutter: stable;
+.advanced-controls .trim-controls,.advanced-controls .processing-controls{max-height:none;overflow:visible}
+.advanced-controls {
+  flex: none;
+  margin: 0 var(--controls-inset) 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  max-height: 27vh;
+  overflow: auto;
+}
+.advanced-controls>section {
+  padding-inline: 16px;
+}
+.advanced-controls>section:last-child {
+  border-block-end: 0;
 }
 .trim-preview{flex-basis:100%;min-width:0}.trim-preview-frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;max-width:36rem}.trim-preview-frames figure{margin:0}.trim-preview-frames img{display:block;width:100%;height:auto}.trim-preview-frames figcaption{margin-top:4px;color:var(--muted)}
 .trim-preview button[aria-disabled=true]{opacity:.65;cursor:default}
@@ -69,7 +79,18 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 
 .history-search{display:flex;align-items:center;gap:12px;flex-wrap:wrap;flex:none;max-height:24vh;overflow:auto;padding:12px 26px;border-bottom:1px solid var(--line)}.history-search label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:min(18rem,100%)}.history-search input{width:100%;min-width:0}.history-search p{margin:0;font-size:.9rem}.history-search button{flex:none}
 
-.advanced-controls>summary{padding:10px 26px;min-height:38px;cursor:pointer;background:var(--surface);border-bottom:1px solid var(--line)}
+.advanced-controls>summary {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: 12px 16px;
+  min-height: 44px;
+  cursor: pointer;
+  background: var(--surface);
+  font-weight: 600;
+}
+.advanced-controls[open]>summary { border-block-end: 1px solid var(--line) }
+.advanced-controls>summary:focus-visible { outline-offset: -3px }
 
 .site-rules{max-width:65ch}.site-rules>p{line-height:1.5}.site-rules form{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.site-rules form label{display:flex;flex-direction:column;gap:6px;flex:1;min-width:min(14rem,100%)}.site-rules input,.site-rules select{max-width:100%;min-width:0}.site-rules-list{list-style:none;padding:0;margin:16px 0}.site-rules-list li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}.site-rules-list li>div{min-width:0;overflow-wrap:anywhere}.site-rules-list p{font-size:.9rem;margin:6px 0 0}.site-rules-list button{flex:none}
 
@@ -97,10 +118,49 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 .row>div:first-child{display:flex;flex-direction:column;align-self:center;gap:4px}.row .title{line-height:1.5}.row [data-role=state]{margin:0;line-height:1.5}.row progress{display:block;flex:none}
 
 nav{min-height:0;overflow:auto}nav button{flex:none}
-.view-controls{flex:none}
-.workspace {
-  border-block-start: 2px solid color-mix(in srgb, var(--text) 48%, var(--bg));
+.view-controls {
+  --controls-inset: 24px;
+  flex: none;
+  background: var(--surface);
 }
+.inputbar {
+  padding: 12px var(--controls-inset) 16px;
+  gap: 10px 12px;
+}
+.inputbar>label {
+  flex: 0 1 10rem;
+  min-width: min(9rem, 100%);
+}
+.inputbar>label>select { width: 100%; min-width: 0 }
+.inputbar>label:has(>#control-quality) {
+  flex-basis: 12rem;
+  min-width: min(11.5rem, 100%);
+}
+.link-field {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  flex: 1 1 16rem;
+  min-width: min(15rem, 100%);
+}
+.link-field>label { display: block; min-width: 0; grid-area: 1 / 1 }
+.link-field>input { grid-area: 2 / 1 / 3 / -1; min-width: 0 }
+.link-field>#clear-link {
+  grid-area: 1 / 2;
+  min-height: 32px;
+  padding: 4px 6px;
+  border-color: transparent;
+  font-size: .875rem;
+}
+.link-field>#clear-link:not(:disabled):hover { border-color: var(--line) }
+.download-actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100% }
+.download-actions button { max-width: 100% }
+.workspace {
+  border-block-start: 1px solid color-mix(in srgb, var(--text) 50%, var(--bg));
+}
+.workspace .empty { padding-block: clamp(20px, 7vh, 64px) }
+.advanced-controls :is(button,input,select) { scroll-margin-block-start: 48px }
 .incoming {
   display: flex;
   flex-wrap: wrap;
@@ -112,11 +172,13 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 .incoming p { margin: 0; overflow-wrap: anywhere }
 .incoming [role=status] { flex-basis: 100% }
 @media (max-width: 850px) {
+  .view-controls { --controls-inset: 16px }
   .incoming { padding-inline: 16px }
 }
 @media(max-height:500px){
   header{padding:8px 16px}
-  .view-controls{flex:0 1 auto;min-height:0;max-height:45vh;overflow:auto;scroll-padding-block:6px}
+  .view-controls{flex:0 1 auto;min-height:0;max-height:min(56vh,calc(100dvh - 160px));overflow:auto;scroll-padding-block:6px}
+  .inputbar{padding-block:8px 12px;row-gap:8px}
   .view-controls>:is(.advanced-controls,.inspection,.history-search){max-height:none;overflow:visible}
   .history-search{padding:8px 16px}
   .workspace{min-height:min(104px,40vh)}
@@ -191,7 +253,7 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
   .update-notice-ring { animation: update-ring-countdown 20s steps(20,end) both!important }
 }
 @media (forced-colors: active) {
-  .workspace { border-block-start-color: CanvasText }
+  .workspace,.advanced-controls { border-block-start-color: CanvasText }
   button,input,select,dialog { border-color: ButtonText }
   button.primary:not(:disabled),button[aria-current=page],button[aria-selected=true] {
     forced-color-adjust: none;

@@ -241,10 +241,11 @@ async function exportSettingsProfile(controlId){
     const saved=await action('export_settings_profile',{
       includeHistory:profileExportHistory,includeFollows:profileExportFollows,
     });
-    if(saved===true){
+    if(saved){
       profileExportHistory=false;
       profileExportFollows=false;
-      status.textContent=t('profileExportSaved');
+      const omitted=saved.follow_items_omitted;
+      status.textContent=omitted?t('profileExportSavedWithOmissions').replace('{count}',omitted):t('profileExportSaved');
     }
   }finally{
     finishProfileAction(controlId);
@@ -732,15 +733,20 @@ function renderApp(){feedback.hide();downloadsView?.observer.disconnect();downlo
     musicTags=prefs.music;
     render();
   });
+  url.id='control-link';
+  const linkField=el('div',{class:'link-field'},[
+    el('label',{for:url.id,text:t('link'),class:'muted'}),
+    url,
+    button(t('clearLink'),clearCurrentLink,{id:'clear-link',disabled:submitting||incomingAcknowledgements>0||!link.trim()}),
+  ]);
   const bar=el('section',{class:'inputbar'},[
-    label('link',url),
+    linkField,
     ...(kind==='video'?[label('quality',heightControl())]:[]),
     label('mediaType',mediaType),
-    ...(photoMode?[galleryTargetControl(),galleryProbeButton(true)]:[
+    ...(photoMode?[galleryTargetControl(),galleryProbeButton(true)]:[el('div',{class:'download-actions'},[
       button(t(probeBusy?'inspecting':'inspectLink'),inspectLink,{id:'inspect-link',disabled:probeBusy||galleryBusy||!link.trim()}),
       button(t('download'),download,{id:'download-link',class:'primary',disabled:submitting||!link.trim()||(kind==='audio'&&!chosenAudio())}),
-    ]),
-    button(t('clearLink'),clearCurrentLink,{id:'clear-link',disabled:submitting||incomingAcknowledgements>0||!link.trim()}),
+    ])]),
   ]);
   if(!photoMode&&settings.mode==='ask'&&!settings.remember_last)bar.append(el('p',{class:'audio-hint',text:t('askQualityHelp')}));
   if(kind==='audio')bar.append(label('audioFormat',audioControl()),el('p',{id:'audio-choice-hint',class:'audio-hint',text:t(chosenAudio()?.hintKey??'chooseAudioOption')}));

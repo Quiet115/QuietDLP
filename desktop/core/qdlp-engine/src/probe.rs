@@ -335,12 +335,12 @@ fn parse_gallery_selection(
         .filter(|line| !line.trim().is_empty())
         .enumerate()
     {
-        let [url, name, extension]: [Value; 3] =
-            serde_json::from_str(line).map_err(|_| io::Error::other("probe_invalid_data"))?;
         if index == GALLERY_PREVIEW_LIMIT {
             limited = true;
             break;
         }
+        let [url, name, extension]: [Value; 3] =
+            serde_json::from_str(line).map_err(|_| io::Error::other("probe_invalid_data"))?;
         let base = name
             .as_str()
             .filter(|name| !name.trim().is_empty())
@@ -575,6 +575,16 @@ mod gallery_tests {
         assert!(result.limited);
         assert_eq!(result.examples.len(), 5);
         assert_eq!(result.examples[0], "0.jpg");
+        let complete = gallery_lines((0..GALLERY_PREVIEW_LIMIT).map(|index| {
+            json!([
+                format!("https://example.test/{index}.jpg"),
+                index.to_string(),
+                "jpg"
+            ])
+        }));
+        let truncated = parse_gallery_preview(&format!("{complete}\n[")).unwrap();
+        assert_eq!(truncated.count, GALLERY_PREVIEW_LIMIT);
+        assert!(truncated.limited);
         let rows = (0..=GALLERY_PREVIEW_LIMIT)
             .map(|index| json!([format!("https://example.test/{index}.m4a"), null, "m4a"]));
         let limited = parse_gallery_preview(&gallery_lines(rows)).unwrap();
