@@ -39,3 +39,11 @@ El 22 de noviembre habilité el manejo de arrastre de WebView2 en la ventana. El
 En una ventana de Windows, un control de ensayo entregó dos eventos DOM de WebView2. El evento válido conservó literalmente `?name=A%2FB&start=15` y dejó el foco en Enlace multimedia. El segundo evento conservó ese valor y la ventana mostró «Suelta un solo enlace web cada vez». La cola siguió vacía y el proceso cerró con código cero. Los intentos de automatizar el gesto físico no produjeron un evento de entrega. Sigue pendiente arrastrar desde otra aplicación. El código del control de ensayo vive fuera del producto.
 
 Pasaron 49 pruebas del modelo y 668 comprobaciones generales. Registros `spikes/evidence/m5-native-drop-dom-result-20261122.json`, `spikes/evidence/m5-drop-green-20261122.log` y `spikes/evidence/quietdlp-m5-drop-m8-proxy-env-20261122.log`.
+
+## Formulario, opciones y cola
+
+27 de noviembre. «Limpiar este enlace» se agrupó con el campo. «Leer detalles del contenido» y «Descargar» pasan juntos a otra línea cuando falta ancho. Las opciones tienen margen propio, un encabezado fijo al desplazarse y una línea fina que separa el área de trabajo. La cola ganó 62 px de alto en la vista de 1.120 × 720 con las opciones abiertas.
+
+En WebView2 con datos aislados, el ejecutable `d27c0c03…e2ba14` mantuvo la línea tras desplazar los controles 64 px. Pasaron las vistas de 1.120 × 720, 800 × 560, ancho equivalente a una ampliación del 200 % y colores forzados. El selector presentó «Mejor disponible» completo y el encabezado quedó visible en las cuatro. Se comprobó también Paper en inglés. Según los colores calculados por WebView2, la línea obtuvo entre 3,33:1 y 4,64:1 con los fondos contiguos de Paper y Obsidian. La ampliación y los colores forzados se aplicaron a la vista de ensayo.
+
+En esa compilación, Tab llegó a Enlace multimedia, Espacio activó Avanzado y Escape devolvió el foco al campo al cancelar el acceso local. El motor completó dos descargas sintéticas, una en cada modo, con el SHA-256 del original. La vista filtró 5.000 filas y mostró la única coincidencia buscada. Registros `spikes/evidence/m5-layout-final-20261127.log`, `spikes/evidence/m5-layout-final-paper-20261127.log` y `spikes/evidence/m5-native-final-two-modes-20261127.log`.

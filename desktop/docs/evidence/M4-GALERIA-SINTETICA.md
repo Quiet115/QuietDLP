@@ -111,3 +111,7 @@ En otra apertura, envié la misma dirección a «Leer detalles del contenido» d
 ## Foto y banner de un perfil público
 
 En la ventana aislada elegí «Banner de perfil» en Avanzado y «Foto de perfil» en Simple para la cuenta oficial de Bluesky. Cada búsqueda mostró una sola imagen. El banner guardó 58.042 bytes y la foto 256.555. FFprobe identificó dos JPEG distintos, de 1.000 × 750 y 1.023 × 1.023. Al reabrir, Historial mostró las dos descargas terminadas y la huella de la cola siguió igual. La prueba de integración repitió ambas descargas con el motor fijado y cotejó las huellas al reabrir. A05 queda comprobada en la matriz. Registros `spikes/evidence/m4-m7-public-profile-bluesky-20261123.log`, `spikes/evidence/m4-m7-public-profile-window-20261123.json` y `spikes/evidence/m4-m7-public-profile-images-20261123.json`. [Perfil oficial de Bluesky](https://bsky.app/profile/bsky.app).
+
+## Entrada de señalización del límite
+
+26 de noviembre. Una prueba del lector de galerías falló al encontrar una línea JSON incompleta después de las 1.000 entradas válidas. La línea adicional solo indica que se alcanzó el límite. La corrección conserva las 1.000 fotos y el aviso de límite. Una entrada malformada dentro de la vista previa sigue produciendo un error. Pasaron las dos pruebas del lector. Registros `spikes/evidence/m4-gallery-limit-sentinel-red-20261126.log` y `spikes/evidence/m4-gallery-limit-sentinel-green-20261126.log`.

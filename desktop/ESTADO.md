@@ -1,8 +1,20 @@
 # QuietDLP Windows · Estado comprobado
 
-Actualizado el 2026-11-26. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2 y M3 cerrados (3 de 9).
+Actualizado el 2026-11-27. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2 y M3 cerrados (3 de 9).
 
 ## Ejecutado
+
+- 27 de noviembre. Pasó `tools/check.ps1 -Shell` con 544 pruebas de Rust y 184 de JavaScript y herramientas, formato, Clippy, compilación e inspección PE. Pasó aparte la Papelera con un archivo sintético. Se cotejaron 56 comandos y 17 recursos de la compilación. La ventana descargó un vídeo de ensayo en Simple y otro en Avanzado, con huellas iguales al original, y filtró 5.000 filas. [Interfaz](docs/M5-CIERRE.md) · [Revisión](docs/M8-CIERRE.md).
+
+- 27 de noviembre. El panel de opciones ganó margen y su separación de la cola quedó fija al desplazarlo. Se verificó en tema oscuro, claro, colores forzados y ancho equivalente al 200 %. La compilación `d27c0c03…e2ba14` descargó en ambos modos, recibió un enlace desde otra instancia y cerró con código cero. La cola conservó 5.002 filas y las dos salidas. [Separación](docs/evidence/M5-ESPACIADO-BARRA.md#formulario-opciones-y-cola) · [Interfaz](docs/M5-CIERRE.md).
+
+- 26 de noviembre. La vista previa conserva las primeras 1.000 fotos cuando la línea que señala el límite llega incompleta. Pasaron las dos pruebas del lector. El perfil de páginas seguidas conserva su formato e informa cuántas novedades no lleva. Pasaron 11 pruebas de núcleo y seis de la aplicación. Claude confirmó la política tras verificar el código de Android. [Galerías](docs/evidence/M4-GALERIA-SINTETICA.md#entrada-de-señalización-del-límite) · [Perfil](docs/evidence/M6-EXPORTAR-PERFIL.md#aviso-sobre-novedades-pendientes).
+
+- 26 de noviembre. Ajustes distingue teléfonos con actividad desconocida, sin envíos y con envíos. La fecha se muestra si está disponible. Las pruebas comprobaron registros antiguos, revocación, guardado cifrado y reintento del marcado sin perder el enlace. Pasaron 184 pruebas de JavaScript y queda la comprobación en la ventana instalada. [Teléfonos vinculados](docs/evidence/M7-ENLACE-TEL-WINDOWS.md#actividad-de-los-teléfonos-vinculados).
+
+- 26 de noviembre. Pasaron 469 pruebas de núcleo y motor y 62 de la aplicación Windows en una ejecución separada. Se excluyeron las pruebas que requieren abrir la compuerta local. Pasaron también el ensayo dirigido del almacén cifrado, el formato de los archivos modificados y Clippy. El bloque quedó listo para que Claude ejecute la suite completa y repita la Papelera con datos sintéticos.
+
+- 26 de noviembre. La ventana de Windows deshabilita de forma explícita el inspector de WebView2 y su comando de Tauri. Pasaron 529 pruebas de Rust, 183 de JavaScript, formato, Clippy e inspección PE de `6029e494…d0bfc` en ejecuciones separadas. La suite completa se detuvo al denegar el entorno los sockets de bucle invertido. Se verificó también la huella del instalador archivado. [Inspector](docs/evidence/M8-AVISOS-WINDOWS.md#inspector-de-webview2-en-la-compilación-windows) · [Candidata](docs/evidence/M9-RECONSTRUCCION-20261119.md).
 
 - 26 de noviembre (Claude). El envío desde el Samsung pasó con el receptor en bucle invertido: aprobar, rechazar, bloqueo de la compuerta, espera, cancelación y reintento. Apareció y se corrigió un cierre de la app Android al emparejar. Falta la red local. [Teléfono](docs/evidence/M7-ENLACE-TEL-WINDOWS.md#teléfono-físico-por-la-conexión-de-depuración).
 
@@ -596,8 +608,8 @@ Actualizado el 2026-11-26. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1
 | M4 | Parcial. La cola guardó SRT separados y capítulos divididos. Seguimiento pasó con un canal público y la galería pública descargó una foto en ambos modos. El Shell restauró un original sintético y el historial admite volver a verificarlo. Claude aceptó dejar las sesiones en el almacén y gallery-dl fijo en 0.1. Restan el seguimiento de galerías, el audio de una galería pública y los demás recorridos de aceptación. |
 | M5 | Parcial. Se comprobaron etiquetas, teclado, buscador de Ajustes, historial de 5.000 filas, zoom al 200 % y entrega de eventos de arrastre en WebView2. Quedan el gesto desde otra aplicación, los recorridos completos, Narrator, alto contraste y escalado de Windows. |
 | M6 | Parcial. Perfil, paletas y transporte del instalador tienen pruebas. Quedan el ciclo de perfil en una instalación limpia, la actualización desde la app con la clave pública de distribución y los demás recorridos del [estándar común](docs/M6-ESTANDAR-COMUN.md). |
-| M7 | Parcial. Pasaron cinco descargas simultáneas, pausa y recuperación, historial de 5.000 filas, destino de 310 caracteres y conversión AIFF a FLAC. El cliente Kotlin completó el envío en bucle invertido. Quedan el arranque limpio, las pruebas de estabilidad en ventana, el recorrido con un teléfono físico, la paridad y Narrator. |
-| M8 | Parcial. Se cotejaron requisitos, notas bilingües, comandos Tauri y avisos del instalador de ensayo. Pasaron la firma de gallery-dl y el reinicio del enlace con datos sintéticos. Quedan la compuerta por conexión, la revisión final y los avisos de la candidata instalada. |
+| M7 | Parcial. Pasaron cinco descargas simultáneas, pausa y recuperación, historial de 5.000 filas, destino de 310 caracteres y conversión AIFF a FLAC. Claude completó el recorrido Kotlin y probó el Samsung mediante la conexión de depuración en bucle invertido. Quedan la red local, el arranque limpio, la estabilidad en ventana, la paridad y Narrator. |
+| M8 | Parcial. Se cotejaron requisitos, notas bilingües, comandos Tauri y avisos del instalador de ensayo. Pasaron la firma de gallery-dl y el reinicio del enlace con datos sintéticos. Claude integró y probó la compuerta por conexión con motores fijados. Sigue pendiente el ensayo con una descarga pública por HTTPS, la revisión final y los avisos de la candidata instalada. |
 | M9 | Parcial. El instalador del 21 de noviembre pasó el cotejo de 19 archivos y la prueba de firma. Repetir el empaquetado en el mismo equipo produjo exactamente los mismos bytes. La simulación con M1–M3 cerrados señala seis hitos pendientes. Quedan reconstruir desde cero e instalar, actualizar y retirar la candidata en un Windows limpio. |
 
 ## Límites comprobados
