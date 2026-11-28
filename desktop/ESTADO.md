@@ -4,6 +4,10 @@ Actualizado el 2026-11-27. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1
 
 ## Ejecutado
 
+- 27 de noviembre. La ventana de Windows mostró los dos fotogramas de recorte con sus tiempos completos y el foco en la vista previa. En el historial, Escape canceló el diálogo de Papelera y conservó el vídeo de prueba y su huella. [Recorte](docs/evidence/M4-M5-RECORTE.md#recorte-completo-en-windows) · [M5](docs/M5-CIERRE.md).
+
+- 27 de noviembre. Windows verificó que QuietDLP ocultó la ventana en la bandeja y que una segunda instancia restauró esa misma ventana. La aplicación conservó las 5.000 filas de ensayo y cerró con código cero. El ensayo de portapapeles se aplazó porque estaba ocupado. [Bandeja](docs/evidence/M1-M5-BANDEJA.md) · [M5](docs/M5-CIERRE.md).
+
 - 27 de noviembre. Pasó `tools/check.ps1 -Shell` con 544 pruebas de Rust y 184 de JavaScript y herramientas, formato, Clippy, compilación e inspección PE. Pasó aparte la Papelera con un archivo sintético. Se cotejaron 56 comandos y 17 recursos de la compilación. La ventana descargó un vídeo de ensayo en Simple y otro en Avanzado, con huellas iguales al original, y filtró 5.000 filas. [Interfaz](docs/M5-CIERRE.md) · [Revisión](docs/M8-CIERRE.md).
 
 - 27 de noviembre. El panel de opciones ganó margen y su separación de la cola quedó fija al desplazarlo. Se verificó en tema oscuro, claro, colores forzados y ancho equivalente al 200 %. La compilación `d27c0c03…e2ba14` descargó en ambos modos, recibió un enlace desde otra instancia y cerró con código cero. La cola conservó 5.002 filas y las dos salidas. [Separación](docs/evidence/M5-ESPACIADO-BARRA.md#formulario-opciones-y-cola) · [Interfaz](docs/M5-CIERRE.md).

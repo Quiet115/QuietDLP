@@ -34,7 +34,7 @@ html,body{height:100%;overflow:hidden}body{display:flex;flex-direction:column}#a
 .advanced-controls>section:last-child {
   border-block-end: 0;
 }
-.trim-preview{flex-basis:100%;min-width:0}.trim-preview-frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;max-width:36rem}.trim-preview-frames figure{margin:0}.trim-preview-frames img{display:block;width:100%;height:auto}.trim-preview-frames figcaption{margin-top:4px;color:var(--muted)}
+.trim-preview{flex-basis:100%;min-width:0}.trim-preview-frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;max-width:min(22rem,42vh);scroll-margin-block-start:48px}.trim-preview-frames figure{margin:0}.trim-preview-frames img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}.trim-preview-frames figcaption{margin-top:4px;color:var(--muted)}
 .trim-preview button[aria-disabled=true]{opacity:.65;cursor:default}
 
 .setting-copy{flex:1;min-width:0;max-width:65ch}.setting-copy p{font-size:.9rem;line-height:1.5;margin:6px 0 0;overflow-wrap:anywhere}.setting>input[type=checkbox]{flex:none}

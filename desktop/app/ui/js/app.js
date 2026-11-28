@@ -449,7 +449,13 @@ async function loadTrimPreview(token){
     &&currentInspection(inspection,link)?.trim_storyboard_token===token&&trimStart===start&&trimEnd===end;
   if(sameCut&&frames?.length===2)trimPreview={token,start,end,frames};
   render();
-  if(sameCut&&restoreFocus)document.getElementById(trimPreview?'trim-preview-frames':'trim-preview-button')?.focus();
+  if(sameCut&&restoreFocus){
+    const control=document.getElementById(trimPreview?'trim-preview-frames':'trim-preview-button');
+    if(trimPreview){
+      control?.focus({preventScroll:true});
+      control?.scrollIntoView({block:'nearest'});
+    }else control?.focus();
+  }
 }
 function trimFrameControls(token){
   const controls=el('div',{class:'trim-preview'},[
