@@ -29,7 +29,7 @@ Compilación de desarrollo, datos sintéticos aislados, ventana real movida por 
 - Soltar un enlace desde otra sección muestra el formulario con ese enlace (evento simulado en WebView2).
 - Capturas `spikes/evidence/m5-vertical-*-20261127.png`.
 
-Sin comprobar: Narrator, alto contraste de Windows, escalado del sistema distinto de 125 %, un monitor girado y el arrastre desde otra aplicación. La revisión visual de Sebas (Puerta 3) sigue abierta.
+Sin comprobar: Narrator, alto contraste de Windows, escalado del sistema distinto de 125 %, un monitor girado y el arrastre desde otra aplicación.
 
 ## División lateral en apaisado
 
@@ -40,3 +40,7 @@ En WebView2, la compilación `936111d5…c38943` comprobó la vista ancha a 1.53
 ## Formulario solo en la Cola
 
 28 de noviembre. Sebas pidió conservar las secciones y que la descarga no apareciera en todas. El formulario del enlace y sus opciones salen solo en la Cola, en ambas disposiciones. Un enlace soltado o recibido abre la Cola. Pasaron las pruebas de interfaz; en la ventana de desarrollo a pantalla completa, Historial, Varios enlaces y Siguiendo quedaron sin formulario. El arrastre y la entrega recibida no se repitieron en la ventana.
+
+## Aprobación
+
+28 de noviembre. Sebas aprobó el diseño en la compilación de desarrollo con estos cambios. Con esto queda cerrada la Puerta 3.

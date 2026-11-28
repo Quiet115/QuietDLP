@@ -646,6 +646,8 @@ M1, M2 y M3 están cerrados. Continúan los criterios de motor y cola, el perfil
 
 - Control 2026-11-18 05:51 Bogotá: parser puro release estable/último JSON/candidata NSIS x64, con origen exacto, integridad y límites; rojo por módulo ausente y cinco pruebas verdes. -Shell 236 Rust ordinarias/19 nativas/72 UI/12 herramientas/release/PE. docs/evidence/M3-M6-CANDIDATO-ACTUALIZACION.md. Matriz 320: 94 portados/214 adaptados/8 no aplicables/4 huecos de índice UI. Sin transporte/firma de producto/instalación; proveedor TLS aún pendiente. M3 sigue abierto por comprobación de métodos fuera del corpus de pruebas; próximo UrlUtils.
 
-## 28 de noviembre, tarde de la sesion de Claude
+## 28 de noviembre · Sesión de Claude
 
-Formulario de descarga solo en la Cola y seguimiento de videos y fotos. Detalle, pruebas y limites en docs/evidence/M4-SEGUIDOS-FOTOS.md.
+El formulario de descarga sale solo en la Cola y el seguimiento admite vídeos, fotos o ambos. [Seguimiento: pruebas y límites](docs/evidence/M4-SEGUIDOS-FOTOS.md) · [Formulario en la Cola](docs/evidence/M5-VISTA-VERTICAL.md#formulario-solo-en-la-cola).
+
+Sebas aprobó el diseño (Puerta 3 de M5). M5 sigue abierto por el portapapeles, el arrastre desde otra aplicación, el menú del icono de bandeja, la barra de tareas y la aceptación de Papelera en la ventana. [M5](docs/M5-CIERRE.md).

@@ -9,7 +9,7 @@
 | Historial | La ventana filtró 5.000 filas y devolvió solo la coincidencia. La respuesta visible se observó a los 72 ms en el recorrido que completó ambas descargas. La cifra incluye el mecanismo de comprobación de la prueba. | Repetición en la candidata instalada, M9. |
 | Diálogos de archivos y descarga | Los ensayos anteriores comprobaron el selector de conversión, el recorte de un vídeo, SRT en dos idiomas, los formatos de audio y las fotos. La ventana mostró los dos fotogramas generados con sus tiempos. En el diálogo de Papelera, Escape conservó el vídeo y su huella. [Conversión](evidence/M7-PARIDAD.md) · [Recorte](evidence/M4-M5-RECORTE.md) · [SRT](evidence/M4-M5-SUBTITULOS-CAPITULOS.md). | Queda aceptar la confirmación de Papelera en la ventana. Obtener la cuadrícula desde una fuente HTTPS remota pertenece a M4. |
 | Bandeja, protocolo y cierre | Windows confirmó que «Cerrar» ocultó la ventana y que la segunda instancia recuperó la misma ventana. La compilación final recibió una URI `quietdlp://` con sus parámetros y cerró con código cero mediante el servicio nativo. Las descargas de prueba permanecieron en el historial. [Bandeja](evidence/M1-M5-BANDEJA.md). | Quedan las acciones del menú del icono y la barra de tareas. Invocar el protocolo desde el registro del instalador pertenece a M9. |
-| Diseño visual | La ventana de Windows mostró las opciones a la derecha de la Cola y el Historial en apaisado y la lista en una columna al estrechar la ventana. Se comprobaron ambos temas, distintos tamaños, el foco y los colores forzados de WebView2. [Recorrido visual](evidence/M5-VISTA-VERTICAL.md#división-lateral-en-apaisado). | Visto bueno de Sebas según la puerta de revisión de la Fase 3. |
+| Diseño visual | La ventana de Windows mostró las opciones a la derecha de la Cola y el Historial en apaisado y la lista en una columna al estrechar la ventana. Se comprobaron ambos temas, distintos tamaños, el foco y los colores forzados de WebView2. [Recorrido visual](evidence/M5-VISTA-VERTICAL.md#división-lateral-en-apaisado). | Sin pendientes de diseño. Sebas lo aprobó el 28 de noviembre. |
 
 Registros `spikes/evidence/m5-native-window-repeat-20261127.log` y `spikes/evidence/m5-native-two-modes-repeat-20261127.log`. [Estado del proyecto](../ESTADO.md).
 
@@ -25,4 +25,8 @@ Tras ajustar la vista previa de recorte, `tools/check.ps1 -Shell` volvió a pasa
 
 ## Vista vertical
 
-27 de noviembre. Sebas pidió corregir la ventana en vertical. La disposición en una columna está hecha y comprobada en `8179173e…1090c`. [Detalle y límites](evidence/M5-VISTA-VERTICAL.md). La Puerta 3 se cierra cuando Sebas apruebe esta disposición; la apaisada no cambió salvo el orden del formato de audio.
+27 de noviembre. Sebas pidió corregir la ventana en vertical. La disposición en una columna está hecha y comprobada en `8179173e…1090c`. [Detalle y límites](evidence/M5-VISTA-VERTICAL.md). La apaisada no cambió en ese paso salvo el orden del formato de audio.
+
+## Puerta 3
+
+28 de noviembre. Sebas aprobó el diseño sobre la compilación de desarrollo de `535d2b9`, con las secciones de siempre y el formulario de descarga solo en la Cola. M5 sigue abierto por los demás pendientes de la tabla.
