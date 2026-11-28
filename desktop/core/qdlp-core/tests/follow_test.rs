@@ -164,3 +164,35 @@ fn untrusted_follow_data_does_not_silently_drop_pending_or_choose_local_resource
         "https://youtube.com.evil.test/@x"
     );
 }
+
+#[test]
+fn a_page_with_videos_and_photos_is_saved_the_way_android_writes_it() {
+    use qdlp_core::follow::{FollowEngine, decode_pages, encode_pages};
+    let text =
+        r#"[{"id":"abc","url":"https://example.invalid/p","engine":"YTDLP","media":"BOTH"}]"#;
+    let page = decode_pages(text).unwrap().pages.remove(0);
+    assert_eq!(page.engine, FollowEngine::Mixed);
+    let saved = encode_pages(std::slice::from_ref(&page)).unwrap();
+    assert!(saved.contains(r#""engine":"YTDLP""#) && saved.contains(r#""media":"BOTH""#));
+    let old = r#"[{"id":"abc","url":"https://example.invalid/p","engine":"YTDLP"}]"#;
+    assert_eq!(
+        decode_pages(old).unwrap().pages[0].engine,
+        FollowEngine::YtDlp
+    );
+}
+
+#[test]
+fn only_unique_file_names_identify_a_file_beyond_its_address() {
+    use qdlp_core::follow::file_key;
+    assert_eq!(
+        file_key("https://a.example.invalid/m/photo_00000001.jpg?sig=1"),
+        file_key("https://b.example.invalid/m/photo_00000001.jpg?sig=2")
+    );
+    for address in [
+        "https://example.invalid/image.jpg?id=1",
+        "https://example.invalid/view?id=00000001",
+        "https://example.invalid/original.jpg",
+    ] {
+        assert_eq!(file_key(address), None);
+    }
+}

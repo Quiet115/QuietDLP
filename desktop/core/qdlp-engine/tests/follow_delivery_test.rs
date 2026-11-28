@@ -1,7 +1,7 @@
 use qdlp_core::{
     connectivity::NetworkState,
     follow::{FollowEngine, FollowedPage},
-    media::Quality,
+    media::{Kind, Quality},
     selection::PlaylistEntry,
     settings::Settings,
 };
@@ -438,7 +438,7 @@ async fn concurrent_retry_of_the_same_follow_admission_commits_only_one_batch() 
     queue.shutdown().await;
 }
 #[tokio::test]
-async fn gallery_pages_do_not_mark_pending_seen_before_the_photo_engine_exists() {
+async fn gallery_pages_keep_pending_that_is_not_a_photo() {
     let root = common::directory("follow-gallery-blocked");
     let queue = open_queue(&root);
     let store = FollowStore::open(&root.join("follow")).unwrap();
@@ -451,12 +451,53 @@ async fn gallery_pages_do_not_mark_pending_seen_before_the_photo_engine_exists()
     let error = store
         .deliver_pending("subscription-1", &queue, &Settings::default())
         .unwrap_err();
-    assert_eq!(error.to_string(), "follow_photo_engine_required");
+    assert_eq!(error.to_string(), "invalid_gallery_photo");
     assert_eq!(store.snapshot().unwrap()[0], before);
     assert!(queue.items().is_empty());
     queue.shutdown().await;
 }
 
+fn photo(name: &str, signature: &str) -> PlaylistEntry {
+    let url = format!("https://media.fixture.invalid/p/{name}.jpg?sig={signature}");
+    PlaylistEntry {
+        title: format!("{name}.jpg"),
+        thumbnail: Some(url.clone()),
+        url,
+    }
+}
+
+#[tokio::test]
+async fn mixed_pages_queue_videos_and_photos_once_even_when_a_signature_changes() {
+    let root = common::directory("follow-mixed-delivery");
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let mut config = page();
+    config.engine = FollowEngine::Mixed;
+    store.add(config, &[]).unwrap();
+    let mut listed = entries(0, 1);
+    listed.push(photo("picture_000001", "one"));
+    store.discover("subscription-1", &listed, 1000).unwrap();
+    let first = store
+        .deliver_pending("subscription-1", &queue, &Settings::default())
+        .unwrap();
+    assert_eq!(first.ids.len(), 2);
+    let items = queue.items();
+    assert_eq!(items.len(), 2);
+    assert_eq!(
+        items
+            .iter()
+            .filter(|item| item.quality.kind == Kind::Photo)
+            .count(),
+        1
+    );
+    listed[1] = photo("picture_000001", "two");
+    let again = store.discover("subscription-1", &listed, 2000).unwrap();
+    assert!(again.page.pending.is_empty());
+    queue.shutdown().await;
+    let reopened = open_queue(&root);
+    assert_eq!(reopened.items().len(), 2);
+    reopened.shutdown().await;
+}
 #[tokio::test]
 async fn replay_keeps_captured_settings_and_does_not_restore_hidden_canceled_jobs() {
     let root = common::directory("follow-receipt-lifetime");

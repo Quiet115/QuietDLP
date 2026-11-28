@@ -15,6 +15,7 @@ pub struct PageView {
     url: String,
     title: String,
     quality: Quality,
+    media: &'static str,
     automatic: bool,
     days: f64,
     last_check: i64,
@@ -49,6 +50,11 @@ impl PageView {
         };
         Self {
             id: page.id.clone(),
+            media: match page.engine {
+                FollowEngine::YtDlp => "videos",
+                FollowEngine::Gallery => "photos",
+                FollowEngine::Mixed => "both",
+            },
             url: page.url.clone(),
             title: page.title.clone(),
             quality: page.quality.clone(),
@@ -111,6 +117,10 @@ pub fn safe_error(error: impl std::fmt::Display) -> String {
         "follow_source_limit",
         "follow_source_empty",
         "follow_photo_engine_required",
+        "follow_photos_unreadable",
+        "follow_videos_unreadable",
+        "gallery_no_photos",
+        "gallery_probe_failed",
         "follow_not_found",
         "follow_ack_pending",
         "follow_counter_full",
@@ -156,6 +166,15 @@ pub fn now() -> Result<i64, String> {
         .ok()
         .and_then(|value| i64::try_from(value.as_millis()).ok())
         .ok_or_else(|| "follow_action_failed".into())
+}
+/// What the user asked to receive; requests without a choice follow videos.
+pub fn engine(media: Option<&str>) -> Result<FollowEngine, String> {
+    match media {
+        None | Some("videos") => Ok(FollowEngine::YtDlp),
+        Some("photos") => Ok(FollowEngine::Gallery),
+        Some("both") => Ok(FollowEngine::Mixed),
+        _ => Err("invalid_follow_request".into()),
+    }
 }
 pub fn draft(url: &str, mode: &str, days: f64) -> Result<FollowedPage, String> {
     static NEXT: AtomicU64 = AtomicU64::new(0);

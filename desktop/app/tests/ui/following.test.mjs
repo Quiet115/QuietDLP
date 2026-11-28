@@ -25,7 +25,7 @@ test('following starts a manual subscription only after explicit form submission
     assert.deepEqual(f.calls.map(call=>call.command),['followed_pages']);
     const url=all(f.current,'input').find(node=>node.attributes.type==='url');url.attributes.oninput({target:{value:page.url}});
     const form=all(f.current,'form')[0];await form.attributes.onsubmit({preventDefault(){}});await settle();
-    assert.deepEqual(f.calls[1],{command:'follow_page',args:{url:page.url,mode:'video_720',days:1}});
+    assert.deepEqual(f.calls[1],{command:'follow_page',args:{url:page.url,mode:'video_720',media:'both',days:1}});
     assert.ok(all(f.current,'h2').some(node=>node.textContent===page.title));
     assert.equal(all(f.current,'input').find(node=>node.attributes.type==='url').value,'');
     f.controller.hide();
@@ -181,5 +181,12 @@ test('marking all followed downloads also works when no page remains and never c
   const mark=all(f.current,'button').find(node=>node.textContent===languages.en.followMarkAllSeen);assert.ok(mark,'global explicit mark control');assert.equal(mark.disabled,false);
   await mark.click();assert.deepEqual(f.calls[1],{command:'mark_all_follow_seen',args:{}});
   assert.equal(all(f.current,'button').find(node=>node.textContent===languages.en.followMarkAllSeen).disabled,true);
+  f.controller.hide();
+});
+test('a page followed for photos only offers no quality and says what it receives',async()=>{
+  const f=fixture(async()=>({value:{pages:[{...page,media:'photos'}],service:{}}}));
+  f.render();await settle();
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followMediaPhotos));
+  assert.equal(all(f.current,'form').some(node=>String(node.attributes.id??'').startsWith('follow-quality-form-')),false);
   f.controller.hide();
 });

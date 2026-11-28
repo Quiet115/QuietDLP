@@ -100,8 +100,40 @@ pub fn gallery_title(address: &str) -> String {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FollowEngine {
+    /// Videos and audio.
     YtDlp,
+    /// Photos.
     Gallery,
+    /// Videos and photos of the same page. Saved the way Android writes it.
+    Mixed,
+}
+/// The identity of a media file whose address changes signature or host between
+/// checks: its path, only when the name looks unique (long and with digits).
+pub fn file_key(address: &str) -> Option<String> {
+    let plain = address.split(['?', '#']).next()?;
+    let (_, rest) = plain.split_once("://")?;
+    let (_, path) = rest.split_once('/')?;
+    let name = path.rsplit('/').next()?;
+    let (stem, extension) = name.rsplit_once('.')?;
+    let media = [
+        "jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "bmp", "mp4", "webm", "mov", "m4v",
+        "mkv",
+    ];
+    (media.contains(&extension.to_ascii_lowercase().as_str())
+        && stem.len() >= 8
+        && stem.bytes().any(|byte| byte.is_ascii_digit()))
+    .then(|| format!("mediapath:{path}"))
+}
+/// A pending photo is listed with itself as thumbnail and its file name as title.
+/// Returns the name without the extension, and the extension.
+pub fn pending_photo(entry: &PlaylistEntry) -> Option<(&str, &str)> {
+    if entry.thumbnail.as_deref() != Some(entry.url.as_str()) {
+        return None;
+    }
+    let (stem, extension) = entry.title.rsplit_once('.')?;
+    ["jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "bmp"]
+        .contains(&extension)
+        .then_some((stem, extension))
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct FollowedPage {
@@ -171,6 +203,8 @@ impl FollowedPage {
             thumbnail: row["thumb"].as_str().and_then(web_url),
             engine: if row["engine"] == "GALLERY" {
                 FollowEngine::Gallery
+            } else if row["media"] == "BOTH" {
+                FollowEngine::Mixed
             } else {
                 FollowEngine::YtDlp
             },
@@ -209,7 +243,11 @@ impl FollowedPage {
         row
     }
     pub(crate) fn description(&self) -> Value {
-        json!({"id":self.id,"url":self.url,"title":self.title,"thumb":self.thumbnail,"engine":match self.engine{FollowEngine::YtDlp=>"YTDLP",FollowEngine::Gallery=>"GALLERY"},"kind":match self.quality.kind{Kind::Video=>"VIDEO",Kind::Audio=>"AUDIO",Kind::Photo=>"PHOTO"},"height":self.quality.height,"audioFmt":self.quality.audio_format,"audioBr":self.quality.audio_bitrate,"auto":self.auto,"days":clamp_days(self.days)})
+        let mut row = json!({"id":self.id,"url":self.url,"title":self.title,"thumb":self.thumbnail,"engine":match self.engine{FollowEngine::YtDlp|FollowEngine::Mixed=>"YTDLP",FollowEngine::Gallery=>"GALLERY"},"kind":match self.quality.kind{Kind::Video=>"VIDEO",Kind::Audio=>"AUDIO",Kind::Photo=>"PHOTO"},"height":self.quality.height,"audioFmt":self.quality.audio_format,"audioBr":self.quality.audio_bitrate,"auto":self.auto,"days":clamp_days(self.days)});
+        if self.engine == FollowEngine::Mixed {
+            row["media"] = json!("BOTH");
+        }
+        row
     }
 }
 pub fn job_period_ms(pages: &[FollowedPage]) -> i64 {

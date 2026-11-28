@@ -713,11 +713,14 @@ impl Queue {
                 continue;
             }
             if let Some(page_id) = item.follow_id.as_deref()
-                && (!matches!(item.job, Job::Download)
-                    || item
-                        .group
-                        .as_ref()
-                        .is_none_or(|group| group.id != format!("follow-{page_id}"))
+                && (!match &item.job {
+                    Job::Download => true,
+                    Job::Photo { asset: Some(photo) } => photo.address == item.url,
+                    _ => false,
+                } || item
+                    .group
+                    .as_ref()
+                    .is_none_or(|group| group.id != format!("follow-{page_id}"))
                     || web_url(&item.url).as_deref() != Some(item.url.as_str())
                     || !follow_receipts.insert((page_id.to_owned(), item.url.clone())))
             {
@@ -1765,6 +1768,18 @@ impl Queue {
             Some(page_id),
         )
     }
+    /// Followed pages that mix videos and photos: each entry says how it is fetched.
+    pub(crate) fn enqueue_follow_jobs(
+        &self,
+        page_id: &str,
+        entries: Vec<(GroupEntry, Job)>,
+        title: String,
+    ) -> io::Result<GroupAccepted> {
+        if !qdlp_core::follow::safe_id(page_id) {
+            return Err(io::Error::other("invalid_follow_identity"));
+        }
+        self.enqueue_group_inner(entries, title, Some(page_id))
+    }
     pub fn enqueue_gallery(
         &self,
         selection: &GallerySelection,
@@ -1947,7 +1962,10 @@ impl Queue {
                         old.follow_id.as_deref() == Some(page_id) && old.url == item.url
                     });
                     if let Some(receipt) = receipts.next() {
-                        if receipts.next().is_some() || !matches!(receipt.job, Job::Download) {
+                        if receipts.next().is_some()
+                            || std::mem::discriminant(&receipt.job)
+                                != std::mem::discriminant(&item.job)
+                        {
                             return Err(io::Error::other("invalid_follow_receipt"));
                         }
                         ids.push(receipt.id.clone());

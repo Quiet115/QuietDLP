@@ -1,7 +1,7 @@
 import {createFollowPending} from './follow-pending.js';
 export function createFollowing({el,button,label,select,t,getModes,getLanguage=()=> 'en',request,requestRender,announce=()=>{},schedule=setTimeout,unschedule=clearTimeout}){
   let visible=false,view=null,generation=0,timer=null,refreshing=false,busy=false,loaded=false,error=null,refreshError=null,notice=null,removing=null;
-  let url='',mode='best_video',days='1',data={pages:[],service:{},network_wait:null},limit=50;
+  let url='',mode='best_video',media='both',days='1',data={pages:[],service:{},network_wait:null},limit=50;
   const intervals=new Map(),qualities=new Map();
   const pending=createFollowPending({el,button,t,request,requestRender,onBack:id=>{if(visible){requestRender();view?.targets['review:'+id]?.focus();}}});
   const matches=(a,b)=>a?.kind===b?.kind&&(a?.height??0)===(b?.height??0)&&(a?.audio_format??'m4a')===(b?.audio_format??'m4a')&&(a?.audio_bitrate??0)===(b?.audio_bitrate??0);
@@ -54,11 +54,13 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
     if(!modes.some(option=>option.id===mode))mode=modes[0]?.id??'best_video';
     const source=el('input',{id:'follow-url',type:'url',value:url,maxlength:8192,disabled:busy,autocomplete:'off',spellcheck:'false',oninput:event=>{url=event.target.value;add.disabled=busy||!url.trim();}});
     current.targets.source=source;
-    const choices=select(modes.map(option=>[option.id,t(option.labelKey)]),mode,value=>mode=value);choices.disabled=busy;
+    const choices=select(modes.map(option=>[option.id,t(option.labelKey)]),mode,value=>mode=value);choices.disabled=busy||media==='photos';
+    const mediaNames={both:'followMediaBoth',videos:'followMediaVideos',photos:'followMediaPhotos'};
+    const wanted=select(Object.entries(mediaNames).map(([id,key])=>[id,t(key)]),media,value=>{media=value;choices.disabled=busy||value==='photos';});wanted.disabled=busy;
     const interval=el('input',{id:'follow-days',type:'number',min:0.02,max:3650,step:0.01,value:days,disabled:busy,oninput:event=>days=event.target.value});
     const add=button(t(busy?'followWorking':'followAdd'),()=>{},{id:'follow-add',type:'submit',disabled:busy||!url.trim()||!modes.length});
-    const form=el('form',{class:'follow-form','aria-busy':String(busy),onsubmit:event=>{event.preventDefault();return run(current,'follow_page',{url,mode,days:Number(days)},'followAdded');}},[
-      label('followLink',source),label('followQuality',choices),label('followDays',interval),el('p',{text:t('followBaselineHelp')}),add,
+    const form=el('form',{class:'follow-form','aria-busy':String(busy),onsubmit:event=>{event.preventDefault();return run(current,'follow_page',{url,mode,media,days:Number(days)},'followAdded');}},[
+      label('followLink',source),label('followMedia',wanted),label('followQuality',choices),label('followDays',interval),el('p',{text:t('followBaselineHelp')}),add,
     ]);
     const refreshButton=button(t('followRefresh'),()=>refresh(),{id:'follow-refresh',disabled:busy});
     current.targets.refresh=refreshButton;
@@ -117,7 +119,8 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
       const row=el('article',{class:'follow-page'},[
         el('h2',{text:page.title}),el('p',{text:page.url}),
         ...(page.needs_baseline?[el('p',{text:t('followImportedBaseline')})]:[]),
-        el('p',{text:t('followCurrentQuality').replace('{quality}',t(savedMode?.labelKey??'followCustomQuality'))}),
+        el('p',{text:t(mediaNames[page.media]??'followMediaVideos')}),
+        ...(page.media==='photos'?[]:[el('p',{text:t('followCurrentQuality').replace('{quality}',t(savedMode?.labelKey??'followCustomQuality'))})]),
         el('p',{class:'follow-new-count',role:'status',text:t('followNewCount').replace('{count}',page.new_count??page.pending_count+(page.new_downloads??0))}),
         el('p',{text:t('followPendingCount').replace('{count}',page.pending_count)}),
         ...(page.pending_local_links?[el('p',{text:t('follow_local_address_select')})]:[]),
@@ -126,7 +129,7 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
         el('p',{text:page.last_check?t('followLastCheck').replace('{time}',new Date(page.last_check).toLocaleString(getLanguage())):t('followNotChecked')}),
         ...(page.overflow?[el('p',{role:'status',text:t('followOverflow')})]:[]),
         ...(page.last_error?[el('p',{role:'alert',text:message(page.last_error)})]:[]),
-        options,qualityForm,el('p',{text:t('followQualityHelp')}),el('div',{class:'actions'},[check,review,release]),
+        options,...(page.media==='photos'?[]:[qualityForm,el('p',{text:t('followQualityHelp')})]),el('div',{class:'actions'},[check,review,release]),
         el('div',{class:'follow-seen'},[markSeen,el('p',{text:t('followSeenHelp')})]),
         remove,...removal,
       ]);

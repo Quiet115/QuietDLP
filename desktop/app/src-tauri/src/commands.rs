@@ -188,12 +188,14 @@ pub async fn follow_page(
     url: String,
     mode: String,
     days: f64,
+    media: Option<String>,
     allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<crate::follow_controls::PageView, String> {
     crate::access::require_main(&window)?;
     let state = state.ready()?;
-    let page = crate::follow_controls::draft(&url, &mode, days)?;
+    let mut page = crate::follow_controls::draft(&url, &mode, days)?;
+    page.engine = crate::follow_controls::engine(media.as_deref())?;
     require_local_address_consent([url.as_str()], allow_local_address)?;
     let settings = state
         .settings

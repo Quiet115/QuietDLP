@@ -38,6 +38,10 @@ pub(crate) fn probe_failure_key(error: &io::Error) -> &'static str {
         "probe_busy",
         "follow_source_limit",
         "follow_photo_engine_required",
+        "follow_photos_unreadable",
+        "follow_videos_unreadable",
+        "gallery_no_photos",
+        "gallery_probe_failed",
         "follow_counter_full",
         "follow_local_address_select",
         "space_unknown",
@@ -45,6 +49,111 @@ pub(crate) fn probe_failure_key(error: &io::Error) -> &'static str {
     .into_iter()
     .find(|key| *key == message)
     .unwrap_or("follow_check_failed")
+}
+/// Everything that identifies what was already handled: addresses and file keys.
+fn marks(addresses: impl Iterator<Item = String>) -> BTreeSet<String> {
+    addresses
+        .flat_map(|url| {
+            let key = qdlp_core::follow::file_key(&url);
+            [Some(url), key].into_iter().flatten()
+        })
+        .collect()
+}
+type Side = Option<io::Result<Vec<PlaylistEntry>>>;
+struct Listed {
+    title: Option<String>,
+    videos: Side,
+    photos: Side,
+}
+impl Listed {
+    /// The entries of every side that worked. Fails only when none did.
+    fn combined(self, address: &str) -> io::Result<(String, Vec<PlaylistEntry>)> {
+        let title = self.title.map_or_else(
+            || qdlp_core::follow::gallery_title(address),
+            |title| qdlp_core::follow::clean_title(&title),
+        );
+        let (mut entries, mut failure, mut worked) = (Vec::new(), None, false);
+        for side in [self.videos, self.photos].into_iter().flatten() {
+            match side {
+                Ok(found) => {
+                    worked = true;
+                    entries.extend(found);
+                }
+                Err(error) => {
+                    failure.get_or_insert(error);
+                }
+            }
+        }
+        match failure {
+            Some(error) if !worked => Err(error),
+            _ => Ok((title, entries)),
+        }
+    }
+}
+/// Videos come from the video program and photos from the gallery program, so
+/// nothing is listed twice. A busy probe is returned at once and changes nothing.
+async fn list_page(
+    probes: &crate::probe::ProbeService,
+    address: &str,
+    engine: qdlp_core::follow::FollowEngine,
+    proxy: Option<&str>,
+) -> io::Result<Listed> {
+    use qdlp_core::follow::FollowEngine;
+    let mut title = None;
+    let videos = if engine == FollowEngine::Gallery {
+        None
+    } else {
+        let found = probes
+            .inspect_with_proxy(address, crate::probe::ProbeMode::Follow, proxy)
+            .await
+            .and_then(|result| {
+                let list = result
+                    .playlist
+                    .ok_or_else(|| io::Error::other("probe_invalid_data"))?;
+                if list.overflow {
+                    return Err(io::Error::other("follow_source_limit"));
+                }
+                title = Some(list.title);
+                Ok(list.entries)
+            });
+        if found
+            .as_ref()
+            .is_err_and(|error| error.to_string() == "probe_busy")
+        {
+            return Err(io::Error::other("probe_busy"));
+        }
+        Some(found)
+    };
+    let photos = if engine == FollowEngine::YtDlp {
+        None
+    } else {
+        let found = probes
+            .inspect_gallery(address, proxy)
+            .await
+            .map(|selection| {
+                selection
+                    .photos
+                    .iter()
+                    .map(|photo| PlaylistEntry {
+                        url: photo.address.clone(),
+                        title: photo.filename.clone(),
+                        thumbnail: Some(photo.address.clone()),
+                    })
+                    .collect()
+            });
+        if found
+            .as_ref()
+            .is_err_and(|error| error.to_string() == "probe_busy")
+        {
+            return Err(io::Error::other("probe_busy"));
+        }
+        Some(found)
+    };
+    Ok(Listed {
+        title,
+        videos,
+        photos,
+    })
 }
 #[derive(Debug, Clone, PartialEq)]
 struct Record {
@@ -69,7 +178,10 @@ impl Record {
             || clamp_days(page.days) != page.days
             || page.last_check < 0
             || page.counter < 0
-            || self.seen.iter().any(|url| !valid_link(url))
+            || self
+                .seen
+                .iter()
+                .any(|url| !valid_link(url) && !url.starts_with("mediapath:"))
             || (self.needs_baseline
                 && (!self.seen.is_empty() || !page.pending.is_empty() || page.counter != 0))
         {
@@ -431,15 +543,20 @@ impl FollowStore {
             record.page.last_check = record.page.last_check.max(checked_at);
             record.page.last_error = None;
             if record.needs_baseline {
-                record.seen = listed.iter().map(|entry| entry.url.clone()).collect();
+                record.seen = marks(listed.iter().map(|entry| entry.url.clone()));
                 record.needs_baseline = false;
                 return Ok(record.snapshot());
             }
             let mut known = record.seen.clone();
-            known.extend(record.page.pending.iter().map(|e| e.url.clone()));
+            known.extend(marks(record.page.pending.iter().map(|e| e.url.clone())));
             let mut fresh = Vec::new();
             for entry in listed {
+                let key = qdlp_core::follow::file_key(&entry.url);
+                if key.as_ref().is_some_and(|key| known.contains(key)) {
+                    continue;
+                }
                 if known.insert(entry.url.clone()) {
+                    known.extend(key);
                     fresh.push(entry.clone());
                 }
             }
@@ -466,7 +583,7 @@ impl FollowStore {
         }
         self.change(|book| {
             let record = book.record_mut(id)?;
-            if record.page.engine != qdlp_core::follow::FollowEngine::YtDlp {
+            if record.page.engine == qdlp_core::follow::FollowEngine::Gallery {
                 return Err(io::Error::other("follow_photo_engine_required"));
             }
             record.page.quality = quality;
@@ -491,9 +608,6 @@ impl FollowStore {
         if checked_at < 0 || !valid_link(&page.url) || !qdlp_core::follow::safe_id(&page.id) {
             return Err(invalid());
         }
-        if page.engine != qdlp_core::follow::FollowEngine::YtDlp {
-            return Err(io::Error::other("follow_photo_engine_required"));
-        }
         let duplicate = |record: &Record| record.page.id == page.id || record.page.url == page.url;
         if self
             .book
@@ -514,30 +628,33 @@ impl FollowStore {
         {
             return Err(io::Error::other("follow_already_exists"));
         }
-        let list = probes
-            .inspect_with_proxy(&page.url, crate::probe::ProbeMode::Follow, proxy)
-            .await?
-            .playlist
-            .ok_or_else(|| io::Error::other("probe_invalid_data"))?;
-        if list.overflow {
-            return Err(io::Error::other("follow_source_limit"));
-        }
-        if list.entries.is_empty() {
+        let listed = list_page(probes, &page.url, page.engine, proxy).await?;
+        // What can be read decides what is followed; the page says what was left out.
+        let warning = match (page.engine, &listed.videos, &listed.photos) {
+            (qdlp_core::follow::FollowEngine::Mixed, Some(Ok(_)), Some(Err(_))) => {
+                page.engine = qdlp_core::follow::FollowEngine::YtDlp;
+                Some("follow_photos_unreadable")
+            }
+            (qdlp_core::follow::FollowEngine::Mixed, Some(Err(_)), Some(Ok(_))) => {
+                page.engine = qdlp_core::follow::FollowEngine::Gallery;
+                Some("follow_videos_unreadable")
+            }
+            _ => None,
+        };
+        let (title, entries) = listed.combined(&page.url)?;
+        if entries.is_empty() {
             return Err(io::Error::other("follow_source_empty"));
         }
-        page.title = qdlp_core::follow::clean_title(&list.title);
-        page.thumbnail = list
-            .entries
-            .iter()
-            .find_map(|entry| entry.thumbnail.clone());
+        page.title = title;
+        page.thumbnail = entries.iter().find_map(|entry| entry.thumbnail.clone());
         page.last_check = checked_at;
-        page.last_error = None;
+        page.last_error = warning.map(str::to_owned);
         page.counter = 0;
         page.pending.clear();
         page.days = clamp_days(page.days);
         let record = Record {
             page,
-            seen: list.entries.into_iter().map(|entry| entry.url).collect(),
+            seen: marks(entries.into_iter().map(|entry| entry.url)),
             needs_baseline: false,
         };
         record.validate()?;
@@ -568,34 +685,33 @@ impl FollowStore {
         }
         let mut changes = self.subscribe_changes();
         let page = self.get(id)?.page;
-        if page.engine == qdlp_core::follow::FollowEngine::Gallery {
-            self.record_check_failure(id, checked_at, "follow_photo_engine_required")?;
-            return Err(io::Error::other("follow_photo_engine_required"));
-        }
-        let probing = tokio::select! {
+        let listed = tokio::select! {
             biased;
             error=self.wait_until_removed(id, &mut changes)=>return Err(error),
-            result=probes.inspect_with_proxy(&page.url, crate::probe::ProbeMode::Follow, proxy)=>result,
+            result=list_page(probes, &page.url, page.engine, proxy)=>result?,
         };
-        let result = match probing {
-            Ok(result) => result,
+        // One side failing keeps what the other one found, and the page says so.
+        let partial = match (&listed.videos, &listed.photos) {
+            (Some(Ok(_)), Some(Err(_))) => Some("follow_photos_unreadable"),
+            (Some(Err(_)), Some(Ok(_))) => Some("follow_videos_unreadable"),
+            _ => None,
+        };
+        let entries = match listed.combined(&page.url) {
+            Ok((_, entries)) => entries,
             Err(error) => {
-                if error.to_string() == "probe_busy" {
-                    return Err(error);
-                }
                 let key = probe_failure_key(&error);
                 self.record_check_failure(id, checked_at, key)?;
                 return Err(io::Error::other(key));
             }
         };
-        let list = result
-            .playlist
-            .ok_or_else(|| io::Error::other("probe_invalid_data"))?;
-        if list.overflow {
-            self.record_check_failure(id, checked_at, "follow_source_limit")?;
-            return Err(io::Error::other("follow_source_limit"));
+        let found = self.discover(id, &entries, checked_at)?;
+        match partial {
+            Some(key) => {
+                self.record_check_failure(id, checked_at, key)?;
+                self.get(id)
+            }
+            None => Ok(found),
         }
-        self.discover(id, &list.entries, checked_at)
     }
     async fn wait_until_removed(
         &self,
@@ -648,7 +764,7 @@ impl FollowStore {
                 .page
                 .pending
                 .retain(|entry| !accepted.contains(&entry.url));
-            record.seen.extend(accepted);
+            record.seen.extend(marks(accepted.into_iter()));
             Ok(record.snapshot())
         })
     }
@@ -694,9 +810,6 @@ impl FollowStore {
             .lock()
             .map_err(|_| io::Error::other("follow_lock_failed"))?;
         let snapshot = self.get(id)?;
-        if snapshot.page.engine == qdlp_core::follow::FollowEngine::Gallery {
-            return Err(io::Error::other("follow_photo_engine_required"));
-        }
         let selected = selected
             .map(|urls| {
                 let unique: BTreeSet<_> = urls.iter().collect();
@@ -745,14 +858,53 @@ impl FollowStore {
         let urls: Vec<_> = chosen.iter().map(|e| e.url.clone()).collect();
         let entries = chosen
             .iter()
-            .map(|entry| crate::queue::GroupEntry {
-                url: entry.url.clone(),
-                title: entry.title.clone(),
-                quality: snapshot.page.quality.clone(),
-                processing: settings.processing_for_link(&snapshot.page.quality, None, &entry.url),
+            .map(|entry| {
+                let photo = (snapshot.page.engine != qdlp_core::follow::FollowEngine::YtDlp)
+                    .then(|| qdlp_core::follow::pending_photo(entry))
+                    .flatten();
+                let Some((name, extension)) = photo else {
+                    if snapshot.page.engine == qdlp_core::follow::FollowEngine::Gallery {
+                        return Err(io::Error::other("invalid_gallery_photo"));
+                    }
+                    return Ok((
+                        crate::queue::GroupEntry {
+                            url: entry.url.clone(),
+                            title: entry.title.clone(),
+                            quality: snapshot.page.quality.clone(),
+                            processing: settings.processing_for_link(
+                                &snapshot.page.quality,
+                                None,
+                                &entry.url,
+                            ),
+                        },
+                        crate::queue::Job::Download,
+                    ));
+                };
+                let asset = crate::gallery::PhotoAsset::new(
+                    &snapshot.page.url,
+                    &entry.url,
+                    name,
+                    extension,
+                )
+                .ok_or_else(|| io::Error::other("invalid_gallery_photo"))?;
+                Ok((
+                    crate::queue::GroupEntry {
+                        url: entry.url.clone(),
+                        title: entry.title.clone(),
+                        quality: qdlp_core::media::Quality {
+                            kind: qdlp_core::media::Kind::Photo,
+                            ..Default::default()
+                        },
+                        processing: qdlp_core::options::DownloadOptions {
+                            proxy: settings.proxy(),
+                            ..Default::default()
+                        },
+                    },
+                    crate::queue::Job::Photo { asset: Some(asset) },
+                ))
             })
-            .collect::<Vec<_>>();
-        let accepted = queue.enqueue_follow_group(
+            .collect::<io::Result<Vec<_>>>()?;
+        let accepted = queue.enqueue_follow_jobs(
             id,
             entries,
             snapshot.page.title.chars().take(200).collect(),
