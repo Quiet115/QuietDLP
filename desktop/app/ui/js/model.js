@@ -427,6 +427,7 @@ export function remainingNotice(start,now){return Math.max(0,Math.min(20000,2000
 // One column for tall windows (half a screen, a rotated monitor) and for narrow ones with height to spare.
 export const STACKED_LAYOUT_QUERY='(orientation: portrait) and (max-width: 1200px), (max-width: 640px) and (min-height: 600px)';
 // In one column the link field belongs to the queue. Elsewhere it stays only while it holds a link or is being edited.
-export function showsLinkTools({stacked,page,link,typing}){return !stacked||page==='queue'||typing||Boolean(link.trim());}
+// The download form belongs to the queue: no other section carries it.
+export function showsLinkTools({page}){return page==='queue';}
 // Open options would push the queue off a one-column window.
 export function downloadOptionsStartOpen({stacked,page}){return !stacked&&page==='queue';}

@@ -401,13 +401,9 @@ test('a queue group summary counts its members once without reordering any tasks
 test('typed quality retains audio format and chosen height',()=>{assert.deepEqual(quality('audio',720,'mp3'),{kind:'audio',height:720,audio_format:'mp3',audio_bitrate:192});});
 test('queue and history presentation are separate',()=>{const items=[{state:'queued'},{state:'done'},{state:'paused'},{state:'failed'}];assert.equal(visibleRows(items,'queue').length,2);assert.equal(visibleRows(items,'history').length,2);});
 test('all theme body colors exceed seven to one contrast',()=>{const lum=hex=>{const c=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};for(const p of Object.values(palettes)){const a=lum(p.text),b=lum(p.surface);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=7);}});
-test('one column keeps the link tools on the queue and wherever a link is waiting',()=>{
-  const base={stacked:true,page:'settings',link:'  ',typing:false};
-  assert.equal(showsLinkTools(base),false);
-  assert.equal(showsLinkTools({...base,page:'queue'}),true);
-  assert.equal(showsLinkTools({...base,link:'https://example.test/a'}),true);
-  assert.equal(showsLinkTools({...base,typing:true}),true);
-  assert.equal(showsLinkTools({...base,stacked:false}),true);
+test('only the queue carries the download form, in both layouts',()=>{
+  assert.equal(showsLinkTools({page:'queue'}),true);
+  for(const page of ['history','groups','convert','following','settings'])assert.equal(showsLinkTools({page}),false);
   assert.equal(downloadOptionsStartOpen({stacked:false,page:'queue'}),true);
   assert.equal(downloadOptionsStartOpen({stacked:true,page:'queue'}),false);
   assert.equal(downloadOptionsStartOpen({stacked:false,page:'history'}),false);
