@@ -1,4 +1,4 @@
-//! Local OS-version data and dispatch of reviewed reports to the browser.
+//! Local OS-version data and browser dispatch for feedback and support.
 use std::io;
 
 pub fn windows_version() -> Option<String> {
@@ -54,6 +54,14 @@ pub fn open_feedback_issue(url: &str) -> io::Result<()> {
             "invalid feedback link",
         ));
     }
+    open_in_browser(url)
+}
+
+pub fn open_donation_page() -> io::Result<()> {
+    open_in_browser("https://ko-fi.com/quiet115")
+}
+
+fn open_in_browser(url: &str) -> io::Result<()> {
     #[cfg(windows)]
     {
         let wide: Vec<_> = url.encode_utf16().chain([0]).collect();
@@ -61,6 +69,7 @@ pub fn open_feedback_issue(url: &str) -> io::Result<()> {
     }
     #[cfg(not(windows))]
     {
+        let _ = url;
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "browser unavailable",

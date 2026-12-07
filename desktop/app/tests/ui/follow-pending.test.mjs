@@ -25,9 +25,42 @@ test('review starts unselected and downloads only explicitly chosen entries acro
     await f.click('followPendingNext');assert.equal(all(f.current,'input').length,1);
     all(f.current,'input')[0].attributes.onchange({target:{checked:true}});
     await f.click('followDownloadSelected');
-    assert.deepEqual(f.calls.find(call=>call.command==='release_follow_selection'),{command:'release_follow_selection',args:{id:'native-page',urls:['https://example.invalid/item/2','https://example.invalid/item/100']}});
+    assert.deepEqual(f.calls.find(call=>call.command==='release_follow_selection'),{command:'release_follow_selection',args:{id:'native-page',selectionKeys:['https://example.invalid/item/2','https://example.invalid/item/100']}});
     f.controller.hide();
   }
+});
+test('photo rows name the followed page and keep their temporary URL out of visible text',async()=>{
+  const photo='https://cdn.example.invalid/file.gif?sig=temporary';
+  const source='https://example.invalid/followed-page';
+  const video='https://example.invalid/video';
+  const f=fixture(async(command,args)=>command==='follow_pending_page'
+    ?{value:{offset:args.offset,total:2,entries:[{url:photo,title:'Test photo',thumbnail:photo},{url:video,title:'Test video'}]}}
+    :{value:{accepted:1,remaining:1,warning:null}});
+  await f.controller.open({id:'page',title:'Test page',url:source,media:'both'});
+  const labels=all(f.current,'span').map(node=>node.textContent);
+  assert.ok(labels.includes(source));
+  assert.ok(labels.includes(video));
+  assert.ok(!labels.includes(photo));
+  all(f.current,'input')[0].attributes.onchange({target:{checked:true}});
+  await f.click('followDownloadSelected');
+  assert.deepEqual(f.calls.find(call=>call.command==='release_follow_selection').args.selectionKeys,[photo]);
+});
+test('a replacement photo at the same address does not inherit a stale selection',async()=>{
+  const address='https://example.invalid/cover.gif';
+  const original='gallery:fixture:1111111111111111111111111111111111111111';
+  const replacement='gallery:fixture:2222222222222222222222222222222222222222';
+  let identity=original;
+  const f=fixture(async (command,args)=>{
+    if(command==='follow_pending_page')return{value:{offset:0,total:1,entries:[{url:address,title:'Cover',thumbnail:address}],photo_identities:[identity]}};
+    assert.deepEqual(args.selectionKeys,[original]);
+    identity=replacement;
+    return{error:'follow_selection_expired'};
+  });
+  await f.controller.open({id:'page',title:'Test page',url:'https://example.invalid/gallery',media:'photos'});
+  all(f.current,'input')[0].attributes.onchange({target:{checked:true}});
+  await f.click('followDownloadSelected');
+  assert.equal(all(f.current,'input')[0].checked,false);
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.follow_selection_expired));
 });
 test('failed confirmation keeps the selection for retry and an acknowledged save clears it',async()=>{
   let attempts=0,done=false;
@@ -36,7 +69,7 @@ test('failed confirmation keeps the selection for retry and an acknowledged save
   await f.click('followDownloadSelected');assert.equal(all(f.current,'input')[0].checked,true);
   assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.follow_ack_pending));
   await f.click('followDownloadSelected');
-  assert.deepEqual(f.calls.filter(call=>call.command==='release_follow_selection').map(call=>call.args.urls),[['https://example.invalid/item/0'],['https://example.invalid/item/0']]);
+  assert.deepEqual(f.calls.filter(call=>call.command==='release_follow_selection').map(call=>call.args.selectionKeys),[['https://example.invalid/item/0'],['https://example.invalid/item/0']]);
   assert.equal(all(f.current,'input').length,0);
   assert.equal(all(f.current,'button').find(node=>node.textContent===languages.en.followDownloadSelected).disabled,true);f.controller.hide();
 });

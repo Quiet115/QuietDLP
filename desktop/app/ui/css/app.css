@@ -294,11 +294,55 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 @media (prefers-reduced-motion: reduce) {
   .update-notice-ring { animation: update-ring-countdown 20s steps(20,end) both!important }
 }
+#app:has(.mode-switch[aria-checked=true]) {
+  font-size: clamp(.875rem, calc(.75rem + .5vw), 1rem);
+}
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 1rem;
+}
+.mode-switch > span:not(.mode-track) { opacity: .76 }
+.mode-switch[aria-checked=false] > .mode-simple,
+.mode-switch[aria-checked=true] > .mode-advanced { opacity: 1; font-weight: 600 }
+.mode-track {
+  display: grid;
+  align-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 18px;
+  padding-inline: 2px;
+  border: 1px solid var(--text);
+  border-radius: 999px;
+}
+.mode-track::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.mode-switch[aria-checked=true] > .mode-track { border-color: var(--accent); background: var(--accent) }
+.mode-switch[aria-checked=true] > .mode-track::before { transform: translateX(14px); background: var(--on-accent) }
+
 /* One column: tall or narrow windows. The class follows STACKED_LAYOUT_QUERY in model.js.
    Order on screen: name and mode, sections, what the section needs, the list. */
 .stacked * { scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent }
 .stacked header { flex: none; flex-wrap: wrap; gap: 8px; padding: 10px 16px }
-.stacked h1 { font-size: 20px }
+.stacked header .actions { flex-wrap: wrap }
+@media (max-width: 480px) {
+  .stacked header { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+  .stacked header .actions { display: contents }
+  .stacked #mode-button, .stacked #settings-button { justify-self: end }
+  .stacked #donation-button { justify-self: start }
+}
+@media (max-width: 300px) {
+  .stacked header, .stacked header .actions { display: flex }
+}
 .stacked nav {
   flex: none;
   display: grid;
@@ -329,7 +373,7 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 .stacked .inputbar > label:has(> #control-quality) { grid-column: auto; min-width: 0 }
 .stacked .download-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
 .stacked .download-actions button { min-height: 42px }
-.stacked .audio-hint { font-size: .875rem; opacity: .82 }
+.stacked .audio-hint { opacity: .82 }
 .stacked .inspection { overflow: visible; padding: 12px 16px }
 
 .stacked .advanced-controls { overflow: visible; margin: 0 16px 12px }
@@ -418,6 +462,11 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
 }
 
 @media (forced-colors: active) {
+  .mode-switch > .mode-track { forced-color-adjust: none; border-color: ButtonText; background: ButtonFace }
+  .mode-switch > .mode-track::before { background: ButtonText }
+  .mode-switch[aria-checked=true] > .mode-track { border-color: Highlight; background: Highlight }
+  .mode-switch[aria-checked=true] > .mode-track::before { background: HighlightText }
+  .mode-switch > span:not(.mode-track) { opacity: 1 }
   .workspace,.advanced-controls { border-block-start-color: CanvasText }
   .workspace > .advanced-controls { border-inline-start-color: CanvasText }
   .stacked nav { border-bottom-color: CanvasText }

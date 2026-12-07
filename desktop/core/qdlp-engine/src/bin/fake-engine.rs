@@ -304,15 +304,134 @@ fn main() {
         return;
     }
     if args.iter().any(|a| a == "--print")
-        && let Some(url) = args
-            .last()
-            .filter(|url| url.starts_with("https://fixture.invalid/photo-post"))
+        && let Some(url) = args.last().filter(|url| {
+            url.starts_with("https://fixture.invalid/photo-post")
+                || (url.starts_with("http://127.0.0.1:") && url.ends_with("/photo-post-refresh"))
+        })
     {
         assert!(args.iter().any(|arg| arg == "--no-download"));
         assert!(
             args.windows(2)
                 .any(|pair| pair == ["--child-filter", "False"])
         );
+        if url.ends_with("/photo-post-incomplete") || url.ends_with("/photo-post-mixed-automatic") {
+            if let Some(proxy) = args.windows(2).find(|pair| pair[0] == "--proxy") {
+                println!(
+                    "{}",
+                    serde_json::json!([
+                        "https://fixture.invalid/first.gif",
+                        "first",
+                        "gif",
+                        "fixture",
+                        "1111111111111111111111111111111111111111"
+                    ])
+                );
+                let extension = if proxy[1].trim_end_matches('/').ends_with(":3002") {
+                    "mp4"
+                } else {
+                    "gif"
+                };
+                println!(
+                    "{}",
+                    serde_json::json!([
+                        "https://fixture.invalid/second.gif",
+                        "second",
+                        extension,
+                        "fixture",
+                        "2222222222222222222222222222222222222222"
+                    ])
+                );
+            }
+            return;
+        }
+        if let Some(origin) = url.strip_suffix("/photo-post-refresh") {
+            let stale = args.iter().any(|arg| arg == "--proxy");
+            let digest = "1111111111111111111111111111111111111111";
+            let path = if stale { "old.gif" } else { "fresh.gif" };
+            println!(
+                "{}",
+                serde_json::json!([format!("{origin}/{path}"), "test", "gif", "fixture", digest])
+            );
+            if stale {
+                println!(
+                    "{}",
+                    serde_json::json!([
+                        format!("{origin}/removed.gif"),
+                        "removed",
+                        "gif",
+                        "fixture",
+                        "2222222222222222222222222222222222222222"
+                    ])
+                );
+            }
+            return;
+        }
+        if url.ends_with("/photo-post-bulk") || url.ends_with("/photo-post-over-limit") {
+            let count = if url.ends_with("/photo-post-bulk") {
+                501
+            } else {
+                1001
+            };
+            for index in 1..=count {
+                println!(
+                    "{}",
+                    serde_json::json!([
+                        format!("https://fixture.invalid/gallery/item-{index}.gif"),
+                        format!("Item {index}"),
+                        "gif",
+                        "fixture",
+                        format!("{index:040x}")
+                    ])
+                );
+            }
+            return;
+        }
+        if url.ends_with("/photo-post-reused-address") {
+            let first = args.iter().any(|arg| arg == "--proxy");
+            let (name, digest) = if first {
+                ("First photo", "1111111111111111111111111111111111111111")
+            } else {
+                ("Second photo", "2222222222222222222222222222222222222222")
+            };
+            println!(
+                "{}",
+                serde_json::json!([
+                    "https://fixture.invalid/cover2026.gif",
+                    name,
+                    "gif",
+                    "fixture",
+                    digest
+                ])
+            );
+            return;
+        }
+        if url.ends_with("-rotating") {
+            let phase = args
+                .windows(2)
+                .find(|pair| pair[0] == "--proxy")
+                .and_then(|pair| pair[1].trim_end_matches('/').rsplit_once(':'))
+                .map(|(_, port)| port)
+                .unwrap();
+            let prints_identity = args
+                .windows(2)
+                .any(|pair| pair[0] == "--print" && pair[1].contains("{sha1!j}"));
+            let entries = [
+                ("cover", "1111111111111111111111111111111111111111"),
+                ("detail", "2222222222222222222222222222222222222222"),
+            ];
+            for (name, digest) in entries
+                .into_iter()
+                .take(if phase == "3001" { 1 } else { 2 })
+            {
+                let address = format!("https://cdn.fixture.invalid/{phase}/{name}.png?token=dated");
+                let mut fields = vec![address, name.to_owned(), "png".to_owned()];
+                if prints_identity {
+                    fields.extend(["fixture".to_owned(), digest.to_owned()]);
+                }
+                println!("{}", serde_json::json!(fields));
+            }
+            return;
+        }
         if !url.ends_with("-unavailable") {
             println!(
                 "{}",
@@ -349,6 +468,10 @@ fn main() {
                 eprintln!("ERROR: Connection timed out while checking for video");
                 std::process::exit(2);
             }
+            Some("https://fixture.invalid/photo-post-mixed-automatic") => println!(
+                "{}",
+                serde_json::json!({"_type":"playlist","title":"Synthetic mixed page","entries":[{"url":"https://fixture.invalid/one"}]})
+            ),
             Some("https://fixture.invalid/broken") => println!("not json"),
             Some("https://fixture.invalid/playlist") => println!(
                 "{}",

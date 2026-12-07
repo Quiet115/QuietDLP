@@ -70,6 +70,7 @@ fn main() {
             commands::prepare_feedback,
             commands::check_app_update,
             commands::open_feedback,
+            commands::open_donation_page,
             commands::incoming,
             commands::ack_incoming,
             commands::probe_link,

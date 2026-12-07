@@ -17,34 +17,41 @@ function fixture(prepare=async()=>({value:report}),copy=async()=>{},open=async()
 }
 const button=(node,key)=>all(node,'button').find(button=>button.textContent===languages.en[key]);
 const click=(node,key)=>button(node,key).handlers.click();
+test('feedback offers the standard actions in both languages before opening a draft',()=>{
+  const f=fixture();
+  assert.deepEqual(all(f.render(),'button').map(node=>node.textContent),['Report an error','Send a suggestion']);
+  f.setLanguage('es');
+  assert.deepEqual(all(f.render(),'button').map(node=>node.textContent),['Reportar un error','Enviar una sugerencia']);
+  assert.deepEqual(f.opened,[]);
+});
 test('report preparation exposes reviewable text and only explicit copy writes the chosen content',async()=>{
-  const f=fixture(),first=f.render();await click(first,'prepareBug');assert.deepEqual(f.calls,['bug']);assert.deepEqual(f.copied,[]);
+  const f=fixture(),first=f.render();await click(first,'feedbackBug');assert.deepEqual(f.calls,['bug']);assert.deepEqual(f.copied,[]);
   assert.ok(all(f.current,'textarea').some(node=>node.value===report.diagnostic));
   await click(f.current,'copyDiagnostic');assert.deepEqual(f.copied,[report.diagnostic]);
   assert.ok(all(f.current,'p').some(node=>node.textContent==='Copied.'));
   await click(f.current,'copyReportLink');assert.deepEqual(f.copied,[report.diagnostic,report.url]);
-  await click(first,'prepareBug');assert.equal(f.calls.length,1);
+  await click(first,'feedbackBug');assert.equal(f.calls.length,1);
 });
 test('double preparation and stale results are rejected; clipboard failure remains visible without losing report',async()=>{
   let resolve;const f=fixture(()=>new Promise(done=>resolve=done),async()=>{throw Error('Denied');}),first=f.render();
-  const pending=click(first,'prepareBug');await click(first,'prepareSuggestion');assert.equal(f.calls.length,1);
+  const pending=click(first,'feedbackBug');await click(first,'feedbackSuggestion');assert.equal(f.calls.length,1);
   resolve({value:report});await pending;await click(f.current,'copyDiagnostic');
   assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.clipboardUnavailable));
   assert.ok(all(f.current,'textarea').some(node=>node.value===report.diagnostic));
-  const next=click(f.current,'prepareSuggestion');f.controller.hide();resolve({value:{...report,body:'stale'}});await next;
+  const next=click(f.current,'feedbackSuggestion');f.controller.hide();resolve({value:{...report,body:'stale'}});await next;
   f.setLanguage('es');f.render();assert.equal(all(f.current,'textarea').length,0);
 });
 test('untrusted destination or failed preparation never becomes a report or clipboard payload',async()=>{
   for(const response of [{error:'feedback_unavailable'},{value:{...report,url:'https://unrelated.example/send'}},{value:{...report,diagnostic:'x'.repeat(10000)}}]){
-    const f=fixture(async()=>response),view=f.render();await click(view,'prepareBug');assert.equal(all(f.current,'textarea').length,0);assert.deepEqual(f.copied,[]);
+    const f=fixture(async()=>response),view=f.render();await click(view,'feedbackBug');assert.equal(all(f.current,'textarea').length,0);assert.deepEqual(f.copied,[]);
   }
 });
 test('a failed replacement clears the previous report and its actions',async()=>{
   const f=fixture(async kind=>kind==='suggestion'?{value:report}:{error:'feedback_unavailable'});
-  await click(f.render(),'prepareSuggestion');
+  await click(f.render(),'feedbackSuggestion');
   const previous=f.current;
   assert.ok(button(previous,'feedbackOpenBrowser'));
-  await click(previous,'prepareBug');
+  await click(previous,'feedbackBug');
   assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.feedback_unavailable));
   assert.equal(all(f.current,'textarea').length,0);
   assert.equal(button(f.current,'feedbackOpenBrowser'),undefined);
@@ -54,7 +61,7 @@ test('a failed replacement clears the previous report and its actions',async()=>
 });
 test('opening requires an explicit click after review and uses the captured kind and link',async()=>{
   const f=fixture(),first=f.render();
-  await click(first,'prepareSuggestion');
+  await click(first,'feedbackSuggestion');
   assert.deepEqual(f.opened,[]);
   const prepared=f.current;
   await click(prepared,'feedbackOpenBrowser');
@@ -65,7 +72,7 @@ test('opening requires an explicit click after review and uses the captured kind
 });
 test('a browser launch failure keeps the report available for manual copy',async()=>{
   const f=fixture(undefined,undefined,async()=>{throw 'feedback_report_changed';});
-  await click(f.render(),'prepareBug');
+  await click(f.render(),'feedbackBug');
   await click(f.current,'feedbackOpenBrowser');
   assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.feedback_report_changed));
   await click(f.current,'copyReportLink');

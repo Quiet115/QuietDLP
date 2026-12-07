@@ -38,6 +38,7 @@ fn portable_group(key: &str) -> Group {
         | "follow_system_mode"
         | "palette_dark"
         | "palette_light"
+        | "win_close_action"
         | "win_tray"
         | "win_taskbar_progress" => Group::Appearance,
         "language" => Group::Language,

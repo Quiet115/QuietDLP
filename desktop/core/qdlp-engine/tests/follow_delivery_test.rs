@@ -477,6 +477,7 @@ async fn mixed_pages_queue_videos_and_photos_once_even_when_a_signature_changes(
     let mut listed = entries(0, 1);
     listed.push(photo("picture_000001", "one"));
     store.discover("subscription-1", &listed, 1000).unwrap();
+    assert!(store.get("subscription-1").unwrap().pending_manual_photos);
     let first = store
         .deliver_pending("subscription-1", &queue, &Settings::default())
         .unwrap();
@@ -493,11 +494,558 @@ async fn mixed_pages_queue_videos_and_photos_once_even_when_a_signature_changes(
     listed[1] = photo("picture_000001", "two");
     let again = store.discover("subscription-1", &listed, 2000).unwrap();
     assert!(again.page.pending.is_empty());
+    assert!(!again.pending_manual_photos);
     queue.shutdown().await;
     let reopened = open_queue(&root);
     assert_eq!(reopened.items().len(), 2);
     reopened.shutdown().await;
 }
+
+#[tokio::test]
+async fn two_identified_photos_using_the_same_address_keep_distinct_receipts() {
+    let root = common::directory("follow-reused-photo-address");
+    let fixture = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let downloader = root.join("yt-dlp.exe");
+    fs::copy(fixture, &downloader).unwrap();
+    fs::copy(fixture, root.join("gallery-dl.exe")).unwrap();
+    let probes = qdlp_engine::probe::ProbeService::open(downloader, root.join("probe")).unwrap();
+    let queue = open_queue(&root);
+    let store_path = root.join("follow");
+    let store = FollowStore::open(&store_path).unwrap();
+    let mut config = page();
+    config.engine = FollowEngine::Gallery;
+    config.url = "https://fixture.invalid/photo-post-reused-address".into();
+    store.add(config, &[]).unwrap();
+    let first_settings: Settings =
+        serde_json::from_value(serde_json::json!({"win_proxy": "http://127.0.0.1:3001"})).unwrap();
+    let first = store
+        .check_with_probe(
+            "subscription-1",
+            1000,
+            &probes,
+            first_settings.proxy().as_deref(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(first.page.pending[0].title, "First photo.gif");
+    let first_review = store.pending_page("subscription-1", 0, 100).unwrap();
+    let first_key = first_review.photo_identities[0].clone().unwrap();
+    let first_receipt = store
+        .deliver_reviewed_with_probe(
+            "subscription-1",
+            std::slice::from_ref(&first_key),
+            &queue,
+            &first_settings,
+            false,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(first_receipt.accepted_count, 1);
+    assert_eq!(first_receipt.pending_remaining, 0);
+    drop(store);
+
+    let store = FollowStore::open(&store_path).unwrap();
+    let second = store
+        .check_with_probe("subscription-1", 2000, &probes, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        second.page.pending.len(),
+        1,
+        "the same address now lists a different photo"
+    );
+    assert_eq!(second.page.pending[0].url, first.page.pending[0].url);
+    assert_eq!(second.page.pending[0].title, "Second photo.gif");
+    let settings = Settings::default();
+    let stale = store
+        .deliver_reviewed_with_probe(
+            "subscription-1",
+            &[first_key],
+            &queue,
+            &settings,
+            false,
+            &probes,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(stale.to_string(), "follow_selection_expired");
+    assert_eq!(queue.items().len(), 1);
+    assert_eq!(store.get("subscription-1").unwrap(), second);
+    let second_review = store.pending_page("subscription-1", 0, 100).unwrap();
+    let second_key = second_review.photo_identities[0].clone().unwrap();
+    let second_receipt = store
+        .deliver_reviewed_with_probe(
+            "subscription-1",
+            &[second_key],
+            &queue,
+            &settings,
+            false,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_receipt.accepted_count, 1);
+    assert_ne!(first_receipt.ids, second_receipt.ids);
+    assert_eq!(second_receipt.pending_remaining, 0);
+    queue.shutdown_checked().await.unwrap();
+    drop(queue);
+
+    let reopened = open_queue(&root);
+    assert_eq!(reopened.items().len(), 2);
+    assert_eq!(
+        reopened.follow_new_entries().unwrap()["subscription-1"].len(),
+        2
+    );
+    let again = store
+        .check_with_probe("subscription-1", 3000, &probes, None)
+        .await
+        .unwrap();
+    assert!(again.page.pending.is_empty());
+    assert_eq!(again.page.counter, 2);
+    assert_eq!(reopened.mark_follow_seen("subscription-1").unwrap(), 2);
+    assert!(reopened.follow_new_entries().unwrap().is_empty());
+    reopened.shutdown_checked().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_completed_followed_photo_keeps_its_receipt_after_reopening() {
+    use std::time::Duration;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    const PHOTO: &[u8] = b"GIF89aabcdef";
+    let root = common::directory("follow-photo-completed-receipt");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let url = format!("{origin}/test.gif");
+    let server = tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        let mut socket = BufReader::new(socket);
+        let mut request = String::new();
+        socket.read_line(&mut request).await.unwrap();
+        assert!(request.starts_with("GET /test.gif "));
+        let header = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            PHOTO.len()
+        );
+        socket.write_all(header.as_bytes()).await.unwrap();
+        socket.write_all(PHOTO).await.unwrap();
+    });
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let mut config = page();
+    config.engine = FollowEngine::Gallery;
+    config.url = format!("{origin}/source");
+    store.add(config, &[]).unwrap();
+    let photo = PlaylistEntry {
+        title: "test.gif".into(),
+        thumbnail: Some(url.clone()),
+        url: url.clone(),
+    };
+    store.discover("subscription-1", &[photo], 1000).unwrap();
+    let mut changes = queue.subscribe();
+    let delivery = store
+        .deliver_selected_with_local_consent(
+            "subscription-1",
+            &[url],
+            &queue,
+            &Settings::default(),
+            true,
+        )
+        .unwrap();
+    queue.configure_network(false, NetworkState::Unmetered);
+    let row = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let row = queue.items().remove(0);
+            if matches!(row.state, State::Done | State::Failed) {
+                break row;
+            }
+            changes.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(row.state, State::Done, "{:?}", row.message);
+    assert_eq!(row.id, delivery.ids[0]);
+    let output = row.output.unwrap().path;
+    assert_eq!(fs::read(&output).unwrap(), PHOTO);
+    server.await.unwrap();
+    queue.shutdown().await;
+    drop(queue);
+
+    let reopened = open_queue(&root);
+    let restored = reopened.items().remove(0);
+    assert_eq!(restored.id, row.id);
+    assert_eq!(restored.state, State::Done);
+    assert_eq!(restored.output.unwrap().path, output);
+    assert_eq!(store.get("subscription-1").unwrap().page.counter, 1);
+    reopened.shutdown().await;
+}
+
+#[tokio::test]
+async fn incomplete_gallery_read_keeps_the_unverified_photo_pending() {
+    let root = common::directory("follow-photo-incomplete");
+    let fixture = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let engine = root.join("yt-dlp.exe");
+    fs::copy(fixture, &engine).unwrap();
+    fs::copy(fixture, root.join("gallery-dl.exe")).unwrap();
+    let probes = qdlp_engine::probe::ProbeService::open(engine, root.join("probe-work")).unwrap();
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let mut config = page();
+    config.engine = FollowEngine::Gallery;
+    config.url = "https://fixture.invalid/photo-post-incomplete".into();
+    store.add(config, &[]).unwrap();
+    let snapshot = store
+        .check_with_probe(
+            "subscription-1",
+            1000,
+            &probes,
+            Some("http://127.0.0.1:3001"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(snapshot.page.pending.len(), 2);
+    let selected = [snapshot.page.pending[1].url.clone()];
+    assert!(selected[0].ends_with("/second.gif"));
+    for (proxy, expected) in [
+        ("", "gallery_no_photos"),
+        ("http://127.0.0.1:3002", "follow_photo_identity_unavailable"),
+    ] {
+        let settings = Settings::default()
+            .updated(&serde_json::json!({"win_proxy": proxy}))
+            .unwrap();
+        let error = store
+            .deliver_with_probe(
+                "subscription-1",
+                Some(&selected),
+                &queue,
+                &settings,
+                false,
+                &probes,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.to_string(), expected);
+        assert_eq!(
+            store.get("subscription-1").unwrap().page.pending,
+            snapshot.page.pending
+        );
+        assert_eq!(queue.snapshot().sequence, 0);
+    }
+}
+
+#[tokio::test]
+async fn a_mixed_delivery_queues_the_video_when_the_gallery_cannot_be_read() {
+    let root = common::directory("follow-photo-partial-delivery");
+    let fixture = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let engine = root.join("yt-dlp.exe");
+    fs::copy(fixture, &engine).unwrap();
+    fs::copy(fixture, root.join("gallery-dl.exe")).unwrap();
+    let probes = qdlp_engine::probe::ProbeService::open(engine, root.join("probe-work")).unwrap();
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let mut config = page();
+    config.engine = FollowEngine::Mixed;
+    config.url = "https://fixture.invalid/photo-post-incomplete".into();
+    store.add(config, &[]).unwrap();
+    let snapshot = store
+        .check_with_probe(
+            "subscription-1",
+            1000,
+            &probes,
+            Some("http://127.0.0.1:3001"),
+        )
+        .await
+        .unwrap();
+    let photo_url = snapshot
+        .page
+        .pending
+        .iter()
+        .find(|entry| entry.url.ends_with("/second.gif"))
+        .unwrap()
+        .url
+        .clone();
+    let video = entries(99, 1);
+    store.discover("subscription-1", &video, 2000).unwrap();
+    let selected = [photo_url.clone(), video[0].url.clone()];
+    let report = store
+        .deliver_with_probe(
+            "subscription-1",
+            Some(&selected),
+            &queue,
+            &Settings::default(),
+            false,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(report.ids.len(), 1);
+    assert_eq!(report.deferred_photo_warning, Some("gallery_no_photos"));
+    assert_eq!(queue.items()[0].url, video[0].url);
+    assert_ne!(queue.items()[0].quality.kind, Kind::Photo);
+    let pending = store.get("subscription-1").unwrap().page.pending;
+    assert!(pending.iter().any(|entry| entry.url == photo_url));
+    assert!(!pending.iter().any(|entry| entry.url == video[0].url));
+    queue.shutdown().await;
+}
+
+#[tokio::test]
+async fn removed_follow_photos_keep_their_history_receipt_without_counting_as_new() {
+    let root = common::directory("follow-missing-photo-counter");
+    let fixture = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let engine = root.join("yt-dlp.exe");
+    fs::copy(fixture, &engine).unwrap();
+    fs::copy(fixture, root.join("gallery-dl.exe")).unwrap();
+    let probes = qdlp_engine::probe::ProbeService::open(engine, root.join("probe-work")).unwrap();
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let mut config = page();
+    config.engine = FollowEngine::Gallery;
+    config.url = "https://fixture.invalid/photo-post-refresh".into();
+    store.add(config, &[]).unwrap();
+    let found = store
+        .check_with_probe(
+            "subscription-1",
+            1000,
+            &probes,
+            Some("http://127.0.0.1:3001"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(found.page.pending.len(), 2);
+    let backup = root.join("follow/follows.bak");
+    fs::remove_file(&backup).unwrap();
+    fs::create_dir(&backup).unwrap();
+    let delivery = store
+        .deliver_with_probe(
+            "subscription-1",
+            None,
+            &queue,
+            &Settings::default(),
+            false,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(delivery.ids.len(), 2);
+    assert!(delivery.acknowledgment_pending);
+    assert_eq!(delivery.pending_remaining, 2);
+    let persisted = fs::read_to_string(root.join("queue/queue.json")).unwrap();
+    assert!(
+        !persisted.contains("https://fixture.invalid/old.gif"),
+        "the queue must retain the renewed asset, not the old follow address"
+    );
+    assert!(!persisted.contains("https://fixture.invalid/removed.gif"));
+    assert!(persisted.contains("https://fixture.invalid/fresh.gif"));
+    let removed = queue
+        .items()
+        .into_iter()
+        .find(|item| item.message.as_deref() == Some("follow_photo_missing"))
+        .unwrap();
+    assert_eq!(removed.state, State::Failed);
+    assert_eq!(store.get("subscription-1").unwrap().page.counter, 0);
+    assert_eq!(
+        queue.follow_new_entries().unwrap()["subscription-1"].len(),
+        1
+    );
+    queue.shutdown().await;
+    drop(queue);
+    drop(store);
+    let queue_file = root.join("queue/queue.json");
+    let mut envelope: serde_json::Value =
+        serde_json::from_slice(&fs::read(&queue_file).unwrap()).unwrap();
+    let available = envelope["value"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|row| row["id"].as_str() != Some(&removed.id))
+        .unwrap();
+    available["url"] = "https://fixture.invalid/old.gif".into();
+    available["follow_photo"]
+        .as_object_mut()
+        .unwrap()
+        .remove("address_mark")
+        .expect("new photo receipt must have an address mark");
+    fs::write(queue_file, serde_json::to_vec(&envelope).unwrap()).unwrap();
+    fs::remove_dir(backup).unwrap();
+    let reopened = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let replay = store
+        .deliver_with_probe(
+            "subscription-1",
+            None,
+            &reopened,
+            &Settings::default(),
+            false,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(replay.ids, delivery.ids);
+    assert!(!replay.acknowledgment_pending);
+    assert_eq!(replay.pending_remaining, 0);
+    assert_eq!(store.get("subscription-1").unwrap().page.counter, 1);
+    assert_eq!(
+        reopened.follow_new_entries().unwrap()["subscription-1"].len(),
+        1
+    );
+    assert_eq!(reopened.mark_follow_seen("subscription-1").unwrap(), 1);
+    assert!(reopened.follow_new_entries().unwrap().is_empty());
+    reopened.shutdown().await;
+}
+
+#[tokio::test]
+async fn followed_photos_resolve_again_for_delivery_and_log_removed_photos_once() {
+    use qdlp_engine::probe::ProbeService;
+    use std::time::Duration;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    const PHOTO: &[u8] = b"GIF89aabcdef";
+    let root = common::directory("follow-photo-refreshed");
+    let engine = root.join("yt-dlp.exe");
+    let fixture = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    fs::copy(fixture, &engine).unwrap();
+    fs::copy(fixture, root.join("gallery-dl.exe")).unwrap();
+    let probes = ProbeService::open(engine, root.join("probe-work")).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        let mut socket = BufReader::new(socket);
+        let mut request = String::new();
+        socket.read_line(&mut request).await.unwrap();
+        let delivered_latest = request.starts_with("GET /fresh.gif ");
+        let header = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            PHOTO.len()
+        );
+        socket.write_all(header.as_bytes()).await.unwrap();
+        socket.write_all(PHOTO).await.unwrap();
+        delivered_latest
+    });
+
+    let queue = open_queue(&root);
+    let existing = root.join("outputs/test.gif");
+    fs::write(&existing, b"existing fixture").unwrap();
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let mut config = page();
+    config.engine = FollowEngine::Gallery;
+    config.url = format!("{origin}/photo-post-refresh");
+    store.add(config, &[]).unwrap();
+    let discovered = store
+        .check_with_probe(
+            "subscription-1",
+            1000,
+            &probes,
+            Some("http://127.0.0.1:3001"),
+        )
+        .await
+        .unwrap();
+    let urls: Vec<_> = discovered
+        .page
+        .pending
+        .iter()
+        .map(|entry| entry.url.clone())
+        .collect();
+    assert_eq!(urls.len(), 2);
+    assert!(urls[0].ends_with("/old.gif"));
+    let backup = root.join("follow/follows.bak");
+    fs::remove_file(&backup).unwrap();
+    fs::create_dir(&backup).unwrap();
+    let mut changes = queue.subscribe();
+    let delivery = store
+        .deliver_with_probe(
+            "subscription-1",
+            Some(&urls),
+            &queue,
+            &Settings::default(),
+            true,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(delivery.ids.len(), 2);
+    assert!(delivery.acknowledgment_pending);
+    assert_eq!(delivery.pending_remaining, 2);
+    fs::remove_dir(backup).unwrap();
+    queue.configure_network(false, NetworkState::Unmetered);
+    let latest_address = tokio::time::timeout(Duration::from_secs(10), server)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        latest_address,
+        "the expired photo URL was used after choosing Download"
+    );
+    let rows = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let rows = queue.items();
+            if rows
+                .iter()
+                .all(|row| matches!(row.state, State::Done | State::Failed))
+            {
+                break rows;
+            }
+            changes.recv().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    let saved = rows.iter().find(|row| row.id == delivery.ids[0]).unwrap();
+    assert_eq!(saved.state, State::Done);
+    assert_eq!(saved.title, "test (2).gif");
+    assert_eq!(
+        fs::read(&saved.output.as_ref().unwrap().path).unwrap(),
+        PHOTO
+    );
+    assert_eq!(fs::read(existing).unwrap(), b"existing fixture");
+    let removed = rows.iter().find(|row| row.id == delivery.ids[1]).unwrap();
+    assert_eq!(removed.state, State::Failed);
+    assert_eq!(removed.message.as_deref(), Some("follow_photo_missing"));
+    assert!(queue.resume(&removed.id).is_err());
+    assert!(queue.cancel(&removed.id).await.is_err());
+    assert!(
+        !serde_json::to_string(&queue.snapshot_ui())
+            .unwrap()
+            .contains("/old.gif")
+    );
+    queue.shutdown().await;
+    drop(queue);
+    drop(store);
+    let reopened = open_queue(&root);
+    let store = FollowStore::open(&root.join("follow")).unwrap();
+    let replay = store
+        .deliver_with_probe(
+            "subscription-1",
+            Some(&urls),
+            &reopened,
+            &Settings::default(),
+            true,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(replay.ids, delivery.ids);
+    assert!(!replay.acknowledgment_pending);
+    assert_eq!(replay.pending_remaining, 0);
+    assert_eq!(replay.accepted_count, 1);
+    assert_eq!(reopened.items().len(), 2);
+    assert_eq!(
+        reopened.follow_new_entries().unwrap()["subscription-1"].len(),
+        1
+    );
+    assert!(
+        store
+            .get("subscription-1")
+            .unwrap()
+            .page
+            .last_error
+            .is_none()
+    );
+    reopened.shutdown().await;
+}
+
 #[tokio::test]
 async fn replay_keeps_captured_settings_and_does_not_restore_hidden_canceled_jobs() {
     let root = common::directory("follow-receipt-lifetime");

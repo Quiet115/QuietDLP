@@ -13,6 +13,28 @@ pub(crate) fn is_photo_extension(extension: &str) -> bool {
     PHOTO_EXTENSIONS.contains(&extension)
 }
 
+pub(crate) fn gallery_identity(category: &str, sha1: &str) -> Option<String> {
+    let identity = format!("gallery:{category}:{}", sha1.to_ascii_lowercase());
+    valid_gallery_identity(&identity).then_some(identity)
+}
+
+pub(crate) fn valid_gallery_identity(identity: &str) -> bool {
+    let Some((category, digest)) = identity
+        .strip_prefix("gallery:")
+        .and_then(|identity| identity.split_once(':'))
+    else {
+        return false;
+    };
+    (1..=64).contains(&category.len())
+        && category.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_')
+        })
+        && digest.len() == 40
+        && digest
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PhotoAsset {
     pub(crate) address: String,
@@ -89,8 +111,7 @@ impl PhotoAsset {
     }
 }
 
-#[cfg(any(windows, test))]
-fn matching_image(extension: &str, bytes: &[u8]) -> bool {
+pub(crate) fn matching_image(extension: &str, bytes: &[u8]) -> bool {
     if bytes.len() < 12 {
         return false;
     }
@@ -117,18 +138,22 @@ pub(crate) async fn fetch_photo(
     asset: &PhotoAsset,
     proxy: Option<&str>,
 ) -> io::Result<Vec<u8>> {
-    fetch_photo_limited(
+    let bytes = fetch_image_bytes_limited(
         gallery,
         asset,
         proxy,
         32 * 1024 * 1024,
         Duration::from_secs(60),
     )
-    .await
+    .await?;
+    if !matching_image(&asset.extension, &bytes) {
+        return Err(io::Error::other("invalid_gallery_photo"));
+    }
+    Ok(bytes)
 }
 
 #[cfg(windows)]
-pub(crate) async fn fetch_photo_limited(
+pub(crate) async fn fetch_image_bytes_limited(
     gallery: &str,
     asset: &PhotoAsset,
     proxy: Option<&str>,
@@ -207,9 +232,6 @@ pub(crate) async fn fetch_photo_limited(
             .map_err(|_| io::Error::other("gallery_photo_too_large"))?;
         bytes.extend_from_slice(&chunk);
     }
-    if !matching_image(&asset.extension, &bytes) {
-        return Err(io::Error::other("invalid_gallery_photo"));
-    }
     Ok(bytes)
 }
 
@@ -228,7 +250,7 @@ impl reqwest::dns::Resolve for PublicPhotoDns {
 }
 
 #[cfg(not(windows))]
-pub(crate) async fn fetch_photo_limited(
+pub(crate) async fn fetch_image_bytes_limited(
     _: &str,
     _: &PhotoAsset,
     _: Option<&str>,

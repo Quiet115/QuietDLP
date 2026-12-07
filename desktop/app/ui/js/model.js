@@ -125,6 +125,10 @@ export function droppedMediaLink(transfer){
   try{return parseGroupLinks(links[0])[0];}
   catch{return null;}
 }
+export function pastedMediaLink(event){
+  const editable=event.target?.closest?.('input, textarea, [contenteditable]:not([contenteditable="false"])');
+  return event.defaultPrevented||editable?null:droppedMediaLink(event.clipboardData);
+}
 export function playlistSelection(list,indexes){
   if(!list||!Array.isArray(list.entries)||list.entries.length>1000||!Array.isArray(indexes)||!indexes.length||new Set(indexes).size!==indexes.length||indexes.some(index=>!Number.isSafeInteger(index)||index<0||index>=list.entries.length))throw Error('invalid_playlist_selection');
   const selected=new Set(indexes),rows=list.entries.filter((_,index)=>selected.has(index));
@@ -190,7 +194,7 @@ export function rowActions(item){
   if(item.job?.kind==='imported')return [item.history_hidden?'show_history_entry':'hide_history_entry'];
   if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];
   const actions=[];
-  if(['paused','failed','canceled'].includes(item.state)){
+  if(['paused','failed','canceled'].includes(item.state)&&item.message!=='follow_photo_missing'){
     const localAction={conversion:'reselectLocalFile',slideshow:'reselectSlideshow'}[item.job?.kind];
     actions.push(!item.pending_publication&&typeof localAction==='string'?localAction:'resume');
     if(!item.pending_publication&&item.state!=='canceled')actions.push('cancel');
@@ -235,7 +239,7 @@ export function mergeDownloadChange(items,change){if(!change||typeof change.id!=
 export function downloadAnnouncement(previous,item){if(!item)return null;if(item.state==='queued'&&previous?.message!==item.message&&['waiting_retry','waiting_connection','waiting_unmetered','network_cost_unknown','network_status_unknown'].includes(item.message))return {title:item.title,state:item.message};if(previous?.state!==item.state&&['queued','paused','done','failed','canceled'].includes(item.state))return {title:item.title,state:item.state};if(!['downloading','processing'].includes(item.state))return null;const bucket=value=>Number.isFinite(value)?Math.max(0,Math.min(75,Math.floor(value/25)*25)):0;const after=bucket(item.progress);return after>bucket(previous?.progress)?{title:item.title,percent:after}:null;}
 export function availableVideoHeights(info){const heights=info?.media?.heights;return Array.isArray(heights)?[...new Set(heights.filter(n=>Number.isSafeInteger(n)&&n>=144&&n<=16384))].sort((a,b)=>b-a):[];}
 export function currentInspection(inspected,address){return inspected?.url===address.trim()?inspected.info:null;}
-export const defaults={sponsor_mode:'off',sponsor_cats:'sponsor,selfpromo,interaction',name_template:'{title}',win_proxy:'',win_speed_kib:0,cover_audio:true,cover_video:false,music_names:true,site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',win_tray:false,win_tray_confirmed:false,win_taskbar_progress:false,win_keep_awake:true,max_parallel:3,win_metered:true,app_update_check:true,auto_update:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0,remember_subtitles:false,last_subtitles:null};
+export const defaults={sponsor_mode:'off',sponsor_cats:'sponsor,selfpromo,interaction',name_template:'{title}',win_proxy:'',win_speed_kib:0,cover_audio:true,cover_video:false,music_names:true,site_rules:'[]',mode:'best_video',language:'en',palette:'obsidian',follow_system_mode:false,palette_dark:'obsidian',palette_light:'paper',win_close_action:'tray',win_tray:false,win_tray_confirmed:false,win_taskbar_progress:false,win_keep_awake:true,max_parallel:3,win_metered:true,app_update_check:true,auto_update:true,advanced:false,remember_last:false,last_kind:'VIDEO',last_height:0,last_audio_format:'m4a',last_audio_bitrate:0,remember_subtitles:false,last_subtitles:null};
 
 export function engineUpdateMessage(update, translate){
   switch(update?.phase){
@@ -286,12 +290,14 @@ export const REGISTRY=[
   {id:'follow_system_mode',page:'appearance',group:'settingsColoursGroup',title:'followSystem',kind:'boolean',keywords:'dark light oscuro claro sistema'},
   {id:'win_taskbar_progress',page:'appearance',group:'settingsDesktopGroup',title:'taskbarProgress',help:'taskbarProgressHelp',kind:'boolean',keywords:'taskbar windows progress barra tareas progreso'},
   {id:'win_tray',page:'appearance',group:'settingsDesktopGroup',title:'windowsTray',help:'windowsTrayHelp',kind:'boolean',keywords:'tray notification area background bandeja segundo plano'},
+  {id:'win_close_action',page:'appearance',group:'settingsDesktopGroup',title:'windowCloseAction',help:'windowCloseActionHelp',kind:'closeAction',keywords:'x close minimize cerrar minimizar bandeja barra tareas'},
   {id:'palette_dark',page:'appearance',group:'settingsColoursGroup',title:'darkPalette',kind:'darkPalette',keywords:'dark oscuro noche'},
   {id:'palette_light',page:'appearance',group:'settingsColoursGroup',title:'lightPalette',kind:'lightPalette',keywords:'light claro dia'},
   {id:'custom_palettes',page:'appearance',group:'settingsColoursGroup',title:'paletteLibrary',kind:'paletteEditor',keywords:'edit create customize own colors contrast editar crear propias personalizadas colores contraste'},
   {id:'language',page:'language',title:'language',kind:'language',keywords:'english spanish ingles espanol'},
-  {id:'app_update_check',page:'updates',title:'notifyUpdates',kind:'boolean',keywords:'avisos update actualizar'},
+  {id:'app_update_check',page:'updates',title:'notifyUpdates',help:'notifyUpdatesHelp',kind:'boolean',keywords:'avisos update actualizar'},
   {id:'auto_update',page:'updates',title:'engineAutoUpdate',help:'engineAutoUpdateHelp',kind:'boolean',keywords:'motor engine descarga download actualizar update'},
+  {id:'donation',page:'about',title:'donation',kind:'donation',keywords:'support donate donation apoyar donar donación'},
 ];
 export const sponsorCategories=['sponsor','selfpromo','interaction','intro','outro','preview','filler','music_offtopic'];
 export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').replace(/\p{Mn}/gu,'');
@@ -335,6 +341,7 @@ export const FEATURES=[
   ['proxy','featureProxy'],
   ['speedLimit','featureSpeedLimit'],
   ['feedback','featureFeedback'],
+  ['donation','featureDonation'],
   ['playlist','featurePlaylists'],
   ['groups','featureGroups'],
   ['subtitles','featureSubtitles'],

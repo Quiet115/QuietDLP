@@ -16,18 +16,19 @@ export function createFollowPending({el,button,t,request,requestRender,onBack}){
     redraw();
   }
   async function open(value){
-    generation++;page={id:value.id,title:value.title,automatic:value.automatic};data={offset:0,total:0,entries:[]};selected=new Set();busy=false;loaded=false;error=null;notice=null;
+    generation++;page={id:value.id,title:value.title,automatic:value.automatic,url:value.url,media:value.media};data={offset:0,total:0,entries:[]};selected=new Set();busy=false;loaded=false;error=null;notice=null;
     const opened=page;
     await load(0);if(page===opened)view?.heading.focus();
   }
   function hide(){generation++;page=null;view=null;selected.clear();busy=false;loaded=false;error=null;notice=null;}
   function back(){const id=page?.id;hide();onBack(id);}
-  function change(current,url,checked){if(current!==view||busy)return;if(checked){if(selected.size>=1000)return;selected.add(url);}else selected.delete(url);error=null;notice=null;redraw();}
-  function selectShown(current){if(current!==view||busy)return;notice=null;for(const entry of data.entries){if(!selected.has(entry.url)&&selected.size===1000){notice='followPendingLimit';break;}selected.add(entry.url);}redraw();}
+  function selectionKey(entry,index){return data.photo_identities?.[index]??entry.url;}
+  function change(current,key,checked){if(current!==view||busy)return;if(checked){if(selected.size>=1000)return;selected.add(key);}else selected.delete(key);error=null;notice=null;redraw();}
+  function selectShown(current){if(current!==view||busy)return;notice=null;for(const [index,entry]of data.entries.entries()){const key=selectionKey(entry,index);if(!selected.has(key)&&selected.size===1000){notice='followPendingLimit';break;}selected.add(key);}redraw();}
   async function release(current){
     if(current!==view||busy||!selected.size)return;
-    const review=page,epoch=++generation,urls=[...selected];busy=true;error=null;notice=null;redraw();
-    const result=await call('release_follow_selection',{id:review.id,urls});
+    const review=page,epoch=++generation,selectionKeys=[...selected];busy=true;error=null;notice=null;redraw();
+    const result=await call('release_follow_selection',{id:review.id,selectionKeys});
     if(epoch!==generation||!page)return;
     busy=false;
     if(result.error){
@@ -48,8 +49,11 @@ export function createFollowPending({el,button,t,request,requestRender,onBack}){
     current.heading=el('h1',{id:'follow-pending-title',tabindex:'-1',text:t('followPendingTitle').replace('{title}',page.title)});
     const list=el('ul',{class:'pending-list','aria-label':t('followPendingEntries')});
     for(const [index,entry]of data.entries.entries()){
-      const input=el('input',{id:'follow-pending-entry-'+(data.offset+index),type:'checkbox',checked:selected.has(entry.url),disabled:busy||(!selected.has(entry.url)&&selected.size>=1000),onchange:event=>change(current,entry.url,event.target.checked)});
-      list.append(el('li',{},[el('label',{},[input,el('span',{},[el('strong',{text:entry.title}),el('span',{text:entry.url})])])]));
+      const key=selectionKey(entry,index);
+      const input=el('input',{id:'follow-pending-entry-'+(data.offset+index),type:'checkbox',checked:selected.has(key),disabled:busy||(!selected.has(key)&&selected.size>=1000),onchange:event=>change(current,key,event.target.checked)});
+      const photo=page.media==='photos'||(page.media==='both'&&entry.thumbnail===entry.url);
+      const source=photo?page.url:entry.url;
+      list.append(el('li',{},[el('label',{},[input,el('span',{},[el('strong',{text:entry.title}),el('span',{text:source})])])]));
     }
     const clear=()=>{if(current!==view||busy)return;selected.clear();redraw();view?.select.focus({preventScroll:true});};
     current.download=button(t('followDownloadSelected'),()=>release(current),{id:'follow-pending-download',disabled:busy||!selected.size});

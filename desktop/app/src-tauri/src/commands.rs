@@ -349,7 +349,7 @@ pub fn follow_pending_page(
 pub async fn release_follow_selection(
     window: tauri::WebviewWindow,
     id: String,
-    urls: Vec<String>,
+    selection_keys: Vec<String>,
     allow_local_address: Option<bool>,
     state: tauri::State<'_, Application>,
 ) -> Result<serde_json::Value, String> {
@@ -362,8 +362,8 @@ pub async fn release_follow_selection(
         .clone();
     state.follow_worker.while_open(async{
         state.integrity.ensure().await?;
-        let result=state.follows.deliver_selected_with_local_consent(&id,&urls,&state.queue,&settings,allow_local_address==Some(true)).map_err(crate::follow_controls::safe_error)?;
-        Ok(serde_json::json!({"accepted":result.ids.len(),"remaining":result.pending_remaining,"warning":if result.acknowledgment_pending{Some("follow_ack_pending")}else{result.queue_warning}}))
+        let result=state.follows.deliver_reviewed_with_probe(&id,&selection_keys,&state.queue,&settings,allow_local_address==Some(true),&state.probes).await.map_err(crate::follow_controls::safe_error)?;
+        Ok(serde_json::json!({"accepted":result.accepted_count,"remaining":result.pending_remaining,"warning":if result.acknowledgment_pending{Some("follow_ack_pending")}else{result.deferred_photo_warning.or(result.queue_warning)}}))
     }).await
 }
 #[tauri::command]
@@ -381,8 +381,8 @@ pub async fn release_follow_pending(
         .clone();
     state.follow_worker.while_open(async{
         state.integrity.ensure().await?;
-        let result=state.follows.deliver_pending(&id,&state.queue,&settings).map_err(crate::follow_controls::safe_error)?;
-        Ok(serde_json::json!({"accepted":result.ids.len(),"remaining":result.pending_remaining,"warning":if result.acknowledgment_pending{Some("follow_ack_pending")}else{result.queue_warning}}))
+        let result=state.follows.deliver_with_probe(&id,None,&state.queue,&settings,false,&state.probes).await.map_err(crate::follow_controls::safe_error)?;
+        Ok(serde_json::json!({"accepted":result.accepted_count,"remaining":result.pending_remaining,"warning":if result.acknowledgment_pending{Some("follow_ack_pending")}else{result.deferred_photo_warning.or(result.queue_warning)}}))
     }).await
 }
 #[tauri::command]
@@ -584,6 +584,7 @@ fn window_preferences(settings: &Settings) -> serde_json::Map<String, serde_json
         "remember_subtitles",
         "sponsor_cats",
         "sponsor_mode",
+        "win_close_action",
         "win_keep_awake",
         "win_metered",
         "win_proxy",
@@ -1060,6 +1061,16 @@ pub async fn open_feedback(
     .await
     .map_err(|_| "feedback_open_failed".to_owned())?
 }
+
+#[tauri::command]
+pub async fn open_donation_page(window: tauri::WebviewWindow) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    tokio::task::spawn_blocking(qdlp_engine::diagnostics::open_donation_page)
+        .await
+        .map_err(|_| "donation_open_failed".to_owned())?
+        .map_err(|_| "donation_open_failed".to_owned())
+}
+
 #[tauri::command]
 pub async fn enqueue_group(
     window: tauri::WebviewWindow,

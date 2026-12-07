@@ -44,6 +44,22 @@ test('large pending collections show their exact count and warning and release u
   assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.followPendingCount.replace('{count}',1)));
   f.controller.hide();
 });
+test('an automatic page shows a localized notice for photos that need manual delivery',async()=>{
+  for(const [language,text] of [
+    ['en','Some pending photos need to be added to the queue manually.'],
+    ['es','Algunas fotos pendientes deben añadirse a la cola manualmente.'],
+  ]){
+    const f=fixture(async()=>({value:{pages:[
+      {...page,media:'both',automatic:true,pending_count:1,pending_manual_photos:true},
+      {...page,id:'another',media:'both',automatic:true,pending_count:1,pending_manual_photos:false},
+    ],service:{}}}),language);
+    f.render();await settle();
+    const [affected,other]=all(f.current,'article');
+    assert.ok(all(affected,'p').some(node=>node.textContent===text));
+    assert.ok(!all(other,'p').some(node=>node.textContent===text));
+    f.controller.hide();
+  }
+});
 test('failed option saves preserve saved automatic state and interval draft for retry',async()=>{
   const f=fixture(async command=>command==='followed_pages'?{value:{pages:[page],service:{}}}:{error:'follow_action_failed'});
   f.render();await settle();

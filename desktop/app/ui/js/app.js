@@ -20,7 +20,7 @@ import {audioOptionsForMode,simpleAudioId,videoHeightForChoices} from './model.j
 import {trimRequest} from './model.js';
 import {videoProcessingRequest,subtitleTracksView,rememberedSubtitleSelection,MAX_VISIBLE_SUBTITLE_TRACKS} from './model.js';
 import {initialQuality,processingPreferences,processingRequest,createFilenamePreview} from './model.js';
-import {qualityForLink,appliedRememberedQuality,downloadModesView,videoHeightForMode,filterHistory,historyChangeAffectsView,droppedMediaLink} from './model.js';
+import {qualityForLink,appliedRememberedQuality,downloadModesView,videoHeightForMode,filterHistory,historyChangeAffectsView,droppedMediaLink,pastedMediaLink} from './model.js';
 import {STACKED_LAYOUT_QUERY,showsLinkTools,downloadOptionsStartOpen} from './model.js';
 const invoke=window.__TAURI__?.core.invoke;
 let settings={...defaults},items=[],page='queue',settingsPage='downloads',query='',height='0',kind='video',audioId='m4a:0',audioMenu=[],link='';
@@ -322,6 +322,7 @@ const shutdown=createShutdown({el,button:(...args)=>button(...args),t,
 });
 function el(tag,attributes={},children=[]){const node=document.createElement(tag);for(const [key,value]of Object.entries(attributes)){if(key==='text')node.textContent=value;else if(key.startsWith('on'))node.addEventListener(key.slice(2),value);else if(key==='checked'||key==='disabled')node[key]=Boolean(value);else node.setAttribute(key,value);}for(const child of children)node.append(child);return node;}
 const button=(text,onClick,attributes={})=>el('button',{type:'button',text,onclick:onClick,...attributes});
+const donationButton=id=>button(t('donation'),()=>action('open_donation_page'),{id});
 async function action(command,args={},keepStatus=false){try{if(!invoke)throw Error('unimplemented');const result=await invokeWithLocalAddressConsent(command,args);if(!keepStatus)status.textContent='';return result;}catch(error){const raw=String(error);status.textContent=t(raw in languages.en?raw:'unknownError');return undefined;}}
 function theme(){const palette=availablePalettes[effectivePalette(settings,matchMedia('(prefers-color-scheme:dark)').matches,availablePalettes)];for(const key of ['bg','surface','accent','text','onAccent'])document.documentElement.style.setProperty(key==='onAccent'?'--on-accent':'--'+key,palette[key]);document.documentElement.style.colorScheme=palette.dark?'dark':'light';document.documentElement.lang=settings.language;}
 function applyPaletteCatalog(payload){
@@ -733,7 +734,22 @@ function renderApp(){feedback.hide();downloadsView?.observer.disconnect();downlo
     ]));
     return;
   }
-  const header=el('header',{},[el('div',{class:'brand'},[el('h1',{text:t('app')})]),el('div',{class:'actions'},[button(t(settings.advanced?'advanced':'simple'),()=>persist('advanced',!settings.advanced),{id:'mode-button'}),button(t('settings'),()=>{page='settings';render();},{id:'settings-button','aria-current':page==='settings'?'page':'false'})])]);
+  const header=el('header',{},[
+    el('div',{class:'brand'},[el('h1',{text:t('app')})]),
+    el('div',{class:'actions'},[
+      el('button',{
+        type:'button',id:'mode-button',class:'mode-switch',role:'switch',
+        'aria-label':t('advancedMode'),'aria-checked':String(settings.advanced),
+        onclick:()=>persist('advanced',!settings.advanced),
+      },[
+        el('span',{class:'mode-simple','aria-hidden':'true',text:t('simple')}),
+        el('span',{class:'mode-track','aria-hidden':'true'}),
+        el('span',{class:'mode-advanced','aria-hidden':'true',text:t('advanced')}),
+      ]),
+      donationButton('donation-button'),
+      button(t('settings'),()=>{page='settings';render();},{id:'settings-button','aria-current':page==='settings'?'page':'false'}),
+    ]),
+  ]);
   const url=el('input',{type:'url',value:link,placeholder:t('linkHint'),oninput:event=>editLink(event.target.value),onkeydown:event=>{if(event.key==='Enter')download();}});
   const photoMode=kind==='photo';
   const mediaType=select(['video','audio','photo'].map(type=>[type,t(type)]),kind,value=>{
@@ -1033,6 +1049,7 @@ function renderSetting(target,item){
   if(item.kind==='filename'){renderFilenameSetting(target,item);return;}
   if(item.kind==='siteRules'){rulesEditor.render(target);return;}
   if(item.kind==='paletteEditor'){paletteEditor.render(target);return;}
+  if(item.kind==='donation'){target.append(donationButton('setting-'+item.id));return;}
   const value=settings[item.id];
   const save=next=>persist(item.id,next);
   let control;
@@ -1064,6 +1081,7 @@ function renderSetting(target,item){
   }else{
     const options=item.kind==='downloadMode'?modeMenu.map(mode=>[mode.id,t(mode.labelKey)])
       :item.kind==='language'?[['en','English'],['es','Español']]
+      :item.kind==='closeAction'?[['exit',t('windowCloseExit')],['minimize',t('windowCloseMinimize')],['tray',t('windowCloseTray')]]
       :Object.entries(availablePalettes).filter(([,p])=>item.kind==='darkPalette'?p.dark:item.kind==='lightPalette'?!p.dark:true)
         .map(([id,palette])=>[id,palette.name??id[0].toUpperCase()+id.slice(1)]);
     control=select(options,value,save);
@@ -1093,6 +1111,7 @@ function renderSettingsResults(target){
     return;
   }
   const groups=settingsGroups(registry,settingsPage);
+  if(settingsPage==='about')target.append(el('h2',{text:[t('app'),appVersion].filter(Boolean).join(' ')}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   for(const [title,items] of groups){
     let section=target;
     if(title){
@@ -1115,7 +1134,6 @@ function renderSettingsResults(target){
     ]));
     target.append(el('ul',{class:'feature-catalog'},entries));
   }
-  else if(settingsPage==='about')target.append(el('h2',{text:[t('app'),appVersion].filter(Boolean).join(' ')}),el('p',{text:t('offline')}),el('p',{text:t('sourceUnavailable')}));
   else if(settingsPage==='feedback')feedback.render(target);
   else if(!groups.size)target.append(el('p',{text:t('unimplemented')}));
 }
@@ -1123,24 +1141,52 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
 stackedLayout.addEventListener('change',()=>render());
 wideLayout.addEventListener('change',()=>render());
 document.addEventListener('visibilitychange',()=>updateNotice.refresh());
-document.addEventListener('dragover',event=>event.preventDefault());
-document.addEventListener('drop',event=>{
-  const transfer=event.dataTransfer;
-  const target=event.target.closest?.('input, textarea, [contenteditable="true"]');
-  const types=Array.from(transfer?.types??[]);
-  if(target&&target.id!=='control-link'&&!types.includes('Files')&&types.includes('text/plain'))return;
-  event.preventDefault();
-  if(shutdown.active()||submitting||startupError)return;
-  const address=droppedMediaLink(transfer);
-  if(address===null){
-    status.textContent=t('dropOneWebLink');
-    return;
-  }
+function showLinkInQueue(address){
   editLink(address);
   page='queue';
   query='';
   render();
   document.querySelector('#control-link')?.focus({preventScroll:true});
+}
+const sectionLinkFields={groups:'control-groupLinks',following:'control-followLink'};
+const playlistLinkField='control-playlistLink';
+function placeMediaLink(address,target){
+  const fieldId=sectionLinkFields[page];
+  if(!fieldId){showLinkInQueue(address);return;}
+  const field=page==='groups'&&target?.id===playlistLinkField?target:document.getElementById(fieldId);
+  if(!field||field.disabled)return;
+  let value=address;
+  if(field.id===sectionLinkFields.groups&&field.value){
+    const separator=field.value.endsWith('\n')?'':'\n';
+    value=field.value+separator+address;
+  }
+  if(value.length>field.maxLength)return;
+  field.value=value;
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+  field.focus();
+}
+document.addEventListener('paste',event=>{
+  if(shutdown.active()||submitting||startupError||document.querySelector('dialog[open]'))return;
+  const address=pastedMediaLink(event);
+  if(address===null)return;
+  event.preventDefault();
+  placeMediaLink(address);
+});
+document.addEventListener('dragover',event=>event.preventDefault());
+document.addEventListener('drop',event=>{
+  const transfer=event.dataTransfer;
+  const target=event.target.closest?.('input, textarea, [contenteditable="true"]');
+  const types=Array.from(transfer?.types??[]);
+  const linkField=target&&['control-link',sectionLinkFields[page],playlistLinkField].includes(target.id);
+  const address=droppedMediaLink(transfer);
+  if(target&&target.id!=='control-link'&&!(linkField&&address)&&!types.includes('Files')&&types.includes('text/plain'))return;
+  event.preventDefault();
+  if(shutdown.active()||submitting||startupError||document.querySelector('dialog[open]'))return;
+  if(address===null){
+    status.textContent=t('dropOneWebLink');
+    return;
+  }
+  placeMediaLink(address,target);
 });
 if(invoke)await window.__TAURI__.event.listen('exit-state-changed',event=>shutdown.accept(event.payload));
 render();

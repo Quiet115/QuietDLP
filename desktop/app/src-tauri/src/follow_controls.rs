@@ -3,7 +3,10 @@ use qdlp_core::{
     follow::{FollowEngine, FollowedPage},
     media::Quality,
 };
-use qdlp_engine::following::{FollowSnapshot, FollowStore};
+use qdlp_engine::{
+    following::{FollowSnapshot, FollowStore, photo_mark},
+    queue::FollowNewEntries,
+};
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -24,28 +27,44 @@ pub struct PageView {
     counter: i32,
     pending_count: usize,
     pending_local_links: bool,
+    pending_manual_photos: bool,
     new_downloads: usize,
     new_count: usize,
     overflow: bool,
 }
 impl From<FollowSnapshot> for PageView {
     fn from(snapshot: FollowSnapshot) -> Self {
-        Self::with_new_downloads(&snapshot.page, snapshot.needs_baseline, &BTreeSet::new())
+        Self::with_new_downloads(
+            &snapshot.page,
+            snapshot.needs_baseline,
+            snapshot.pending_manual_photos,
+            &FollowNewEntries::new(),
+            &BTreeMap::new(),
+        )
     }
 }
 impl PageView {
     fn with_new_downloads(
         page: &FollowedPage,
         needs_baseline: bool,
-        accepted: &BTreeSet<String>,
+        pending_manual_photos: bool,
+        accepted: &FollowNewEntries,
+        pending_photo_identities: &BTreeMap<String, String>,
     ) -> Self {
         // A stored page already has unique pending URLs.
         let pending_also_accepted = if accepted.is_empty() {
             0
         } else {
+            let marks: BTreeSet<_> = accepted.values().flatten().collect();
             page.pending
                 .iter()
-                .filter(|entry| accepted.contains(&entry.url))
+                .filter(|entry| {
+                    accepted.contains_key(&entry.url)
+                        || pending_photo_identities.get(&entry.url).map_or_else(
+                            || !marks.is_empty() && marks.contains(&photo_mark(&entry.url)),
+                            |identity| accepted.contains_key(identity),
+                        )
+                })
                 .count()
         };
         Self {
@@ -72,6 +91,7 @@ impl PageView {
                 .pending
                 .iter()
                 .any(|entry| qdlp_core::input::is_local_web_url(&entry.url)),
+            pending_manual_photos,
             new_downloads: accepted.len(),
             new_count: page.pending.len() + accepted.len() - pending_also_accepted,
             overflow: page.pending_overflow(),
@@ -86,13 +106,21 @@ pub struct Overview {
 }
 fn overview(
     store: &FollowStore,
-    new: &BTreeMap<String, BTreeSet<String>>,
+    new: &BTreeMap<String, FollowNewEntries>,
 ) -> std::io::Result<Overview> {
-    let empty = BTreeSet::new();
-    let pages = store.project_pages(|page, needs_baseline| {
-        let accepted = new.get(&page.id).unwrap_or(&empty);
-        PageView::with_new_downloads(page, needs_baseline, accepted)
-    })?;
+    let empty = FollowNewEntries::new();
+    let pages = store.project_pages(
+        |page, needs_baseline, pending_manual_photos, pending_photo_identities| {
+            let accepted = new.get(&page.id).unwrap_or(&empty);
+            PageView::with_new_downloads(
+                page,
+                needs_baseline,
+                pending_manual_photos,
+                accepted,
+                pending_photo_identities,
+            )
+        },
+    )?;
     Ok(Overview {
         pages_with_new: pages.iter().filter(|page| page.new_count > 0).count(),
         new_downloads: new.values().map(|urls| urls.len()).sum(),
@@ -117,6 +145,7 @@ pub fn safe_error(error: impl std::fmt::Display) -> String {
         "follow_source_limit",
         "follow_source_empty",
         "follow_photo_engine_required",
+        "follow_photo_identity_unavailable",
         "follow_photos_unreadable",
         "follow_videos_unreadable",
         "gallery_no_photos",
@@ -269,14 +298,14 @@ mod tests {
         let all_new = BTreeMap::from([
             (
                 page.id.clone(),
-                BTreeSet::from([
-                    "https://example.invalid/private/0".into(),
-                    "https://example.invalid/already-queued".into(),
+                FollowNewEntries::from([
+                    ("https://example.invalid/private/0".into(), None),
+                    ("https://example.invalid/already-queued".into(), None),
                 ]),
             ),
             (
                 "retired-page".into(),
-                BTreeSet::from(["https://example.invalid/former".into()]),
+                FollowNewEntries::from([("https://example.invalid/former".into(), None)]),
             ),
         ]);
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -307,6 +336,43 @@ mod tests {
         assert_eq!(value["new_count"], 502);
         assert_eq!(value["pending_local_links"], true);
         assert!(!value.to_string().contains("private"));
+        let mut protected_new = all_new.clone();
+        let accepted = protected_new.get_mut("synthetic-page").unwrap();
+        assert!(
+            accepted
+                .remove("https://example.invalid/private/0")
+                .is_some()
+        );
+        accepted.insert(
+            "gallery:fixture:1111111111111111111111111111111111111111".into(),
+            Some(photo_mark("https://example.invalid/private/0")),
+        );
+        let protected = overview(&store, &protected_new).unwrap();
+        assert_eq!(serde_json::to_value(&protected.pages[0]).unwrap(), value);
+        let snapshot = store.get("synthetic-page").unwrap();
+        let reused_address = "https://example.invalid/private/0";
+        let new_identity = "gallery:fixture:2222222222222222222222222222222222222222";
+        let pending_identities = BTreeMap::from([(reused_address.into(), new_identity.into())]);
+        let accepted = protected_new.get_mut("synthetic-page").unwrap();
+        let page = PageView::with_new_downloads(
+            &snapshot.page,
+            snapshot.needs_baseline,
+            snapshot.pending_manual_photos,
+            accepted,
+            &pending_identities,
+        );
+        assert_eq!(page.new_downloads, 2);
+        assert_eq!(page.new_count, 503);
+        accepted.insert(new_identity.into(), Some(photo_mark(reused_address)));
+        let page = PageView::with_new_downloads(
+            &snapshot.page,
+            snapshot.needs_baseline,
+            snapshot.pending_manual_photos,
+            accepted,
+            &pending_identities,
+        );
+        assert_eq!(page.new_downloads, 3);
+        assert_eq!(page.new_count, 503);
         assert_eq!(
             store
                 .pending_page("synthetic-page", 500, 100)

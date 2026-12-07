@@ -120,6 +120,151 @@ async fn one_failed_page_does_not_prevent_another_auto_page_from_reaching_the_qu
 }
 
 #[tokio::test]
+async fn a_failed_automatic_photo_delivery_waits_for_the_next_page_check() {
+    let root = common::directory("follow-scheduler-photo-retry");
+    let (store, _, queue, _) = fixture(&root);
+    let fake = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let engine = root.join("yt-dlp.exe");
+    std::fs::copy(fake, &engine).unwrap();
+    std::fs::copy(fake, root.join("gallery-dl.exe")).unwrap();
+    let probes = ProbeService::open(engine, root.join("gallery-probe-work")).unwrap();
+    let scheduler = FollowScheduler::new(store.clone(), probes.clone(), queue.clone());
+    let mut gallery = page(
+        "gallery",
+        "https://fixture.invalid/photo-post-incomplete",
+        0,
+        true,
+    );
+    gallery.engine = FollowEngine::Gallery;
+    store.add(gallery, &[]).unwrap();
+    let proxy = "http://127.0.0.1:3001";
+    store
+        .check_with_probe("gallery", 1000, &probes, Some(proxy))
+        .await
+        .unwrap();
+
+    let settings = Settings::default();
+    let mut attempts = 0;
+    for now in [1001, 6001, 11_001] {
+        let report = scheduler
+            .tick(now, &settings, NetworkState::Unmetered)
+            .await
+            .unwrap();
+        assert_eq!(report.checked, 0);
+        assert_eq!(report.accepted, 0);
+        attempts += report
+            .failures
+            .iter()
+            .filter(|failure| failure.key == "gallery_no_photos")
+            .count();
+    }
+    assert_eq!(attempts, 1);
+    assert_eq!(store.get("gallery").unwrap().page.pending.len(), 2);
+    assert!(queue.items().is_empty());
+
+    let settings = settings
+        .updated(&serde_json::json!({"win_proxy":proxy}))
+        .unwrap();
+    let report = scheduler
+        .tick(86_401_000, &settings, NetworkState::Unmetered)
+        .await
+        .unwrap();
+    assert_eq!(report.checked, 1);
+    assert_eq!(report.accepted, 2);
+    assert!(report.failures.is_empty());
+    assert!(store.get("gallery").unwrap().page.pending.is_empty());
+    queue.shutdown().await;
+}
+
+#[tokio::test]
+async fn automatic_mixed_delivery_admits_videos_and_identified_photos_once() {
+    let root = common::directory("follow-scheduler-mixed");
+    let (store, _, queue, _) = fixture(&root);
+    let fake = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let engine = root.join("yt-dlp.exe");
+    std::fs::copy(fake, &engine).unwrap();
+    std::fs::copy(fake, root.join("gallery-dl.exe")).unwrap();
+    let probes = ProbeService::open(engine, root.join("gallery-probe-work")).unwrap();
+    let mut mixed = page(
+        "mixed",
+        "https://fixture.invalid/photo-post-mixed-automatic",
+        0,
+        true,
+    );
+    mixed.engine = FollowEngine::Mixed;
+    store.add(mixed, &[]).unwrap();
+    let settings = Settings::default()
+        .updated(&serde_json::json!({"win_proxy":"http://127.0.0.1:3001"}))
+        .unwrap();
+    let scheduler = FollowScheduler::new(store.clone(), probes, queue.clone());
+    let first = scheduler
+        .tick(86_400_000, &settings, NetworkState::Unmetered)
+        .await
+        .unwrap();
+    assert_eq!(first.checked, 1);
+    assert_eq!(first.accepted, 3);
+    assert!(first.failures.is_empty());
+    let rows = queue.items();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(
+        rows.iter()
+            .filter(|row| row.quality.kind == qdlp_core::media::Kind::Photo)
+            .count(),
+        2
+    );
+    assert!(
+        rows.iter()
+            .all(|row| row.follow_id.as_deref() == Some("mixed"))
+    );
+    assert!(store.get("mixed").unwrap().page.pending.is_empty());
+
+    let again = scheduler
+        .tick(172_800_000, &settings, NetworkState::Unmetered)
+        .await
+        .unwrap();
+    assert_eq!(again.checked, 1);
+    assert_eq!(again.accepted, 0);
+    assert!(again.failures.is_empty());
+    assert_eq!(queue.items().len(), 3);
+    assert_eq!(store.get("mixed").unwrap().page.counter, 3);
+    queue.shutdown().await;
+}
+
+#[tokio::test]
+async fn automatic_photo_delivery_does_not_report_a_removed_photo_as_accepted() {
+    let root = common::directory("follow-scheduler-removed-photo");
+    let (store, _, queue, _) = fixture(&root);
+    let fake = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let engine = root.join("yt-dlp.exe");
+    std::fs::copy(fake, &engine).unwrap();
+    std::fs::copy(fake, root.join("gallery-dl.exe")).unwrap();
+    let probes = ProbeService::open(engine, root.join("gallery-probe-work")).unwrap();
+    let mut gallery = page(
+        "gallery",
+        "https://fixture.invalid/photo-post-refresh",
+        0,
+        true,
+    );
+    gallery.engine = FollowEngine::Gallery;
+    store.add(gallery, &[]).unwrap();
+    store
+        .check_with_probe("gallery", 1000, &probes, Some("http://127.0.0.1:3001"))
+        .await
+        .unwrap();
+    let scheduler = FollowScheduler::new(store.clone(), probes, queue.clone());
+    let report = scheduler
+        .tick(1001, &Settings::default(), NetworkState::Unmetered)
+        .await
+        .unwrap();
+    assert_eq!(report.checked, 0);
+    assert!(report.failures.is_empty());
+    assert_eq!(queue.items().len(), 2);
+    assert_eq!(report.accepted, 1);
+    assert!(store.get("gallery").unwrap().page.pending.is_empty());
+    queue.shutdown().await;
+}
+
+#[tokio::test]
 async fn a_background_controller_wakes_when_a_subscription_is_added_and_stops_on_request() {
     use std::time::Duration;
     use tokio::sync::watch;

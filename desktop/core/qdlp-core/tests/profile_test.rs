@@ -68,7 +68,7 @@ fn complete_android_typed_snapshot_keeps_every_applicable_field_and_declared_typ
         values.keys().collect::<Vec<_>>(),
         declared.as_object().unwrap().keys().collect::<Vec<_>>()
     );
-    assert_eq!(values.len(), 48);
+    assert_eq!(values.len(), 49);
     let encoded = Profile::encode(values, vec![], vec![]).unwrap();
     let restored = Profile::check(&encoded).unwrap();
     assert_eq!(&restored.settings, values);
@@ -295,6 +295,7 @@ fn every_portable_key_has_a_section_and_machine_keys_have_none() {
     assert_eq!(group_of("win_proxy"), Some(Group::Sites));
     assert_eq!(group_of("win_speed_kib"), Some(Group::Queue));
     assert_eq!(group_of("win_tray"), Some(Group::Appearance));
+    assert_eq!(group_of("win_close_action"), Some(Group::Appearance));
     assert_eq!(group_of("win_taskbar_progress"), Some(Group::Appearance));
     assert_eq!(group_of("win_keep_awake"), Some(Group::Queue));
 }

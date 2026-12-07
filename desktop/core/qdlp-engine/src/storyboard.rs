@@ -1,5 +1,5 @@
 //! The inspected link owns the frame sources. The window supplies only cut times.
-use crate::gallery::{PhotoAsset, fetch_photo_limited};
+use crate::gallery::{PhotoAsset, fetch_image_bytes_limited, matching_image};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use qdlp_core::{
     input::web_url,
@@ -105,18 +105,10 @@ impl TrimStoryboard {
         if url.scheme() != "https" {
             return Err(unavailable());
         }
-        let extension = match Path::new(url.path())
-            .extension()
-            .and_then(|part| part.to_str())
-        {
-            Some("png") => "png",
-            Some("webp") => "webp",
-            _ => "jpg",
-        };
         let name = format!("sheet-{index}");
-        let asset = PhotoAsset::new(&self.address, &fragment.url, &name, extension)
-            .ok_or_else(unavailable)?;
-        let data = fetch_photo_limited(
+        let asset =
+            PhotoAsset::new(&self.address, &fragment.url, &name, "jpg").ok_or_else(unavailable)?;
+        let data = fetch_image_bytes_limited(
             &self.address,
             &asset,
             self.proxy.as_deref(),
@@ -125,13 +117,7 @@ impl TrimStoryboard {
         )
         .await
         .map_err(|_| unavailable())?;
-        let path = directory.join(asset.filename);
-        OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)?
-            .write_all(&data)?;
-        Ok(path)
+        save_sheet(directory, &asset.filename, &data)
     }
 
     pub(crate) async fn render(
@@ -189,6 +175,21 @@ impl TrimStoryboard {
     }
 }
 
+fn save_sheet(directory: &Path, advertised_name: &str, data: &[u8]) -> io::Result<PathBuf> {
+    // A storyboard CDN can serve WebP at a URL ending in .jpg.
+    let extension = ["png", "webp", "jpg"]
+        .into_iter()
+        .find(|extension| matching_image(extension, data))
+        .ok_or_else(unavailable)?;
+    let path = directory.join(advertised_name).with_extension(extension);
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)?
+        .write_all(data)?;
+    Ok(path)
+}
+
 async fn crop_frame(
     ffmpeg: &Path,
     work: &Path,
@@ -240,6 +241,19 @@ async fn crop_frame(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn trim_sheet_uses_the_actual_image_format_and_rejects_non_images() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-data");
+        let directory = crate::storage::temporary(&root, "trim-sheet-type");
+        std::fs::create_dir_all(&directory).unwrap();
+        let webp = b"RIFF\x22\x00\x00\x00WEBPVP8 ";
+        let sheet = save_sheet(&directory, "sheet-0.jpg", webp).unwrap();
+        assert_eq!(sheet.extension().unwrap(), "webp");
+        assert_eq!(std::fs::read(&sheet).unwrap(), webp);
+        assert!(save_sheet(&directory, "sheet-1.jpg", b"<html>not an image</html>").is_err());
+        assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1);
+    }
 
     #[test]
     fn trim_preview_resolves_the_selected_times_from_the_inspected_video() {

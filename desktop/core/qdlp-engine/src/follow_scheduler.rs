@@ -1,7 +1,11 @@
 //! One controller for followed-page work, separate from UI and platform monitoring.
 use crate::{following::FollowStore, probe::ProbeService, queue::Queue};
 use qdlp_core::{connectivity::NetworkState, settings::Settings};
-use std::{io, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    io,
+    sync::{Arc, Mutex},
+};
 #[derive(Debug)]
 pub struct FollowFailure {
     pub page_id: String,
@@ -20,6 +24,7 @@ pub struct FollowScheduler {
     queue: Queue,
     checking: qdlp_core::gate::Gate,
     reports: tokio::sync::watch::Sender<Arc<TickReport>>,
+    blocked_deliveries: Mutex<BTreeMap<String, i64>>,
 }
 impl FollowScheduler {
     pub fn new(store: Arc<FollowStore>, probes: ProbeService, queue: Queue) -> Self {
@@ -29,6 +34,7 @@ impl FollowScheduler {
             queue,
             checking: qdlp_core::gate::Gate::new(1),
             reports: tokio::sync::watch::channel(Arc::new(TickReport::default())).0,
+            blocked_deliveries: Mutex::default(),
         }
     }
     pub fn subscribe_reports(&self) -> tokio::sync::watch::Receiver<Arc<TickReport>> {
@@ -55,6 +61,17 @@ impl FollowScheduler {
             return Ok(report);
         }
         let mut pages = self.store.snapshot()?;
+        {
+            let automatic: BTreeMap<_, _> = pages
+                .iter()
+                .filter(|page| page.page.auto && !page.page.pending.is_empty())
+                .map(|page| (page.page.id.as_str(), page.page.last_check))
+                .collect();
+            self.blocked_deliveries
+                .lock()
+                .map_err(|_| io::Error::other("follow_lock_failed"))?
+                .retain(|id, checked| automatic.get(id.as_str()) == Some(checked));
+        }
         pages.sort_by_key(|p| p.page.last_check);
         let proxy = settings.proxy();
         for page in pages {
@@ -90,9 +107,29 @@ impl FollowScheduler {
                 Err(error) => return Err(error),
             };
             if current.page.auto && !current.page.pending.is_empty() {
-                match self.store.deliver_pending(id, &self.queue, settings) {
+                if self.delivery_waits_for_check(id, current.page.last_check)? {
+                    continue;
+                }
+                let selection = match self.store.automatic_urls(id) {
+                    Ok(selection) if selection.is_empty() => continue,
+                    Ok(selection) => selection,
+                    Err(error) if missing_page(&error) => continue,
+                    Err(error) => return Err(error),
+                };
+                match self
+                    .store
+                    .deliver_with_probe(
+                        id,
+                        Some(&selection),
+                        &self.queue,
+                        settings,
+                        false,
+                        &self.probes,
+                    )
+                    .await
+                {
                     Ok(delivery) => {
-                        report.accepted += delivery.ids.len();
+                        report.accepted += delivery.accepted_count;
                         if delivery.acknowledgment_pending {
                             report.failures.push(FollowFailure {
                                 page_id: id.clone(),
@@ -105,16 +142,43 @@ impl FollowScheduler {
                                 key,
                             });
                         }
+                        if let Some(key) = delivery.deferred_photo_warning {
+                            self.defer_delivery(id, current.page.last_check)?;
+                            report.failures.push(FollowFailure {
+                                page_id: id.clone(),
+                                key,
+                            });
+                        }
                     }
                     Err(error) if missing_page(&error) => {}
-                    Err(error) => report.failures.push(FollowFailure {
-                        page_id: id.clone(),
-                        key: crate::following::probe_failure_key(&error),
-                    }),
+                    Err(error) => {
+                        self.defer_delivery(id, current.page.last_check)?;
+                        report.failures.push(FollowFailure {
+                            page_id: id.clone(),
+                            key: crate::following::probe_failure_key(&error),
+                        });
+                    }
                 }
             }
         }
         Ok(report)
+    }
+
+    fn delivery_waits_for_check(&self, id: &str, last_check: i64) -> io::Result<bool> {
+        Ok(self
+            .blocked_deliveries
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?
+            .get(id)
+            == Some(&last_check))
+    }
+
+    fn defer_delivery(&self, id: &str, last_check: i64) -> io::Result<()> {
+        self.blocked_deliveries
+            .lock()
+            .map_err(|_| io::Error::other("follow_lock_failed"))?
+            .insert(id.to_owned(), last_check);
+        Ok(())
     }
 }
 
@@ -173,7 +237,14 @@ impl FollowScheduler {
         let pages = self.store.snapshot()?;
         let mut delay = None;
         for page in pages.into_iter().filter(|page| !page.needs_baseline) {
-            if page.page.auto && !page.page.pending.is_empty() {
+            if page.page.auto
+                && !page.page.pending.is_empty()
+                && !self.delivery_waits_for_check(&page.page.id, page.page.last_check)?
+                && self
+                    .store
+                    .automatic_urls(&page.page.id)
+                    .is_ok_and(|urls| !urls.is_empty())
+            {
                 delay = Some(5_000);
                 break;
             }

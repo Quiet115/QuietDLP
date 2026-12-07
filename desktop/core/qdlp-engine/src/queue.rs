@@ -17,7 +17,7 @@ use qdlp_core::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fs, io,
     path::{Path, PathBuf},
     sync::{
@@ -135,11 +135,37 @@ impl LocalGrant {
     }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct FollowPhotoReceipt {
+    pub source: String,
+    pub identity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address_mark: Option<String>,
+}
+
+impl FollowPhotoReceipt {
+    fn valid(&self) -> bool {
+        self.source.len() <= 8192
+            && web_url(&self.source).as_deref() == Some(self.source.as_str())
+            && crate::gallery::valid_gallery_identity(&self.identity)
+            && self
+                .address_mark
+                .as_deref()
+                .is_none_or(crate::following::valid_photo_mark)
+    }
+}
+
+/// A row is keyed by photo identity when known, otherwise by address. The optional mark
+/// lets older pending rows without an identity match a photo receipt during recovery.
+pub type FollowNewEntries = BTreeMap<String, Option<String>>;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Download {
     #[serde(default)]
     pub fresh: bool,
     #[serde(default)]
     pub follow_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    follow_photo: Option<FollowPhotoReceipt>,
     #[serde(default)]
     pub history_hidden: bool,
     pub id: String,
@@ -188,6 +214,45 @@ struct PhoneQueueOrigin<'a> {
 }
 
 impl Download {
+    fn follow_key(&self) -> &str {
+        self.follow_photo
+            .as_ref()
+            .map_or(&self.url, |photo| photo.identity.as_str())
+    }
+
+    fn source_url(&self) -> &str {
+        self.follow_photo
+            .as_ref()
+            .map_or(&self.url, |photo| photo.source.as_str())
+    }
+
+    fn follow_address_mark(&self) -> Option<&str> {
+        self.follow_photo.as_ref()?.address_mark.as_deref()
+    }
+
+    fn same_follow_address(&self, other: &Self) -> bool {
+        use crate::following::photo_mark;
+        if self.follow_photo.is_some() && other.follow_photo.is_some() {
+            return false;
+        }
+        match (self.follow_address_mark(), other.follow_address_mark()) {
+            (Some(_), Some(_)) => false,
+            (Some(mark), None) => mark == photo_mark(&other.url),
+            (None, Some(mark)) => mark == photo_mark(&self.url),
+            (None, None) => self.url == other.url,
+        }
+    }
+
+    fn is_missing_follow_photo(&self) -> bool {
+        self.state == State::Failed
+            && self.follow_photo.is_some()
+            && matches!(self.job, Job::Photo { asset: None })
+    }
+
+    fn is_fresh(&self) -> bool {
+        self.fresh && !self.is_missing_follow_photo()
+    }
+
     #[cfg(windows)]
     fn is_original_audio(&self) -> bool {
         matches!(self.job, Job::Download)
@@ -229,7 +294,7 @@ impl Download {
         let address = if self.job.is_local() {
             "quietdlp-convert:"
         } else {
-            &self.url
+            self.source_url()
         };
         let source_id = match &self.job {
             Job::Imported { source_id } => source_id,
@@ -258,7 +323,7 @@ impl Download {
             record.details.group_index = i32::try_from(group.index).unwrap_or_default();
         }
         record.details.follow_id = self.follow_id.clone();
-        record.details.fresh = self.fresh;
+        record.details.fresh = self.is_fresh();
         Some(record)
     }
 
@@ -335,6 +400,8 @@ pub struct GroupEntry {
 pub struct GroupAccepted {
     pub ids: Vec<String>,
     pub warning: Option<&'static str>,
+    #[serde(skip)]
+    pub(crate) missing_follow_photos: Vec<usize>,
 }
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -444,7 +511,7 @@ impl From<&Download> for DownloadUi {
             .unwrap_or_default();
         Self {
             id: row.id.clone(),
-            url: row.url.clone(),
+            url: row.source_url().to_owned(),
             title: row.title.clone(),
             quality: row.quality.clone(),
             trim: row.trim,
@@ -459,7 +526,7 @@ impl From<&Download> for DownloadUi {
             progress: row.progress,
             message: row.message.clone(),
             subtitles_missing: row.subtitles_missing,
-            fresh: row.fresh,
+            fresh: row.is_fresh(),
             follow_id: row.follow_id.clone(),
             history_hidden: row.history_hidden,
             output: row
@@ -597,6 +664,7 @@ impl Queue {
                 chapters: None,
                 fresh: false,
                 follow_id: None,
+                follow_photo: None,
                 history_hidden: false,
                 recycled_output: None,
                 trim: record.details.trim,
@@ -714,16 +782,36 @@ impl Queue {
             }
             if let Some(page_id) = item.follow_id.as_deref()
                 && (!match &item.job {
-                    Job::Download => true,
-                    Job::Photo { asset: Some(photo) } => photo.address == item.url,
+                    Job::Download => item.follow_photo.is_none(),
+                    Job::Photo { asset } => {
+                        item.quality.kind == Kind::Photo
+                            && match (&item.follow_photo, asset) {
+                                (Some(receipt), Some(photo)) => {
+                                    receipt.valid() && photo.is_allowed_from(&receipt.source)
+                                }
+                                (Some(receipt), None) => {
+                                    receipt.valid()
+                                        && (item.state == State::Done
+                                            || (item.state == State::Failed
+                                                && item.message.as_deref()
+                                                    == Some("follow_photo_missing")))
+                                }
+                                (None, Some(photo)) => photo.address == item.url,
+                                (None, None) => item.state == State::Done,
+                            }
+                    }
                     _ => false,
                 } || item
                     .group
                     .as_ref()
                     .is_none_or(|group| group.id != format!("follow-{page_id}"))
                     || web_url(&item.url).as_deref() != Some(item.url.as_str())
-                    || !follow_receipts.insert((page_id.to_owned(), item.url.clone())))
+                    || (item.follow_address_mark().is_some() && item.url != item.source_url())
+                    || !follow_receipts.insert((page_id.to_owned(), item.follow_key().to_owned())))
             {
+                return Err(io::Error::other("invalid_follow_receipt"));
+            }
+            if item.follow_id.is_none() && item.follow_photo.is_some() {
                 return Err(io::Error::other("invalid_follow_receipt"));
             }
             let work = canonical_stage.join(&item.id);
@@ -1274,22 +1362,25 @@ impl Queue {
         Err(io::ErrorKind::Unsupported.into())
     }
 
-    pub fn follow_new_entries(
-        &self,
-    ) -> io::Result<std::collections::BTreeMap<String, std::collections::BTreeSet<String>>> {
+    pub fn follow_new_entries(&self) -> io::Result<BTreeMap<String, FollowNewEntries>> {
         let items = self
             .0
             .items
             .lock()
             .map_err(|_| io::Error::other("queue unavailable"))?;
-        let mut entries =
-            std::collections::BTreeMap::<String, std::collections::BTreeSet<String>>::new();
-        for item in items.iter().filter(|item| item.fresh) {
+        let mut entries = BTreeMap::<String, FollowNewEntries>::new();
+        for item in items.iter().filter(|item| item.is_fresh()) {
             if let Some(id) = &item.follow_id {
+                let mark = item.follow_photo.as_ref().map(|receipt| {
+                    receipt
+                        .address_mark
+                        .clone()
+                        .unwrap_or_else(|| crate::following::photo_mark(&item.url))
+                });
                 entries
                     .entry(id.clone())
                     .or_default()
-                    .insert(item.url.clone());
+                    .insert(item.follow_key().to_owned(), mark);
             }
         }
         Ok(entries)
@@ -1316,7 +1407,7 @@ impl Queue {
         let mut next = current.clone();
         let mut changed = Vec::new();
         for item in &mut next {
-            if item.fresh
+            if item.is_fresh()
                 && item.follow_id.is_some()
                 && id.is_none_or(|id| item.follow_id.as_deref() == Some(id))
             {
@@ -1695,6 +1786,7 @@ impl Queue {
                     history_hidden: false,
                     recycled_output: None,
                     follow_id: None,
+                    follow_photo: None,
                     id: id.clone(),
                     title: url.clone(),
                     url,
@@ -1746,6 +1838,7 @@ impl Queue {
                 .collect(),
             title,
             None,
+            &BTreeMap::new(),
         )
     }
     /// Durable receipt per subscription and canonical source URL. Replays return the
@@ -1766,6 +1859,7 @@ impl Queue {
                 .collect(),
             title,
             Some(page_id),
+            &BTreeMap::new(),
         )
     }
     /// Followed pages that mix videos and photos: each entry says how it is fetched.
@@ -1774,11 +1868,12 @@ impl Queue {
         page_id: &str,
         entries: Vec<(GroupEntry, Job)>,
         title: String,
+        photo_receipts: &BTreeMap<String, FollowPhotoReceipt>,
     ) -> io::Result<GroupAccepted> {
         if !qdlp_core::follow::safe_id(page_id) {
             return Err(io::Error::other("invalid_follow_identity"));
         }
-        self.enqueue_group_inner(entries, title, Some(page_id))
+        self.enqueue_group_inner(entries, title, Some(page_id), photo_receipts)
     }
     pub fn enqueue_gallery(
         &self,
@@ -1852,13 +1947,19 @@ impl Queue {
                 Job::Download,
             ));
         }
-        self.enqueue_group_inner(entries, title.chars().take(200).collect(), None)
+        self.enqueue_group_inner(
+            entries,
+            title.chars().take(200).collect(),
+            None,
+            &BTreeMap::new(),
+        )
     }
     fn enqueue_group_inner(
         &self,
         entries: Vec<(GroupEntry, Job)>,
         title: String,
         follow_id: Option<&str>,
+        photo_receipts: &BTreeMap<String, FollowPhotoReceipt>,
     ) -> io::Result<GroupAccepted> {
         if entries.is_empty()
             || entries.len() > MAX_GROUP_ENTRIES
@@ -1885,7 +1986,25 @@ impl Queue {
                 return Err(io::Error::other("invalid_group"));
             }
             let url = web_url(&entry.url).ok_or_else(|| io::Error::other("invalid_url"))?;
-            let identity = if let Job::Photo { asset } = &job {
+            let follow_photo = photo_receipts.get(&url).cloned();
+            let missing_photo =
+                matches!(&job, Job::Photo { asset: None }) && follow_photo.is_some();
+            let description_url = follow_photo
+                .as_ref()
+                .filter(|receipt| receipt.address_mark.is_some())
+                .map_or(url.as_str(), |receipt| receipt.source.as_str())
+                .to_owned();
+            let identity = if let Some(receipt) = &follow_photo {
+                if !receipt.valid() || !matches!(&job, Job::Photo { .. }) {
+                    return Err(io::Error::other("invalid_follow_receipt"));
+                }
+                if let Job::Photo { asset: Some(photo) } = &job
+                    && !photo.is_allowed_from(&receipt.source)
+                {
+                    return Err(io::Error::other("invalid_gallery_photo"));
+                }
+                receipt.identity.clone()
+            } else if let Job::Photo { asset } = &job {
                 let photo = asset
                     .as_ref()
                     .filter(|photo| photo.is_allowed_from(&url))
@@ -1910,14 +2029,15 @@ impl Queue {
             };
             let id = format!("{now:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
             added.push(Download {
-                fresh: follow_id.is_some(),
+                fresh: follow_id.is_some() && !missing_photo,
                 history_hidden: false,
                 recycled_output: None,
                 follow_id: follow_id.map(str::to_owned),
+                follow_photo,
                 id,
-                url: url.clone(),
+                url: description_url.clone(),
                 title: if entry.title.trim().is_empty() {
-                    url
+                    description_url
                 } else {
                     entry.title.trim().into()
                 },
@@ -1930,9 +2050,13 @@ impl Queue {
                     index: index as u32,
                 }),
                 job,
-                state: State::Queued,
+                state: if missing_photo {
+                    State::Failed
+                } else {
+                    State::Queued
+                },
                 progress: 0.0,
-                message: None,
+                message: missing_photo.then(|| "follow_photo_missing".to_owned()),
                 subtitles_missing: false,
                 output: None,
                 chapters: None,
@@ -1943,6 +2067,7 @@ impl Queue {
             });
         }
         let mut ids = Vec::with_capacity(added.len());
+        let mut missing_follow_photos = Vec::new();
         let mut start_ids = Vec::new();
         {
             let mut items = self
@@ -1959,7 +2084,9 @@ impl Queue {
             for mut item in added {
                 if let Some(page_id) = follow_id {
                     let mut receipts = items.iter().filter(|old| {
-                        old.follow_id.as_deref() == Some(page_id) && old.url == item.url
+                        old.follow_id.as_deref() == Some(page_id)
+                            && (old.follow_key() == item.follow_key()
+                                || old.same_follow_address(&item))
                     });
                     if let Some(receipt) = receipts.next() {
                         if receipts.next().is_some()
@@ -1967,6 +2094,9 @@ impl Queue {
                                 != std::mem::discriminant(&item.job)
                         {
                             return Err(io::Error::other("invalid_follow_receipt"));
+                        }
+                        if receipt.is_missing_follow_photo() {
+                            missing_follow_photos.push(ids.len());
                         }
                         ids.push(receipt.id.clone());
                         continue;
@@ -1977,6 +2107,9 @@ impl Queue {
                     item.group.as_mut().expect("prepared group").index = index;
                     last_index = Some(index);
                 }
+                if item.is_missing_follow_photo() {
+                    missing_follow_photos.push(ids.len());
+                }
                 ids.push(item.id.clone());
                 fresh.push(item);
             }
@@ -1986,8 +2119,14 @@ impl Queue {
                 {
                     return Err(io::Error::other("engine_missing"));
                 }
-                self.check_space()?;
-                start_ids = fresh.iter().map(|item| item.id.clone()).collect();
+                start_ids = fresh
+                    .iter()
+                    .filter(|item| item.state == State::Queued)
+                    .map(|item| item.id.clone())
+                    .collect();
+                if !start_ids.is_empty() {
+                    self.check_space()?;
+                }
                 let mut next = fresh.clone();
                 next.extend(items.iter().cloned());
                 self.0.store.save(&next)?;
@@ -2005,7 +2144,11 @@ impl Queue {
                 self.report_failure(id, &error);
             }
         }
-        Ok(GroupAccepted { ids, warning })
+        Ok(GroupAccepted {
+            ids,
+            warning,
+            missing_follow_photos,
+        })
     }
     pub fn enqueue_conversion(
         &self,
@@ -2071,6 +2214,7 @@ impl Queue {
             history_hidden: false,
             recycled_output: None,
             follow_id: None,
+            follow_photo: None,
             id: id.clone(),
             url: source.into(),
             title: selected.title(),
@@ -2204,7 +2348,7 @@ impl Queue {
                     .into_iter()
                     .find(|item| item.id == id)
                     .ok_or_else(|| io::Error::other("download not found"))?;
-                if matches!(item.job, Job::Imported { .. }) {
+                if matches!(item.job, Job::Imported { .. } | Job::Photo { asset: None }) {
                     return Err(io::Error::other("not_resumable"));
                 }
                 if !matches!(item.state, State::Paused | State::Canceled | State::Failed) {
@@ -2529,7 +2673,7 @@ impl Queue {
             true,
         )?;
         let transfer =
-            crate::gallery::fetch_photo(&item.url, asset, item.processing.proxy.as_deref());
+            crate::gallery::fetch_photo(item.source_url(), asset, item.processing.proxy.as_deref());
         tokio::pin!(transfer);
         let bytes = loop {
             tokio::select! {
@@ -3297,7 +3441,7 @@ impl Queue {
             .into_iter()
             .find(|item| item.id == id)
             .ok_or_else(|| io::Error::other("download not found"))?;
-        if matches!(item.job, Job::Imported { .. }) {
+        if matches!(item.job, Job::Imported { .. } | Job::Photo { asset: None }) {
             return Err(io::Error::other("not_running"));
         }
         if matches!(
@@ -3377,7 +3521,10 @@ impl Queue {
             }
             members
                 .filter(|item| {
-                    if item.pending_publication.is_some() || item.job.is_local() {
+                    if item.pending_publication.is_some()
+                        || item.job.is_local()
+                        || matches!(item.job, Job::Photo { asset: None })
+                    {
                         return false;
                     }
                     let active = matches!(
@@ -3661,6 +3808,7 @@ mod tests {
             history_hidden: false,
             recycled_output: None,
             follow_id: None,
+            follow_photo: None,
             id: "test-id".into(),
             url: "https://example.test/a".into(),
             title: "T".into(),
@@ -4373,6 +4521,150 @@ mod tests {
             assert!(queue.0.running.lock().unwrap().is_empty());
         }
     }
+    #[tokio::test]
+    async fn unknown_output_space_preserves_a_follow_entry_until_it_can_be_admitted() {
+        use crate::following::FollowStore;
+        use qdlp_core::{
+            connectivity::NetworkState,
+            follow::{FollowEngine, FollowedPage},
+            gate::Space,
+            selection::PlaylistEntry,
+            settings::Settings,
+        };
+
+        let (mut queue, root) = fixture();
+        fs::write(&queue.0.engine, b"not executed").unwrap();
+        let missing = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let space_unknown = missing.clone();
+        let destination = queue.0.destination.clone();
+        Arc::get_mut(&mut queue.0).unwrap().space = Arc::new(move |path| {
+            if space_unknown.load(Ordering::Relaxed) && path == destination {
+                Space::Unknown
+            } else {
+                Space::Enough
+            }
+        });
+        queue.configure_network(true, NetworkState::Offline);
+
+        let path = root.join("following");
+        let store = FollowStore::open(&path).unwrap();
+        let page = FollowedPage {
+            id: "synthetic-subscription".into(),
+            url: "https://example.test/gallery".into(),
+            title: "Synthetic gallery".into(),
+            thumbnail: None,
+            engine: FollowEngine::Gallery,
+            quality: Quality::default(),
+            auto: false,
+            days: 1.0,
+            last_check: 0,
+            last_error: None,
+            counter: 0,
+            pending: vec![],
+        };
+        let id = page.id.clone();
+        store.add(page, &[]).unwrap();
+        let address = "https://example.test/new-photo.gif";
+        let checked = store
+            .discover(
+                &id,
+                &[PlaylistEntry {
+                    url: address.into(),
+                    title: "new-photo.gif".into(),
+                    thumbnail: Some(address.into()),
+                }],
+                1000,
+            )
+            .unwrap();
+        assert_eq!(checked.page.pending.len(), 1);
+        let settings = Settings::default();
+        let error = store.deliver_pending(&id, &queue, &settings).unwrap_err();
+        assert_eq!(error.to_string(), "space_unknown");
+        assert_eq!(queue.snapshot().sequence, 0);
+        assert!(queue.items().is_empty());
+        drop(store);
+
+        let reopened = FollowStore::open(&path).unwrap();
+        assert_eq!(reopened.get(&id).unwrap(), checked);
+        missing.store(false, Ordering::Relaxed);
+        let accepted = reopened.deliver_pending(&id, &queue, &settings).unwrap();
+        assert_eq!(accepted.accepted_count, 1);
+        assert_eq!(accepted.pending_remaining, 0);
+        assert_eq!(queue.items().len(), 1);
+        queue.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_published_follow_photo_keeps_its_new_marker_and_receipt_after_reopening() {
+        let (queue, root) = fixture();
+        queue.configure_network(true, qdlp_core::connectivity::NetworkState::Offline);
+        let page = "https://example.test/gallery";
+        let earlier_address = "https://example.test/earlier.gif";
+        let renewed_address = "https://example.test/renewed.gif";
+        let photo = PhotoAsset::new(page, renewed_address, "photo", "gif").unwrap();
+        let entry = || {
+            (
+                GroupEntry {
+                    url: earlier_address.into(),
+                    title: photo.filename.clone(),
+                    quality: Quality {
+                        kind: Kind::Photo,
+                        ..Quality::default()
+                    },
+                    processing: Default::default(),
+                },
+                Job::Photo {
+                    asset: Some(photo.clone()),
+                },
+            )
+        };
+        let receipts = BTreeMap::from([(
+            earlier_address.into(),
+            FollowPhotoReceipt {
+                source: page.into(),
+                identity: "gallery:fixture:1111111111111111111111111111111111111111".into(),
+                address_mark: Some(crate::following::photo_mark(earlier_address)),
+            },
+        )]);
+        let existing = root.join("output").join(&photo.filename);
+        fs::write(&existing, b"existing fixture").unwrap();
+        let accepted = queue
+            .enqueue_group_inner(vec![entry()], "Gallery".into(), Some("page-1"), &receipts)
+            .unwrap();
+        assert_eq!(queue.follow_new_entries().unwrap()["page-1"].len(), 1);
+        queue.shutdown_checked().await.unwrap();
+        queue
+            .publish_photo(&accepted.ids[0], &photo.filename, b"GIF89aabcdef")
+            .unwrap();
+        drop(queue);
+
+        let reopened = Queue::open(
+            root.join("data"),
+            root.join("output"),
+            root.join("never-executed.exe"),
+            1,
+        )
+        .unwrap();
+        let row = reopened.items().remove(0);
+        assert_eq!(row.state, State::Done);
+        assert!(matches!(row.job, Job::Photo { asset: None }));
+        let output = row.output.unwrap().path;
+        assert_eq!(output.file_name().unwrap(), "photo (2).gif");
+        assert_eq!(fs::read(output).unwrap(), b"GIF89aabcdef");
+        assert_eq!(fs::read(existing).unwrap(), b"existing fixture");
+        assert_eq!(reopened.follow_new_entries().unwrap()["page-1"].len(), 1);
+
+        let replay = reopened
+            .enqueue_group_inner(vec![entry()], "Gallery".into(), Some("page-1"), &receipts)
+            .unwrap();
+        assert_eq!(replay.ids, accepted.ids);
+        assert!(replay.missing_follow_photos.is_empty());
+        assert_eq!(reopened.items().len(), 1);
+        assert_eq!(reopened.mark_follow_seen("page-1").unwrap(), 1);
+        assert!(reopened.follow_new_entries().unwrap().is_empty());
+        reopened.shutdown_checked().await.unwrap();
+    }
+
     #[tokio::test]
     async fn retry_recovers_a_published_file_before_starting_another_download() {
         let (queue, root) = fixture();

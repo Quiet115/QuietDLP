@@ -9,7 +9,12 @@ use qdlp_core::{
     selection::{PLAYLIST_PREVIEW_LIMIT, Playlist, playlist},
 };
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, io, path::Path, time::Duration};
+use std::{
+    collections::{BTreeMap, HashSet},
+    io,
+    path::Path,
+    time::Duration,
+};
 
 const GALLERY_PREVIEW_LIMIT: usize = crate::queue::MAX_GROUP_ENTRIES;
 
@@ -34,9 +39,11 @@ pub struct GalleryPreview {
 pub struct GallerySelection {
     pub(crate) address: String,
     pub(crate) photos: Vec<PhotoAsset>,
+    pub(crate) photo_identities: BTreeMap<String, String>,
     pub(crate) proxy: Option<String>,
     pub(crate) can_include_original_audio: bool,
-    limited: bool,
+    pub(crate) limited: bool,
+    pub(crate) discarded_rows: bool,
 }
 
 impl GallerySelection {
@@ -271,7 +278,7 @@ impl ProbeService {
             "--child-filter",
             "False",
             "--print",
-            "prepare:[{_url!j},{filename!j},{extension!j}]",
+            "prepare:[{_url!j},{filename!j},{extension!j},{category!j},{sha1!j}]",
             "--http-timeout",
             "10",
             "--retries",
@@ -327,9 +334,20 @@ fn parse_gallery_selection(
 ) -> io::Result<GallerySelection> {
     use serde_json::Value;
 
+    #[derive(Deserialize)]
+    struct GalleryRow(
+        Value,
+        Value,
+        Value,
+        #[serde(default)] Value,
+        #[serde(default)] Value,
+    );
+
     let mut limited = false;
+    let mut discarded_rows = false;
     let mut urls = HashSet::new();
     let mut photos = Vec::new();
+    let mut photo_identities = BTreeMap::new();
     for (index, line) in json
         .lines()
         .filter(|line| !line.trim().is_empty())
@@ -339,7 +357,7 @@ fn parse_gallery_selection(
             limited = true;
             break;
         }
-        let [url, name, extension]: [Value; 3] =
+        let GalleryRow(url, name, extension, category, sha1) =
             serde_json::from_str(line).map_err(|_| io::Error::other("probe_invalid_data"))?;
         let base = name
             .as_str()
@@ -351,7 +369,16 @@ fn parse_gallery_selection(
             .and_then(|(url, extension)| PhotoAsset::new(&address, url, base, extension))
             && urls.insert(photo.address.clone())
         {
+            if let Some(identity) = category
+                .as_str()
+                .zip(sha1.as_str())
+                .and_then(|(category, sha1)| crate::gallery::gallery_identity(category, sha1))
+            {
+                photo_identities.insert(photo.address.clone(), identity);
+            }
             photos.push(photo);
+        } else {
+            discarded_rows = true;
         }
     }
     if photos.is_empty() && !limited {
@@ -361,9 +388,11 @@ fn parse_gallery_selection(
     Ok(GallerySelection {
         address,
         photos,
+        photo_identities,
         proxy,
         can_include_original_audio,
         limited,
+        discarded_rows,
     })
 }
 /// The application chooses the work directory and binaries; web input cannot choose paths or options.

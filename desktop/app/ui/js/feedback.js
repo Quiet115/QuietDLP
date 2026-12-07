@@ -32,7 +32,7 @@ export function createFeedback({el,button,label,t,getLanguage,prepare,copy,open,
       finally{busy=false;if(active){requestRender();announce(error?t(error):notice?t(notice):'');}}
     };
     const copyValue=key=>actOnReport(reviewed=>copy(reviewed[key]),'copied','clipboardUnavailable');
-    const bug=button(t('prepareBug'),()=>build('bug'),{id:'feedback-prepare-bug',disabled:busy}),suggestion=button(t('prepareSuggestion'),()=>build('suggestion'),{id:'feedback-prepare-suggestion',disabled:busy});
+    const bug=button(t('feedbackBug'),()=>build('bug'),{id:'feedback-prepare-bug',disabled:busy}),suggestion=button(t('feedbackSuggestion'),()=>build('suggestion'),{id:'feedback-prepare-suggestion',disabled:busy});
     const section=el('section',{class:'feedback','aria-busy':String(busy)},[el('h2',{text:t('feedback')}),el('p',{text:t('feedbackReviewHelp')}),el('div',{class:'actions'},[bug,suggestion]),feedback]);
     view.controls.push(bug,suggestion);
     if(report){

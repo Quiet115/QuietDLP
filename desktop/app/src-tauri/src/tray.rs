@@ -20,11 +20,17 @@ const EXIT: &str = "quietdlp-tray-exit";
 #[derive(Debug, PartialEq, Eq)]
 pub enum CloseAction {
     Exit,
+    Minimize,
     Confirm,
     Hide,
 }
 
 pub fn close_action(settings: &Settings, active_work: bool, tray_available: bool) -> CloseAction {
+    match settings.values()["win_close_action"].as_str() {
+        Some("exit") => return CloseAction::Exit,
+        Some("minimize") => return CloseAction::Minimize,
+        _ => {}
+    }
     if settings.values()["win_tray"] != true || !active_work || !tray_available {
         return CloseAction::Exit;
     }
@@ -126,6 +132,9 @@ pub fn on_close(window: WebviewWindow, worker: Arc<Worker>) {
     );
     match choice {
         CloseAction::Exit => crate::following::request_exit(app, worker),
+        CloseAction::Minimize => {
+            let _ = window.minimize();
+        }
         CloseAction::Hide => {
             if window.hide().is_err() {
                 crate::following::request_exit(app, worker);
@@ -218,6 +227,25 @@ mod tests {
         assert_eq!(close_action(&accepted, true, false), CloseAction::Exit);
         assert_eq!(close_action(&opted_in, true, true), CloseAction::Confirm);
         assert_eq!(close_action(&accepted, true, true), CloseAction::Hide);
+    }
+
+    #[test]
+    fn explicit_exit_overrides_a_confirmed_tray() {
+        let settings = Settings::default()
+            .updated(&json!({
+                "win_tray": true, "win_tray_confirmed": true, "win_close_action": "exit"
+            }))
+            .unwrap();
+        assert_eq!(close_action(&settings, true, true), CloseAction::Exit);
+    }
+
+    #[test]
+    fn minimize_keeps_the_window_available_even_without_work_or_tray() {
+        let settings = Settings::default()
+            .updated(&json!({"win_close_action": "minimize"}))
+            .unwrap();
+        assert_eq!(close_action(&settings, false, false), CloseAction::Minimize);
+        assert_eq!(close_action(&settings, true, true), CloseAction::Minimize);
     }
 
     #[test]

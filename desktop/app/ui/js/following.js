@@ -124,6 +124,7 @@ export function createFollowing({el,button,label,select,t,getModes,getLanguage=(
         el('p',{class:'follow-new-count',role:'status',text:t('followNewCount').replace('{count}',page.new_count??page.pending_count+(page.new_downloads??0))}),
         el('p',{text:t('followPendingCount').replace('{count}',page.pending_count)}),
         ...(page.pending_local_links?[el('p',{text:t('follow_local_address_select')})]:[]),
+        ...(page.pending_manual_photos?[el('p',{text:t('followManualPhotos')})]:[]),
         el('p',{text:t('followUnseenDownloads').replace('{count}',page.new_downloads??0)}),
         el('p',{text:t('followAcceptedCount').replace('{count}',page.counter)}),
         el('p',{text:page.last_check?t('followLastCheck').replace('{time}',new Date(page.last_check).toLocaleString(getLanguage())):t('followNotChecked')}),

@@ -51,6 +51,17 @@ test('Windows allows the WebView to receive link drops in HTML', () => {
   assert.equal(config.app.windows.find(window => window.label === 'main').dragDropEnabled, false);
 });
 
+test('pasting a link outside a text field offers it to the queue without intercepting text edits', () => {
+  const url = 'https://example.invalid/video?start=15';
+  const clipboardData = text => ({types:['text/plain'], getData:type=>type==='text/plain'?text:''});
+  const paste = {target:{closest:()=>null},clipboardData:clipboardData(`  ${url}  `)};
+  assert.equal(model.pastedMediaLink(paste),url);
+  assert.equal(model.pastedMediaLink({...paste,defaultPrevented:true}),null);
+  assert.equal(model.pastedMediaLink({...paste,target:{closest:()=>({tagName:'TEXTAREA'})}}),null);
+  assert.equal(model.pastedMediaLink({...paste,clipboardData:clipboardData('ordinary text')}),null);
+  assert.equal(model.pastedMediaLink({...paste,clipboardData:clipboardData(`${url}\n${url}/another`)}),null);
+});
+
 test('remembered subtitle choices require opt-in and keep only languages in the current inspection',()=>{
   const info={media:{subtitles:[{code:'es-419',auto:true},{code:'fr',auto:false}]}};
   const saved={mode:'mkv',codes:['es-419','en'],include_auto:false};
@@ -275,6 +286,19 @@ test('each feature has a unique title and a brief description in both languages'
 });
 test('translated messages retain the same substitution fields',()=>{const fields=text=>[...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(match=>match[1]).sort();for(const key of Object.keys(languages.en))assert.deepEqual(fields(languages.en[key]),fields(languages.es[key]),key);});
 test('one registry has unique ids, valid tabs and translated labels',()=>{assert.equal(new Set(REGISTRY.map(x=>x.id)).size,REGISTRY.length);for(const x of REGISTRY){assert.ok(languages.en[x.title]);assert.ok(languages.es[x.page]);}});
+test('the donation action is searchable in About in both languages and modes',()=>{
+  assert.equal(languages.es.donation,'Invítame a un buñuelo');
+  assert.equal(languages.en.donation,'Buy me a kebab');
+  for(const advanced of [false,true]){
+    for(const query of ['buy me a kebab','invitame a un buñuelo','donacion']){
+      const [result]=searchSettings(query,advanced);
+      assert.equal(result?.id,'donation');
+      assert.equal(result?.page,'about');
+      assert.equal(result?.kind,'donation');
+    }
+  }
+  assert.ok(FEATURES.some(([title])=>title==='donation'));
+});
 test('horizontal settings tab navigation moves, wraps and leaves unrelated keys alone',()=>{
   const tabs=['downloads','network','appearance','about'];
   assert.equal(settingsTabDestination(tabs,'network','ArrowRight'),'appearance');
@@ -310,6 +334,12 @@ test('settings groups keep every visible setting exactly once in each mode',()=>
   }
 });
 test('real registry searches English, Spanish and accents',()=>{assert.ok(searchSettings('IDIOMA').some(x=>x.id==='language'));assert.ok(searchSettings('simultáneas').some(x=>x.id==='max_parallel'));assert.ok(searchSettings('theme').some(x=>x.id==='palette'));assert.equal(searchSettings('unfindable-fixture').length,0);});
+test('the update notification setting describes the startup notice in both languages',()=>{
+  const groups=settingsGroups(settingsRegistry(false),'updates');
+  const notice=[...groups.values()].flat().find(item=>item.id==='app_update_check');
+  assert.equal(languages.en[notice?.help],'Shows a notice at startup when a new version is available.');
+  assert.equal(languages.es[notice?.help],'Muestra un aviso al iniciar QuietDLP si hay una versión nueva.');
+});
 test('settings profile is discoverable by its visible title in English and Spanish',()=>{
   for(const advanced of [false,true]){
     for(const query of ['perfil','profile','EXPORTAR','export']){
@@ -340,6 +370,19 @@ test('taskbar progress is optional and searchable in both languages',()=>{
       assert.ok(strings[entry.title]);
       assert.ok(strings[entry.help]);
     }
+  }
+});
+test('the X action keeps the tray default and can be found in either mode',()=>{
+  assert.equal(defaults.win_close_action,'tray');
+  for(const advanced of [false,true]){
+    for(const query of ['when you click x','al pulsar la x','minimizar']){
+      const entry=searchSettings(query,advanced).find(item=>item.id==='win_close_action');
+      assert.equal(entry?.page,'appearance');
+      assert.equal(entry?.kind,'closeAction');
+    }
+  }
+  for(const strings of Object.values(languages)){
+    for(const key of ['windowCloseExit','windowCloseMinimize','windowCloseTray'])assert.ok(strings[key]);
   }
 });
 test('sleep prevention is enabled by default and searchable in both languages',()=>{
