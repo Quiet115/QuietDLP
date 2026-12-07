@@ -40,6 +40,8 @@ En una ventana de Windows, un control de ensayo entregó dos eventos DOM de WebV
 
 Pasaron 49 pruebas del modelo y 668 comprobaciones generales. Registros `spikes/evidence/m5-native-drop-dom-result-20261122.json`, `spikes/evidence/m5-drop-green-20261122.log` y `spikes/evidence/quietdlp-m5-drop-m8-proxy-env-20261122.log`.
 
+5 de diciembre. En la interfaz renderizada en Edge, soltar un enlace con una confirmación abierta cambiaba de pantalla. La corrección mantiene la confirmación, el foco y la pantalla. Al cerrar el diálogo se vuelve a admitir un enlace completo y la navegación regresa a Cola sin iniciar descargas. La prueba automática usó un evento de arrastre y la URL reservada de ensayo. Queda el arrastre entre aplicaciones en Windows. Registros `spikes/evidence/m5-drop-dialog-red-20261205.log` y `m5-drop-dialog-green-20261205.log`.
+
 ## Formulario, opciones y cola
 
 27 de noviembre. «Limpiar este enlace» se agrupó con el campo. «Leer detalles del contenido» y «Descargar» pasan juntos a otra línea cuando falta ancho. Las opciones tienen margen propio, un encabezado fijo al desplazarse y una línea fina que separa el área de trabajo. La cola ganó 62 px de alto en la vista de 1.120 × 720 con las opciones abiertas.

@@ -9,7 +9,7 @@ La versión 0.1.0 está en desarrollo. Con un paquete anterior se probaron la in
 Mantén al día Ajustes → Funciones cuando cambie una función visible. Cada entrada muestra un título y una descripción breve en inglés y español. [Estándar común de Ajustes](docs/M6-ESTANDAR-COMUN.md).
 
 - Oculta entradas terminadas del historial y vuelve a verlas con «Mostrar entradas ocultas». La app sigue avisando si intentas descargar de nuevo un archivo guardado.
-- SponsorBlock está desactivado por defecto. En Avanzado puedes quitar segmentos de vídeo o audio admitidos, o marcarlos como capítulos en vídeo. El motor consulta un servicio externo. Las pruebas usaron motores reales y una API local simulada.
+- SponsorBlock está desactivado por defecto. En Avanzado puedes quitar segmentos de vídeo o audio admitidos, o marcarlos como capítulos en vídeo. El motor consulta un servicio externo. La ventana verificó un capítulo de créditos de ese servicio. Los cortes se probaron con una fuente local.
 
 - Vídeo y audio, tres niveles en Simple y once presets de audio en Avanzado. Calidad predeterminada, última calidad opcional y reglas por dominio.
 - Cola e historial persistentes; detalles de cada trabajo con pausa, cancelación o reanudación según su estado. El historial permite buscar por título, grupo, host, tipo, formato o resolución.
@@ -21,7 +21,7 @@ Mantén al día Ajustes → Funciones cuando cambie una función visible. Cada e
 - Conversión de un archivo elegido mediante el selector de Windows, conservando el original. Tras cerrar la aplicación hace falta seleccionarlo otra vez para reanudar una conversión.
 - Preferencias, búsqueda de ajustes, seis paletas incluidas y un editor para crear o editar paletas propias. QuietDLP se abre en inglés la primera vez y permite cambiar a español.
 - Perfil portable en JSON de hasta 8 MB, con historial y páginas seguidas opcionales. Importa solo los ajustes o el perfil completo. Para aplicar el perfil completo, vuelve a abrir QuietDLP. El historial importado sirve de referencia. La primera revisión de cada página importada se inicia a mano.
-- Las páginas seguidas permiten revisar novedades y elegir cuáles descargar. La prueba con un canal público conservó sus 23 entradas al reabrir y volver a revisar la página.
+- Las páginas seguidas permiten buscar novedades de vídeo, de fotos o de ambos tipos. Cuando el motor identifica una foto de forma estable, QuietDLP busca su enlace vigente antes de descargarla. Si la foto ya no aparece en la página, Historial muestra el aviso. Las fotos sin identidad estable se descargan a petición.
 - La versión 0.1 permite revisar e importar un `cookies.txt` en un almacén cifrado con DPAPI de Windows. Las sesiones quedan en el almacén. El motor trabaja sin esas credenciales mientras no pueda limitar su uso al anfitrión exacto.
 - gallery-dl se incluye con una versión fija en 0.1. Las nuevas versiones llegarán con una actualización de QuietDLP, tras comprobar la firma del manifiesto y la suma del binario.
 - Espera de conexión y política de red medida, con reintentos de errores de conexión. Las conversiones locales pueden continuar durante esa espera.
@@ -45,7 +45,7 @@ Comentarios muestra el diagnóstico y el enlace antes de copiar. Sin acceso al p
 
 ## Pendientes relevantes
 
-Quedan el seguimiento de galerías y el audio remoto de una galería para presentaciones. También faltan las claves de sitios, la instalación de actualizaciones y la restauración de un perfil completo desde una instalación limpia. Queda la aceptación de envío a la Papelera desde la ventana. SponsorBlock requiere pruebas en la ventana, con el servicio real y con más formatos.
+Quedan la prueba de seguimiento con una fuente que ofrezca vídeos y fotos, el audio original de una publicación pública para presentaciones, las claves de sitios, la instalación de actualizaciones y la restauración de un perfil completo desde una instalación limpia. El envío desde el teléfono por una red local sigue pendiente.
 
 El receptor de enlaces del teléfono está en pruebas y se activa desde Ajustes. QuietDLP comprueba el destino al recibir el enlace y justo antes de ejecutar el motor, y las descargas por teléfono salen por una compuerta local que comprueba cada conexión y redirección. No es un aislamiento de red: un componente externo que ignorase el proxy no pasaría por ella. Los trabajos enviados desde el teléfono quedan bloqueados si hay un proxy configurado en el PC. [Pruebas del receptor](docs/evidence/M7-ENLACE-TEL-WINDOWS.md).
 

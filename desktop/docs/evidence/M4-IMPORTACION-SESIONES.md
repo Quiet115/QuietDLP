@@ -18,3 +18,5 @@ Ejecutado:
 - Cambio de idioma a ES por la propia app, cierre y reapertura: Sesiones recuperó las dos entradas/dominios y el idioma; sessions.json conserva SHA 44e066d44404c286f86612b23fbd51faef065bc42de03ee923cb77aebf9883ba. Se cerró la instancia al terminar. Sin servidor, cuentas, perfiles o cookies reales.
 
 Pendiente: entrega segura de cookies al motor, WebView de sesión aislado, claves de sitio, descarte explícito de colección y revisión completa de consumidores. El error de guardado se ejercitó en el módulo nativo y en UI automatizada, no se inyectó de nuevo en esta ventana. Narrator, escala 200 %, instalación y E1 forzado continúan pendientes. Siguiente ficha independiente de M4: conectar operaciones de seguimiento y su estado a controles de la aplicación.
+
+4 de diciembre. Claude aprobó el 22 de noviembre cerrar la importación de sesiones «con límites» para la versión 0.1. La colección importada se guarda cifrada y queda fuera del motor. Ajustes y Funciones declaran este alcance en español e inglés. La ventana de inicio de sesión y las claves de sitio se siguen por separado. [Decisión](M8-AVISOS-WINDOWS.md#decisiones-de-la-versión-01).

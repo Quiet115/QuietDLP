@@ -4,9 +4,13 @@ QuietDLP 0.1.0 para Windows
 
 Primera versión de escritorio para Windows x64. Descarga vídeo y audio desde un enlace o desde una selección de una lista. Puedes pausar y reanudar trabajos, buscar en el historial y convertir archivos locales conservando el original.
 
-El modo Simple ofrece tres niveles de calidad. En Avanzado puedes elegir resolución y formato, recortar por tiempos y ajustar subtítulos, portadas y nombres según el contenido.
+El modo Simple ofrece tres niveles de calidad. En Avanzado puedes elegir resolución y formato, ver fotogramas del recorte cuando la fuente los ofrece y ajustar subtítulos, portadas y nombres según el contenido.
+
+Puedes seguir páginas para revisar novedades de vídeo y fotos. Desde un teléfono vinculado puedes enviar un enlace a Windows. El receptor está desactivado inicialmente.
 
 Puedes buscar en Ajustes en español o inglés, elegir una de las seis paletas incluidas e importar paletas personales compatibles. El perfil JSON permite trasladar tus preferencias.
+
+El botón «Invítame a un kebab» abre la página de donaciones desde la cabecera o desde Ajustes → Acerca de.
 
 La versión Windows tiene su propia numeración. El instalador de Windows y el APK de Android se distribuyen por separado.
 
@@ -16,8 +20,12 @@ QuietDLP 0.1.0 for Windows
 
 The first Windows x64 desktop version. Download video and audio from a link or selected playlist entries. Pause and resume jobs, search your history, and convert local files while keeping the original.
 
-Simple mode offers three quality levels. In Advanced mode you can choose resolution and format, trim by time, and adjust subtitles, artwork and file names where supported.
+Simple mode offers three quality levels. In Advanced mode you can choose resolution and format, preview trim frames when the source provides them, and adjust subtitles, artwork and file names where supported.
+
+Follow pages to review new videos and photos. A paired phone can send a link to Windows. The receiver starts disabled.
 
 You can search Settings in English or Spanish, choose one of the six built-in palettes, and import compatible custom palettes. Use a JSON profile to move your preferences to another computer.
+
+The “Buy me a kebab” button opens the support page from the header or from Settings → About.
 
 Windows has its own version numbers. The Windows installer and Android APK are distributed separately.

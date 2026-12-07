@@ -124,3 +124,17 @@ En Windows, el ejecutable `aecb0b66…1d5e` reanudó cinco descargas de bucle in
 ## Cerrar y reabrir durante cinco descargas
 
 24 de noviembre. Cerré la ventana con cinco descargas activas contra el servidor de prueba. El primer proceso salió con código 0 y la cola guardó cinco pausas entre el 41 % y el 43 %. Tras reabrir y reanudar el grupo, las cinco peticiones HTTP retomaron bytes ya guardados. Historial mostró cinco tareas terminadas. Cada archivo coincidió con la fuente, el vecino conservó sus bytes y la otra tarea siguió pausada. Los diez procesos de motor observados en cada apertura terminaron y el servidor quedó sin transferencias abiertas. Registros `spikes/evidence/m7-reopen-five-window-20261124.json` y `spikes/evidence/m7-reopen-five-process-verification-20261124.json`.
+
+## Medición de la compilación del 28 de noviembre
+
+Con `daa635e3…c0f1ad` repetí una muestra de reposo por perfil. Tras esperar 20 segundos se tomaron dos lecturas separadas por unos ocho segundos. La aplicación y WebView2 usaron 157,65 MiB con historial vacío y 175,43 MiB con 5.000 entradas. Ambas muestras quedaron por debajo del presupuesto orientativo de 200 MB. No hubo consumo de CPU detectable con la resolución de la medición. Las dos copias cerraron con código cero y conservaron las huellas de sus ajustes y su cola.
+
+La secuencia de estabilidad detectó los controles de la cola y su estado inicial a los 598 ms en un perfil nuevo y a los 609 ms al reabrirlo. Esta medida incluye la comprobación de WebView2 y se obtuvo en el equipo de trabajo con seis filas de prueba. Queda repetir el arranque y el reposo en una instalación limpia. Registros `spikes/evidence/m7-current-memory-pair-20261128.log` y `spikes/evidence/m7-chaos-window-nBt9ms.json`.
+
+El equipo de trabajo usa Windows 11 Home. La revisión local no encontró Windows Sandbox ni una máquina virtual de Windows registrada mediante el proveedor de Hyper-V. Falta un equipo o entorno de Windows limpio para repetir las medidas.
+
+## Medición de la compilación del 29 de noviembre
+
+La compilación `fc9b3a97…ff340` y sus procesos WebView2 ocuparon 161,94 MiB con el historial vacío y 177,51 MiB con 5.000 entradas. Cada muestra incluyó 20 segundos de estabilización y ocho de medición. El contador registró 0,00 % de un núcleo lógico al redondear a dos decimales. Las dos ventanas conservaron las huellas de cola y ajustes y cerraron con código cero. La medida del primer bucle de mensajes inactivo fue de 93,5 ms con cero entradas y 43,1 ms con 5.000. Falta medir la primera interacción en una instalación limpia. Registros `spikes/evidence/m7-current-memory-empty-20261129.log` y `spikes/evidence/m7-current-memory-history-20261129.log`.
+
+4 de diciembre. La prueba nativa cargó las 5.000 filas sintéticas con los cambios de Seguimiento y Sesiones. Los servicios abrieron en 354 ms y la respuesta de 1.198.011 bytes quedó serializada en 429 ms. La prueba conservó la cola. Queda la medición de memoria y arranque de WebView2 en Windows limpio. Registro `spikes/evidence/m7-snapshot-follow-and-sessions-20261204.log`.

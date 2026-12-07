@@ -42,6 +42,7 @@
   "follow_wifi": "b",
   "share_options": "b",
   "win_metered": "b",
+  "win_close_action": "s",
   "win_tray": "b",
   "win_taskbar_progress": "b",
   "win_keep_awake": "b",

@@ -181,7 +181,13 @@ Pruebas ejecutadas: 12 del proxy con direcciones inventadas en bucle invertido, 
 
 Después de las correcciones, `tools/check.ps1 -Shell` pasó formato, Clippy, 542 pruebas de Rust ordinarias (37 expresas omitidas), 183 de JavaScript, las nativas, compilación e inspección PE del ejecutable x64 `36a71893…446431`. La misma orden había pasado antes de los cambios con 528 y 183.
 
-Límites: no es aislamiento de red (requiere privilegios que 0.1 no pide); un componente que ignorase el proxy no pasaría por la compuerta. El filtro de direcciones web no ve las direcciones separadas de vídeo y audio de un formato combinado. No se ensayó con un reproductor instalado ni con un destino público real por HTTPS a través de esta compuerta. Un enlace aprobado vale para su anfitrión y puerto: si redirige a otro puerto privado, la descarga falla.
+La compuerta se aplica a los componentes que usan el proxy. El filtro de direcciones web trabaja con la dirección de la página en formatos que combinan vídeo y audio. En ese ensayo se usó una fuente local. La aprobación de un enlace vale para su anfitrión y puerto.
+
+### Descarga pública HTTPS desde un teléfono simulado
+
+29 de noviembre. La compilación `fc9b3a97…ff340` abrió el receptor en bucle invertido con datos de prueba. Un cliente simulado verificó la huella TLS del receptor, se emparejó con confirmación y envió una petición firmada. El receptor aceptó automáticamente el MP4 público y devolvió el estado `done`. Durante la descarga, el muestreo TCP observó una conexión establecida al origen público por el puerto 443, bajo el proceso de QuietDLP donde corre el proxy. Antes del envío no se observó esa conexión. La descarga y una consulta directa al mismo archivo coincidieron en sus 1.128.375 bytes y su SHA-256 `0cd83d944a6ca7822b4a8306cecc60a36e859b041f6702c6a1ad9ead78924451`. Se cotejó la misma huella en Historial. Desactivé el receptor de prueba, cerré la app y retiré el vídeo descargado.
+
+La comprobación acredita este recorrido con un origen HTTPS público. El envío directo desde un teléfono físico por red local sigue en M7. Registro `spikes/evidence/m8-native-phone-public-https-20261129.log`. [Vídeo de prueba de MDN](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4).
 
 ## Inspector de WebView2 en la compilación Windows
 

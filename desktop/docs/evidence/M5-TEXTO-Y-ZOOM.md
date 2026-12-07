@@ -78,3 +78,21 @@ En la ventana del release `3327c6b0…f9ec086`, puse «importar ajustes» en el 
 22 de noviembre. Abrí el ejecutable `6c06042a…3b4dbe92` con datos aislados y cambié el idioma desde Ajustes. Con Fotos activado amplié el contenido al 200 %. Tab llegó a «Buscar en el enlace» y mostró su borde de foco completo. Con Espacio, Fin y Enter elegí «Foto de perfil». La barra conserva un desplazamiento propio y «Buscar fotos» quedó visible. Volví al zoom inicial y cerré. La copia guardó el idioma español y conservó vacía la carpeta de salidas. Esta prueba ejercitó el zoom del contenido. Quedan Narrator y la escala de Windows. Registro `spikes/evidence/m4-m5-profile-window-zoom.json`.
 
 El 24 de noviembre, con `fa9ea60c…c7e3f` y WebView2 al 200 %, Tab desplazó el formulario hasta Formato de audio y dejó visible el borde de foco. Elegí WAV por teclado. Al avanzar, el foco saltó la portada deshabilitada y llegó a Nombres y etiquetas de música. Espacio cambió la casilla con el foco visible y la línea entre el formulario y la cola permaneció fija. Ctrl+0 restableció la ampliación y el perfil conservó sus bytes. Registro `spikes/evidence/m5-audio-zoom-window-20261124.json`.
+
+## Teclado con colores forzados y vista reducida
+
+28 de noviembre. Con la compilación `4025addd…d2424`, WebView2 emuló colores forzados y una vista de 560 × 380 con escala de dispositivo de 2. Tab y Espacio abrieron Ajustes. El buscador enfocó el interruptor de progreso de la barra de tareas al pulsar Enter. En Historial, Mayús+Tab llegó al buscador y el filtro dejó una coincidencia de 5.000 filas. Espacio abrió Detalles y Escape devolvió el foco a la fila. La vista no tuvo desbordamiento horizontal y el historial conservó sus 5.000 filas al cerrar. Registro `spikes/evidence/m7-native-keyboard-accessibility-final-20261128.log`.
+
+El contraste del sistema estuvo activado brevemente durante el ensayo de Windows. Se restauró a desactivado y el control de Configuración volvió a mostrar «None». La ventana de QuietDLP no registró la transición a colores forzados del sistema durante ese ensayo. Quedan las pruebas de Narrator, contraste y escala del sistema al 200 % con el primer plano libre.
+
+## Contraste real de Windows
+
+28 y 29 de noviembre. Abrí la compilación aislada `fc9b3a97…ff340` y apliqué Aquatic desde los ajustes de Windows. QuietDLP adoptó los colores de contraste con la ventana ya abierta. Tab dejó visible el foco en Avanzado, y se mantuvieron legibles la cola, la navegación y Opciones de descarga. WebView2 registró el paso de `forced-colors: inactive` a `active` con escala del 125 % y sin desbordamiento horizontal. Al retomar tras la interrupción volví al ajuste original «None» y comprobé que el acceso rápido permanecía desactivado. Quedan Narrator y escala real del 200 %. Registro `spikes/evidence/m5-closing-window-20261126-jEQktg-accessibility.jsonl`.
+
+29 de noviembre. Windows mostró Narrator desactivado. La prueba se aplazó porque el escritorio estaba en uso y la copia aislada se cerró. El control de portapapeles indicó que estaba ocupado, sin leer su contenido. Ctrl+V y copia de ruta quedan pendientes.
+
+### Narrator y escala real del 175 %
+
+29 de noviembre. Cuando el escritorio quedó libre, activé Narrator desde Configuración. Se observó su proceso y el rectángulo de lectura dentro de QuietDLP. Tab movió el foco de teclado a Ajustes y WebView2 confirmó el botón. Windows mostró el aviso de novedades de Narrator. Queda comprobar el audio de las etiquetas y los avisos de progreso. El interruptor volvió a «Off» y se comprobó que Narrator ya no estaba en ejecución.
+
+La pantalla de 1.920 × 1.080 ofreció ajustes estándar de 100, 125, 150 y 175 %. Probé el 175 % en la ventana abierta. La vista pasó de 1.120 × 760 a 1.083 × 580 píxeles CSS. Se mantuvo el foco visible en Enlace multimedia y no hubo desbordamiento horizontal. Restauré el 125 % original y WebView2 volvió a registrar 1.120 × 760. El 200 % solo se ejercitó en la emulación anterior. Registro `spikes/evidence/m5-closing-window-20261126-8M3RXO-accessibility.jsonl`.

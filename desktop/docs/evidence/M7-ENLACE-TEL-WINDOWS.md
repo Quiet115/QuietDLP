@@ -44,4 +44,12 @@ Registros `spikes/evidence/m7-phone-kotlin-native-live-20261122.log` y `spikes/e
 
 26 de noviembre. Ajustes distingue registros antiguos cuya actividad se desconoce, teléfonos nuevos sin envíos y teléfonos que ya enviaron enlaces. Muestra la fecha si el registro la incluye. Una prueba del almacén conserva los campos ausentes en un registro antiguo y verifica que marcar un envío conserva los ajustes actuales y jamás recrea un teléfono retirado. Otra prueba aislada en Windows abrió el almacén cifrado y provocó dos fallos de escritura. El fallo del recibo dejó el teléfono sin envíos. El fallo de la marca conservó el recibo y su respuesta. Un envío nuevo reintentó la marca, que sobrevivió a la reapertura. Los siguientes enlaces conservaron el mismo registro cifrado. Los tres estados pasaron en la interfaz simulada en inglés y español.
 
+## Conexión directa por Wi-Fi
+
+4 de diciembre. Con el Samsung autorizado por Sebas, confirmé que la conexión de control era por red. Windows y el teléfono tenían direcciones de la misma subred. Abrí un puerto TCP efímero en la dirección privada de Windows. El puerto recibió el mensaje sintético previsto desde la dirección Wi-Fi del Samsung. Cerré el puerto. No hizo falta tocar el cortafuegos. Esta prueba confirma la ruta de red. Quedan el emparejamiento y el envío desde QuietDLP por esa ruta.
+
+La copia Android de prueba se identificó junto a la app oficial. No se abrió la app oficial ni se accedió a sus descargas. Tras la primera comprobación, la orden de reposo dejó al Samsung en `Dozing`, con la conexión por red activa. La última comprobación de red no volvió a confirmar ese estado de pantalla.
+
+En la comprobación de las 07:59, Android Debug Bridge volvió a iniciar su servicio y no mostró al Samsung. El recorrido completo quedó aplazado con el entorno de Windows ya aislado. No se ejecutó la prueba de emparejamiento contra el teléfono.
+
 Registros `spikes/evidence/m6-phone-pairing-status-unit-20261126.log`, `spikes/evidence/m6-phone-pairing-status-dpapi-20261126.log` y `spikes/evidence/m6-phone-pairing-status-js-20261126.log`. Falta comprobar los textos y su disposición en la ventana instalada. [Contrato del almacén](../PHONE-LINK.md#decisiones-tras-la-revisión-de-seguridad-2026-11-21).
