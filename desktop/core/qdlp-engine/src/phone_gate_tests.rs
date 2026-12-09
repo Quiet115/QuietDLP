@@ -37,6 +37,19 @@ impl Route for FakeRoute {
     }
 }
 
+#[cfg(windows)]
+pub(crate) async fn site_gate_to_fixture(host: &'static str, origin: SocketAddr) -> PhoneGate {
+    let route = FakeRoute {
+        names: [(host, vec![PUBLIC])].into(),
+        origin,
+        dialled: Arc::default(),
+    };
+    let site = ApprovedDestination::from_url(&format!("https://{host}/")).unwrap();
+    PhoneGate::bind(None, Some(site), Box::new(route))
+        .await
+        .unwrap()
+}
+
 /// An origin that records every byte of each connection and answers once the head arrives.
 async fn origin(response: &'static [u8]) -> (SocketAddr, Arc<Mutex<Vec<u8>>>, JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -125,6 +138,173 @@ async fn exchange(address: &str, request: &[u8]) -> String {
         .await
         .expect("the proxy must close the connection");
     String::from_utf8_lossy(&response).into_owned()
+}
+
+#[tokio::test]
+async fn a_site_session_tunnels_only_the_selected_https_origin() {
+    let (address, _, server) = origin(b"").await;
+    let dialled = Arc::new(Mutex::new(Vec::new()));
+    let route = FakeRoute {
+        names: [
+            ("photos.example", vec![PUBLIC]),
+            ("other.example", vec![PUBLIC]),
+        ]
+        .into(),
+        origin: address,
+        dialled: dialled.clone(),
+    };
+    let allowed = ApprovedDestination::from_url("https://photos.example/album").unwrap();
+    let gate = PhoneGate::bind(None, Some(allowed), Box::new(route))
+        .await
+        .unwrap();
+    let (address, credential) = proxy(&gate);
+    for (request, host) in [
+        ("CONNECT other.example:443 HTTP/1.1", "other.example"),
+        (
+            "CONNECT photos.example:8443 HTTP/1.1",
+            "photos.example:8443",
+        ),
+        ("GET http://photos.example/album HTTP/1.1", "photos.example"),
+    ] {
+        let request = format!("{request}\r\nHost: {host}\r\n{credential}\r\n");
+        let reply = exchange(&address, request.as_bytes()).await;
+        assert!(reply.starts_with("HTTP/1.1 403 Forbidden"));
+        assert!(dialled.lock().unwrap().is_empty());
+    }
+    let mut socket = TcpStream::connect(&address).await.unwrap();
+    let request =
+        format!("CONNECT photos.example:443 HTTP/1.1\r\nHost: photos.example\r\n{credential}\r\n");
+    socket.write_all(request.as_bytes()).await.unwrap();
+    let (response, _) = tokio::time::timeout(
+        Duration::from_secs(5),
+        read_head(&mut socket, Vec::new(), MAX_RESPONSE_HEAD),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(response, b"HTTP/1.1 200 Connection established");
+    assert_eq!(
+        dialled.lock().unwrap().as_slice(),
+        [format!("{PUBLIC}:443").parse::<SocketAddr>().unwrap()]
+    );
+    assert!(gate.refused());
+    server.abort();
+}
+
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "uses the pinned video engine and a synthetic HTTPS server"]
+async fn the_pinned_video_engine_downloads_direct_https_through_the_site_gate() {
+    use crate::{capture, engines::VerifiedBinary, phone_receiver::PhoneIdentity};
+    use std::{cell::Cell, path::Path};
+
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../app/src-tauri/resources/engines/yt-dlp.exe")
+        .canonicalize()
+        .unwrap();
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../../spec/engines.json")).unwrap();
+    let expected = manifest["yt-dlp.exe"]["sha256"].as_str().unwrap();
+    let _verified = VerifiedBinary::open(&engine, expected).unwrap();
+    let pool =
+        crate::scratch::ScratchPool::open(std::env::temp_dir().join("quietdlp-test-https-session"))
+            .unwrap();
+    let work = pool.create().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = "https://media.example.test/private/fixture.mp4";
+    let server = PhoneIdentity::generate(listener.local_addr().unwrap().ip())
+        .unwrap()
+        .tls()
+        .unwrap();
+    let requests = Cell::new(0);
+    let serve = async {
+        loop {
+            let (connection, _) = listener.accept().await.unwrap();
+            let mut connection = server.accept(connection).await.unwrap();
+            let (data, _) = read_head(&mut connection, Vec::new(), MAX_REQUEST_HEAD)
+                .await
+                .unwrap();
+            let head = parse_request(&data).unwrap();
+            assert_eq!(head.target, "/private/fixture.mp4");
+            assert_eq!(
+                head.values("cookie").next(),
+                Some(b"fixture=synthetic".as_slice())
+            );
+            requests.set(requests.get() + 1);
+            let header = b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: 4\r\nConnection: close\r\n\r\n";
+            connection.write_all(header).await.unwrap();
+            if head.method != "HEAD" {
+                connection.write_all(b"test").await.unwrap();
+            }
+            connection.shutdown().await.unwrap();
+        }
+    };
+    let allowed = ApprovedDestination::from_url(address).unwrap();
+    let route = FakeRoute {
+        names: [("media.example.test", vec![PUBLIC])].into(),
+        origin: listener.local_addr().unwrap(),
+        dialled: Arc::default(),
+    };
+    let gate = PhoneGate::bind(None, Some(allowed), Box::new(route))
+        .await
+        .unwrap();
+    let jar = crate::probe::cookie_jar(&[crate::secrets::Cookie {
+        domain: "media.example.test".into(),
+        subdomains: false,
+        path: "/private".into(),
+        secure: true,
+        expires: 0,
+        name: "fixture".into(),
+        value: "synthetic".into(),
+    }])
+    .unwrap();
+    let input = crate::private_input::PrivateInput::open_repeated(jar).unwrap();
+    let mut args = crate::probe::media_arguments(&engine);
+    args.extend(
+        qdlp_core::media::Quality::default()
+            .direct_https_arguments()
+            .unwrap(),
+    );
+    args.extend([
+        "--cookies".into(),
+        input.address().into(),
+        "--proxy".into(),
+        gate.proxy_url().into(),
+        // The test uses an ephemeral certificate. Production keeps normal validation.
+        "--no-check-certificates".into(),
+        "--downloader".into(),
+        "native".into(),
+        "--no-simulate".into(),
+        "--print".into(),
+        "after_move:id".into(),
+        "-o".into(),
+        "verified.%(ext)s".into(),
+        "--".into(),
+        address.into(),
+    ]);
+    let task = capture::video_metadata(
+        &engine,
+        &args,
+        work.path(),
+        Duration::from_secs(15),
+        input,
+        |line| {
+            eprintln!("{}", gate.redact(line));
+        },
+    );
+    let (status, output) = tokio::select! {
+        result = task => result.unwrap(),
+        _ = serve => panic!("synthetic origin stopped before the download completed"),
+    };
+    assert!(status.success(), "{status}");
+    assert_eq!(output.trim(), "fixture");
+    assert!(requests.get() >= 1);
+    assert!(!gate.refused());
+    assert_eq!(
+        std::fs::read(work.path().join("verified.mp4")).unwrap(),
+        b"test"
+    );
+    work.finish().unwrap();
 }
 
 #[tokio::test]

@@ -444,6 +444,27 @@ test('a queue group summary counts its members once without reordering any tasks
 test('typed quality retains audio format and chosen height',()=>{assert.deepEqual(quality('audio',720,'mp3'),{kind:'audio',height:720,audio_format:'mp3',audio_bitrate:192});});
 test('queue and history presentation are separate',()=>{const items=[{state:'queued'},{state:'done'},{state:'paused'},{state:'failed'}];assert.equal(visibleRows(items,'queue').length,2);assert.equal(visibleRows(items,'history').length,2);});
 test('all theme body colors exceed seven to one contrast',()=>{const lum=hex=>{const c=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};for(const p of Object.values(palettes)){const a=lum(p.text),b=lum(p.surface);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=7);}});
+test('field outlines and focus contrast against both backgrounds in every built-in palette',()=>{
+  const css=readFileSync(new URL('../../ui/css/app.css',import.meta.url),'utf8');
+  const outline=/--field-line:\s*color-mix\(in srgb,\s*var\(--text\) (\d+)%,\s*var\(--surface\)\)/.exec(css);
+  assert.ok(outline,'Separate field outlines from decorative separators');
+  assert.match(css,/:is\(input:not\(\[type=checkbox\]\),\s*select,\s*textarea\)\s*\{\s*border-color:\s*var\(--field-line\)/);
+  const textWeight=Number(outline[1])/100;
+  const rgb=hex=>hex.slice(1).match(/../g).map(channel=>parseInt(channel,16)/255);
+  const luminance=channels=>{
+    const [r,g,b]=channels.map(channel=>channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4);
+    return r*.2126+g*.7152+b*.0722;
+  };
+  const contrast=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  for(const [name,palette] of Object.entries(palettes)){
+    const surface=rgb(palette.surface);
+    const outlineColor=rgb(palette.text).map((channel,i)=>channel*textWeight+surface[i]*(1-textWeight));
+    for(const background of [surface,rgb(palette.bg)]){
+      assert.ok(contrast(luminance(outlineColor),luminance(background))>=3,`${name} field outline`);
+      assert.ok(contrast(luminance(rgb(palette.accent)),luminance(background))>=4.5,`${name} accent text and focus`);
+    }
+  }
+});
 test('only the queue carries the download form, in both layouts',()=>{
   assert.equal(showsLinkTools({page:'queue'}),true);
   for(const page of ['history','groups','convert','following','settings'])assert.equal(showsLinkTools({page}),false);

@@ -17,7 +17,7 @@ use qdlp_core::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fs, io,
     path::{Path, PathBuf},
     sync::{
@@ -198,6 +198,8 @@ pub struct Download {
     phone_finished_at: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     phone_approved_url: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    use_site_session: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -579,6 +581,7 @@ struct Inner {
     destination: PathBuf,
     engine: PathBuf,
     managed_engine: Option<Arc<EngineManager>>,
+    site_sessions: Option<Arc<crate::sessions::SessionStore>>,
     running: Mutex<HashMap<String, Running>>,
     slots: Gate,
     conversions: Option<ConversionService>,
@@ -684,6 +687,7 @@ impl Queue {
                 download_work: None,
                 phone_finished_at: None,
                 phone_approved_url: None,
+                use_site_session: false,
             });
         }
         let count = added.len();
@@ -904,6 +908,7 @@ impl Queue {
             destination,
             engine,
             managed_engine: None,
+            site_sessions: None,
             running: Mutex::new(HashMap::new()),
             slots: Gate::new(parallel),
             conversions: None,
@@ -979,6 +984,15 @@ impl Queue {
         let inner =
             Arc::get_mut(&mut self.0).ok_or_else(|| io::Error::other("queue already shared"))?;
         inner.managed_engine = Some(manager);
+        Ok(self)
+    }
+    pub fn with_site_sessions(
+        mut self,
+        sessions: Arc<crate::sessions::SessionStore>,
+    ) -> io::Result<Self> {
+        let inner =
+            Arc::get_mut(&mut self.0).ok_or_else(|| io::Error::other("queue already shared"))?;
+        inner.site_sessions = Some(sessions);
         Ok(self)
     }
     pub fn subscribe(&self) -> broadcast::Receiver<QueueChange> {
@@ -1392,6 +1406,26 @@ impl Queue {
         }
         self.mark_follow_seen_scope(Some(id))
     }
+
+    pub(crate) fn missing_follow_photo_identities(
+        &self,
+    ) -> io::Result<BTreeMap<String, BTreeSet<String>>> {
+        let items = self
+            .0
+            .items
+            .lock()
+            .map_err(|_| io::Error::other("queue unavailable"))?;
+        let mut missing = BTreeMap::<_, BTreeSet<_>>::new();
+        for row in items.iter().filter(|row| row.is_missing_follow_photo()) {
+            if let (Some(page), Some(photo)) = (&row.follow_id, &row.follow_photo) {
+                missing
+                    .entry(page.clone())
+                    .or_default()
+                    .insert(photo.identity.clone());
+            }
+        }
+        Ok(missing)
+    }
     pub fn mark_all_follow_seen(&self) -> io::Result<usize> {
         self.mark_follow_seen_scope(None)
     }
@@ -1640,7 +1674,31 @@ impl Queue {
         trim: Option<TrimRange>,
         processing: qdlp_core::options::DownloadOptions,
     ) -> io::Result<String> {
-        self.enqueue_configured_with_id(url, quality, trim, processing, None)
+        self.enqueue_configured_with_id(url, quality, trim, processing, None, false)
+    }
+
+    /// Direct requests from the PC can use the private browser session for this origin.
+    #[cfg(windows)]
+    pub fn enqueue_from_pc(
+        &self,
+        url: &str,
+        quality: Quality,
+        trim: Option<TrimRange>,
+        processing: qdlp_core::options::DownloadOptions,
+    ) -> io::Result<String> {
+        let use_site_session = match (&self.0.site_sessions, crate::sessions::session_site(url)) {
+            (Some(sessions), Some(site)) => !sessions.browser_cookies_for_site(&site)?.is_empty(),
+            _ => false,
+        };
+        if use_site_session {
+            if processing.proxy.is_some() {
+                return Err(io::Error::other("session_proxy_conflict"));
+            }
+            if trim.is_some() || processing.sponsor.is_some() {
+                return Err(io::Error::other("session_download_options"));
+            }
+        }
+        self.enqueue_configured_with_id(url, quality, trim, processing, None, use_site_session)
     }
 
     #[cfg(windows)]
@@ -1661,6 +1719,7 @@ impl Queue {
                 id,
                 private_destination_approved,
             }),
+            false,
         )
     }
 
@@ -1734,6 +1793,7 @@ impl Queue {
         trim: Option<TrimRange>,
         processing: qdlp_core::options::DownloadOptions,
         phone: Option<PhoneQueueOrigin<'_>>,
+        use_site_session: bool,
     ) -> io::Result<String> {
         let url = web_url(url).ok_or_else(|| io::Error::other("invalid_url"))?;
         quality.arguments().map_err(io::Error::other)?;
@@ -1805,6 +1865,7 @@ impl Queue {
                     download_work: None,
                     phone_finished_at: None,
                     phone_approved_url,
+                    use_site_session,
                 },
             );
             self.0.store.save(&next)?;
@@ -2064,6 +2125,7 @@ impl Queue {
                 download_work: None,
                 phone_finished_at: None,
                 phone_approved_url: None,
+                use_site_session: false,
             });
         }
         let mut ids = Vec::with_capacity(added.len());
@@ -2076,6 +2138,7 @@ impl Queue {
                 .lock()
                 .map_err(|_| io::Error::other("queue unavailable"))?;
             let mut fresh = Vec::new();
+            let mut replaced = BTreeMap::new();
             let mut last_index = items
                 .iter()
                 .filter(|item| follow_id.is_some() && item.follow_id.as_deref() == follow_id)
@@ -2083,12 +2146,12 @@ impl Queue {
                 .max();
             for mut item in added {
                 if let Some(page_id) = follow_id {
-                    let mut receipts = items.iter().filter(|old| {
+                    let mut receipts = items.iter().enumerate().filter(|(_, old)| {
                         old.follow_id.as_deref() == Some(page_id)
                             && (old.follow_key() == item.follow_key()
                                 || old.same_follow_address(&item))
                     });
-                    if let Some(receipt) = receipts.next() {
+                    if let Some((position, receipt)) = receipts.next() {
                         if receipts.next().is_some()
                             || std::mem::discriminant(&receipt.job)
                                 != std::mem::discriminant(&item.job)
@@ -2096,7 +2159,17 @@ impl Queue {
                             return Err(io::Error::other("invalid_follow_receipt"));
                         }
                         if receipt.is_missing_follow_photo() {
-                            missing_follow_photos.push(ids.len());
+                            if item.follow_photo.is_some()
+                                && receipt.follow_key() == item.follow_key()
+                                && !item.is_missing_follow_photo()
+                            {
+                                item.id.clone_from(&receipt.id);
+                                item.group.clone_from(&receipt.group);
+                                item.history_hidden = receipt.history_hidden;
+                                replaced.insert(position, item);
+                            } else {
+                                missing_follow_photos.push(ids.len());
+                            }
                         }
                         ids.push(receipt.id.clone());
                         continue;
@@ -2113,7 +2186,7 @@ impl Queue {
                 ids.push(item.id.clone());
                 fresh.push(item);
             }
-            if !fresh.is_empty() {
+            if !fresh.is_empty() || !replaced.is_empty() {
                 if fresh.iter().any(|item| matches!(item.job, Job::Download))
                     && !self.0.engine.is_file()
                 {
@@ -2121,17 +2194,24 @@ impl Queue {
                 }
                 start_ids = fresh
                     .iter()
+                    .chain(replaced.values())
                     .filter(|item| item.state == State::Queued)
                     .map(|item| item.id.clone())
                     .collect();
                 if !start_ids.is_empty() {
                     self.check_space()?;
                 }
-                let mut next = fresh.clone();
-                next.extend(items.iter().cloned());
+                let mut next = Vec::with_capacity(fresh.len() + items.len());
+                next.extend(fresh.iter().cloned());
+                next.extend(
+                    items
+                        .iter()
+                        .enumerate()
+                        .map(|(position, old)| replaced.get(&position).unwrap_or(old).clone()),
+                );
                 self.0.store.save(&next)?;
                 *items = next;
-                for item in fresh {
+                for item in fresh.into_iter().chain(replaced.into_values()) {
                     let sequence = self.0.sequence.fetch_add(1, Ordering::Relaxed) + 1;
                     let _ = self.0.events.send(QueueChange { sequence, item });
                 }
@@ -2233,6 +2313,7 @@ impl Queue {
             download_work: None,
             phone_finished_at: None,
             phone_approved_url: None,
+            use_site_session: false,
         };
         {
             let mut items = self
@@ -2672,8 +2753,12 @@ impl Queue {
             },
             true,
         )?;
-        let transfer =
-            crate::gallery::fetch_photo(item.source_url(), asset, item.processing.proxy.as_deref());
+        let transfer = crate::gallery::fetch_photo(
+            item.source_url(),
+            asset,
+            item.processing.proxy.as_deref(),
+            self.0.site_sessions.as_deref(),
+        );
         tokio::pin!(transfer);
         let bytes = loop {
             tokio::select! {
@@ -2768,11 +2853,39 @@ impl Queue {
         let from_phone = cfg!(windows) && id.starts_with("phone-");
         #[cfg(windows)]
         if from_phone
-            && (item.processing.proxy.is_some()
+            && (item.use_site_session
+                || item.processing.proxy.is_some()
                 || !qdlp_core::phone_link::LinkRequest::has_valid_destination(&url))
         {
             return Err(io::Error::other("phone_destination_blocked"));
         }
+        #[cfg(windows)]
+        let site_session = if item.use_site_session {
+            if item.processing.proxy.is_some() {
+                return Err(io::Error::other("session_proxy_conflict"));
+            }
+            if item.trim.is_some() || item.processing.sponsor.is_some() {
+                return Err(io::Error::other("session_download_options"));
+            }
+            let site = crate::sessions::session_site(&url)
+                .ok_or_else(|| io::Error::other("session_site_changed"))?;
+            let cookies = self
+                .0
+                .site_sessions
+                .as_ref()
+                .ok_or_else(|| io::Error::other("errLogin"))?
+                .browser_cookies_for_site(&site)?;
+            if cookies.is_empty() {
+                return Err(io::Error::other("errLogin"));
+            }
+            let jar = crate::probe::cookie_jar(&cookies)?;
+            Some((
+                site,
+                crate::private_input::PrivateInput::open_repeated(jar)?,
+            ))
+        } else {
+            None
+        };
         let executable = tokio::select! {
             biased;
             request = control.recv() => { self.stop_state(id, request)?; return Ok(true); }
@@ -2802,7 +2915,14 @@ impl Queue {
                 .filename_template(item.trim)
                 .map_err(io::Error::other)?,
         ]);
-        args.extend(item.quality.arguments().map_err(io::Error::other)?);
+        args.extend(
+            if item.use_site_session {
+                item.quality.direct_https_arguments()
+            } else {
+                item.quality.arguments()
+            }
+            .map_err(io::Error::other)?,
+        );
         args.extend(
             item.processing
                 .arguments(&item.quality)
@@ -2892,6 +3012,19 @@ impl Queue {
                 .map_err(|_| io::Error::other("phone_destination_blocked"))?;
             args.extend(gate.engine_arguments());
             Some(gate)
+        } else if let Some((site, input)) = &site_session {
+            let gate = crate::phone_gate::PhoneGate::start_for_site(site)
+                .await
+                .map_err(|_| io::Error::other("session_transport_unavailable"))?;
+            args.extend([
+                "--proxy".into(),
+                gate.proxy_url().into(),
+                "--cookies".into(),
+                input.address().into(),
+                "--downloader".into(),
+                "native".into(),
+            ]);
+            Some(gate)
         } else {
             None
         };
@@ -2923,6 +3056,19 @@ impl Queue {
         let (lines, mut rx) = mpsc::channel(128);
         let mut child =
             ManagedProcess::spawn_download(executable.path(), &args, &work, lines, phone_route)?;
+        #[cfg(windows)]
+        let (input, reader) = (
+            site_session.map(|(_, input)| input),
+            child.private_input_client(),
+        );
+        let delivery = async move {
+            #[cfg(windows)]
+            if let Some(input) = input {
+                return input.deliver_repeated(reader).await;
+            }
+            std::future::pending::<io::Result<()>>().await
+        };
+        tokio::pin!(delivery);
         let mut last = std::time::Instant::now();
         let mut failure = String::new();
         let mut subtitles_missing = false;
@@ -2933,6 +3079,10 @@ impl Queue {
                 changed=network.changed()=>{
                     changed.map_err(|_|io::Error::other("network_status_unknown"))?;
                     if network.borrow_and_update().and_then(NetworkPolicy::waiting_key).is_some(){child.cancel().await?;return Ok(false);}
+                },
+                result=&mut delivery=>{
+                    child.cancel().await?;
+                    return result.and(Err(io::Error::other("session_transport_unavailable")));
                 },
                 line=rx.recv(),if reading=>match line {
                     Some(line)=>{
@@ -2961,12 +3111,27 @@ impl Queue {
         #[cfg(windows)]
         if let Some(gate) = &gate {
             if gate.refused() {
-                return Err(io::Error::other("phone_destination_blocked"));
+                return Err(io::Error::other(if item.use_site_session {
+                    "session_site_changed"
+                } else {
+                    "phone_destination_blocked"
+                }));
             }
             failure = gate.redact(&failure);
         }
         failure = failure.chars().take(500).collect();
         if !status.success() {
+            if item.use_site_session {
+                let reason = if failure
+                    .to_ascii_lowercase()
+                    .contains("requested format is not available")
+                {
+                    "session_direct_media_unavailable"
+                } else {
+                    qdlp_core::errors::friendly_key(&failure)
+                };
+                return Err(io::Error::other(reason));
+            }
             return Err(io::Error::other(if failure.is_empty() {
                 "download_failed".into()
             } else {
@@ -3646,6 +3811,76 @@ mod tests {
     use crate::storage::publish_recorded;
 
     #[cfg(windows)]
+    #[tokio::test]
+    async fn single_pc_download_requires_the_same_saved_session_after_admission() {
+        use std::time::Duration;
+
+        let (queue, root) = fixture();
+        let sessions = Arc::new(crate::sessions::SessionStore::open(&root.join("data")).unwrap());
+        let queue = queue.with_site_sessions(sessions.clone()).unwrap();
+        let site = "https://media.example.test/private/video.mp4";
+        let value = "syntheticCredentialValue";
+        sessions
+            .save_browser_session(
+                site,
+                vec![crate::secrets::Cookie {
+                    domain: "media.example.test".into(),
+                    subdomains: false,
+                    path: "/private".into(),
+                    secure: true,
+                    expires: 0,
+                    name: "session".into(),
+                    value: value.into(),
+                }],
+            )
+            .unwrap();
+        fs::write(&queue.0.engine, []).unwrap();
+        let id = queue
+            .enqueue_from_pc(site, Quality::default(), None, Default::default())
+            .unwrap();
+        let public = queue
+            .enqueue_from_pc(
+                "https://other.example.test/private/video.mp4",
+                Quality::default(),
+                None,
+                Default::default(),
+            )
+            .unwrap();
+        let rows = queue.items();
+        assert!(
+            rows.iter()
+                .find(|row| row.id == id)
+                .unwrap()
+                .use_site_session
+        );
+        assert!(
+            !rows
+                .iter()
+                .find(|row| row.id == public)
+                .unwrap()
+                .use_site_session
+        );
+        assert!(!serde_json::to_string(&rows).unwrap().contains(value));
+
+        sessions.remove_browser_session(site).unwrap();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let rows = queue.items();
+                let row = rows.iter().find(|row| row.id == id).unwrap();
+                if row.state == State::Failed {
+                    assert_eq!(row.message.as_deref(), Some("errLogin"));
+                    assert!(row.download_work.is_none());
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap();
+        queue.shutdown_checked().await.unwrap();
+    }
+
+    #[cfg(windows)]
     #[test]
     fn an_unsupported_gallery_audio_request_has_its_own_error_without_changing_the_photo() {
         let (queue, _) = fixture();
@@ -3827,6 +4062,7 @@ mod tests {
             download_work: None,
             phone_finished_at: None,
             phone_approved_url: None,
+            use_site_session: false,
         }
     }
 

@@ -6,7 +6,7 @@ use crate::{
 use qdlp_core::{
     errors::{DiagnosticFilter, append_log, friendly_key, no_video},
     input::web_url,
-    selection::{PLAYLIST_PREVIEW_LIMIT, Playlist, playlist},
+    selection::{PLAYLIST_PREVIEW_LIMIT, Playlist, PlaylistEntry, playlist},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -39,6 +39,7 @@ pub struct GalleryPreview {
 pub struct GallerySelection {
     pub(crate) address: String,
     pub(crate) photos: Vec<PhotoAsset>,
+    pub(crate) videos: Vec<PlaylistEntry>,
     pub(crate) photo_identities: BTreeMap<String, String>,
     pub(crate) proxy: Option<String>,
     pub(crate) can_include_original_audio: bool,
@@ -47,6 +48,13 @@ pub struct GallerySelection {
 }
 
 impl GallerySelection {
+    fn require_photos(self) -> io::Result<Self> {
+        if self.photos.is_empty() && !self.limited {
+            return Err(io::Error::other("gallery_no_photos"));
+        }
+        Ok(self)
+    }
+
     pub fn preview(&self) -> GalleryPreview {
         GalleryPreview {
             count: self.photos.len(),
@@ -168,6 +176,16 @@ impl ProbeService {
         mode: ProbeMode,
         proxy: Option<&str>,
     ) -> io::Result<ProbeInfo> {
+        self.inspect_with_sessions(address, mode, proxy, None).await
+    }
+
+    pub async fn inspect_with_sessions(
+        &self,
+        address: &str,
+        mode: ProbeMode,
+        proxy: Option<&str>,
+        sessions: Option<&crate::sessions::SessionStore>,
+    ) -> io::Result<ProbeInfo> {
         let proxy = proxy
             .map(|text| {
                 qdlp_core::input::proxy_url(text).ok_or_else(|| io::Error::other("invalid_proxy"))
@@ -188,7 +206,7 @@ impl ProbeService {
             work.path(),
             mode,
             Duration::from_secs(60),
-            proxy.as_deref(),
+            (proxy.as_deref(), sessions),
         )
         .await;
         work.finish()
@@ -201,8 +219,18 @@ impl ProbeService {
         address: &str,
         proxy: Option<&str>,
     ) -> io::Result<MediaInspection> {
+        self.inspect_media_or_gallery_with_sessions(address, proxy, None)
+            .await
+    }
+
+    pub async fn inspect_media_or_gallery_with_sessions(
+        &self,
+        address: &str,
+        proxy: Option<&str>,
+        sessions: Option<&crate::sessions::SessionStore>,
+    ) -> io::Result<MediaInspection> {
         let error = match self
-            .inspect_with_proxy(address, ProbeMode::Single, proxy)
+            .inspect_with_sessions(address, ProbeMode::Single, proxy, sessions)
             .await
         {
             Ok(media) => return Ok(MediaInspection::Media(media)),
@@ -215,7 +243,14 @@ impl ProbeService {
             }
             Err(error) => return Err(error),
         };
-        match self.inspect_gallery(address, proxy).await {
+        let gallery = match sessions {
+            Some(sessions) => {
+                self.inspect_gallery_with_sessions(address, proxy, GalleryTarget::Gallery, sessions)
+                    .await
+            }
+            None => self.inspect_gallery(address, proxy).await,
+        };
+        match gallery {
             Ok(gallery) if !gallery.photos.is_empty() => Ok(MediaInspection::Gallery(gallery)),
             Err(error) if error.to_string() == "probe_cleanup_failed" => Err(error),
             _ => Err(error),
@@ -237,6 +272,40 @@ impl ProbeService {
         address: &str,
         proxy: Option<&str>,
         target: GalleryTarget,
+    ) -> io::Result<GallerySelection> {
+        self.inspect_gallery_listing(address, proxy, target, None)
+            .await?
+            .require_photos()
+    }
+
+    pub async fn inspect_gallery_with_sessions(
+        &self,
+        address: &str,
+        proxy: Option<&str>,
+        target: GalleryTarget,
+        sessions: &crate::sessions::SessionStore,
+    ) -> io::Result<GallerySelection> {
+        let credentials = matches!(target, GalleryTarget::Gallery).then_some(sessions);
+        self.inspect_gallery_listing(address, proxy, target, credentials)
+            .await?
+            .require_photos()
+    }
+
+    pub(crate) async fn inspect_follow_gallery(
+        &self,
+        address: &str,
+        proxy: Option<&str>,
+    ) -> io::Result<GallerySelection> {
+        self.inspect_gallery_listing(address, proxy, GalleryTarget::Gallery, None)
+            .await
+    }
+
+    async fn inspect_gallery_listing(
+        &self,
+        address: &str,
+        proxy: Option<&str>,
+        target: GalleryTarget,
+        sessions: Option<&crate::sessions::SessionStore>,
     ) -> io::Result<GallerySelection> {
         let address = web_url(address).ok_or_else(|| io::Error::other("invalid_url"))?;
         let (extractor_url, single_image) = match target {
@@ -292,22 +361,18 @@ impl ProbeService {
         } else {
             format!("1-{}", GALLERY_PREVIEW_LIMIT + 1)
         });
-        if let Some(proxy) = &proxy {
-            args.extend(["--proxy".into(), proxy.clone()]);
-        }
-        args.extend(["--".into(), extractor_url]);
-
-        let captured = capture::metadata(
+        let captured = capture_gallery(
             engine.path(),
-            &args,
+            args,
+            &extractor_url,
+            proxy.as_deref(),
             work.path(),
-            Duration::from_secs(45),
-            |_| {},
+            sessions,
         )
         .await;
         work.finish()
             .map_err(|_| io::Error::other("probe_cleanup_failed"))?;
-        let (status, json) = captured.map_err(|error| {
+        let (status, json, browser_session) = captured.map_err(|error| {
             if error.kind() == io::ErrorKind::TimedOut {
                 io::Error::other("probe_timeout")
             } else {
@@ -318,6 +383,11 @@ impl ProbeService {
             return Err(io::Error::other("gallery_probe_failed"));
         }
         let mut selection = parse_gallery_selection(&json, address, proxy)?;
+        if browser_session {
+            for photo in &mut selection.photos {
+                photo.use_site_session = true;
+            }
+        }
         if single_image {
             selection.photos.truncate(1);
             selection.limited = false;
@@ -325,6 +395,128 @@ impl ProbeService {
         }
         Ok(selection)
     }
+}
+
+async fn capture_gallery(
+    engine: &Path,
+    mut args: Vec<String>,
+    address: &str,
+    proxy: Option<&str>,
+    work: &Path,
+    sessions: Option<&crate::sessions::SessionStore>,
+) -> io::Result<(std::process::ExitStatus, String, bool)> {
+    #[cfg(not(windows))]
+    let _ = sessions;
+    #[cfg(windows)]
+    if let (Some(sessions), Some(site)) = (sessions, crate::sessions::session_site(address))
+        && let Some(GalleryCredentials {
+            config,
+            cookies,
+            key,
+        }) = gallery_credentials(sessions, &site)?
+    {
+        if proxy.is_some() {
+            return Err(io::Error::other("session_proxy_conflict"));
+        }
+        let input = crate::private_input::PrivateInput::open(serde_json::to_vec(&config)?)?;
+        let gate = crate::phone_gate::PhoneGate::start_for_site(&site)
+            .await
+            .map_err(|_| io::Error::other("session_transport_unavailable"))?;
+        args.extend([
+            "--config-strict".into(),
+            "--config-json".into(),
+            input.address().into(),
+            "--proxy".into(),
+            gate.proxy_url().into(),
+            "--".into(),
+            address.into(),
+        ]);
+        let browser_session = cookies.is_some();
+        let captured = capture::private_metadata(
+            engine,
+            &args,
+            work,
+            Duration::from_secs(45),
+            (input, cookies),
+            |_| {},
+        )
+        .await;
+        if gate.refused() {
+            return Err(io::Error::other("session_site_changed"));
+        }
+        let (status, output) = captured?;
+        if key.is_some_and(|key| output.contains(&key)) {
+            return Err(io::Error::other("gallery_probe_failed"));
+        }
+        return Ok((status, gate.redact(&output), browser_session));
+    }
+    if let Some(proxy) = proxy {
+        args.extend(["--proxy".into(), proxy.into()]);
+    }
+    args.extend(["--".into(), address.into()]);
+    let (status, output) =
+        capture::metadata(engine, &args, work, Duration::from_secs(45), |_| {}).await?;
+    Ok((status, output, false))
+}
+
+#[cfg(windows)]
+struct GalleryCredentials {
+    config: serde_json::Value,
+    cookies: Option<crate::private_input::PrivateInput>,
+    key: Option<String>,
+}
+
+#[cfg(windows)]
+fn gallery_credentials(
+    sessions: &crate::sessions::SessionStore,
+    site: &url::Url,
+) -> io::Result<Option<GalleryCredentials>> {
+    let key = sessions.site_key_for(site.as_str())?;
+    let saved_cookies = sessions.browser_cookies_for_site(site)?;
+    if key.is_none() && saved_cookies.is_empty() {
+        return Ok(None);
+    }
+    let mut options = serde_json::Map::new();
+    let mut key_to_filter = None;
+    if let Some(key) = key {
+        let category = qdlp_core::sites::site_category(site.as_str())
+            .ok_or_else(|| io::Error::other("invalid_url"))?;
+        options.insert(
+            category,
+            serde_json::json!({"user-id": key.user, "api-key": key.key}),
+        );
+        key_to_filter = Some(key.key);
+    }
+    let cookies = if saved_cookies.is_empty() {
+        None
+    } else {
+        let pipe = crate::private_input::PrivateInput::open(cookie_jar(&saved_cookies)?)?;
+        options.insert("cookies".into(), serde_json::json!(pipe.address()));
+        Some(pipe)
+    };
+    options.insert("proxy-env".into(), false.into());
+    options.insert("cookies-update".into(), false.into());
+    Ok(Some(GalleryCredentials {
+        config: serde_json::json!({"extractor": options}),
+        cookies,
+        key: key_to_filter,
+    }))
+}
+
+#[cfg(windows)]
+pub(crate) fn cookie_jar(cookies: &[crate::secrets::Cookie]) -> io::Result<Vec<u8>> {
+    use std::fmt::Write as _;
+
+    let mut text = "# Netscape HTTP Cookie File\n".to_owned();
+    for cookie in cookies {
+        writeln!(
+            text,
+            "{}\tFALSE\t{}\tTRUE\t{}\t{}\t{}",
+            cookie.domain, cookie.path, cookie.expires, cookie.name, cookie.value,
+        )
+        .map_err(io::Error::other)?;
+    }
+    Ok(text.into_bytes())
 }
 
 fn parse_gallery_selection(
@@ -347,6 +539,7 @@ fn parse_gallery_selection(
     let mut discarded_rows = false;
     let mut urls = HashSet::new();
     let mut photos = Vec::new();
+    let mut videos = Vec::new();
     let mut photo_identities = BTreeMap::new();
     for (index, line) in json
         .lines()
@@ -363,12 +556,14 @@ fn parse_gallery_selection(
             .as_str()
             .filter(|name| !name.trim().is_empty())
             .unwrap_or("photo");
-        if let Some(photo) = url
-            .as_str()
-            .zip(extension.as_str())
-            .and_then(|(url, extension)| PhotoAsset::new(&address, url, base, extension))
-            && urls.insert(photo.address.clone())
+        let media = url.as_str().zip(extension.as_str());
+        if let Some(photo) =
+            media.and_then(|(url, extension)| PhotoAsset::new(&address, url, base, extension))
         {
+            if !urls.insert(photo.address.clone()) {
+                discarded_rows = true;
+                continue;
+            }
             if let Some(identity) = category
                 .as_str()
                 .zip(sha1.as_str())
@@ -377,17 +572,21 @@ fn parse_gallery_selection(
                 photo_identities.insert(photo.address.clone(), identity);
             }
             photos.push(photo);
+        } else if let Some(video) = media.and_then(|(url, extension)| {
+            crate::gallery::listed_video(&address, url, base, extension)
+        }) {
+            if urls.insert(video.url.clone()) {
+                videos.push(video);
+            }
         } else {
             discarded_rows = true;
         }
-    }
-    if photos.is_empty() && !limited {
-        return Err(io::Error::other("gallery_no_photos"));
     }
     let can_include_original_audio = photos.iter().all(|photo| photo.address != address);
     Ok(GallerySelection {
         address,
         photos,
+        videos,
         photo_identities,
         proxy,
         can_include_original_audio,
@@ -413,7 +612,7 @@ pub async fn probe_with_proxy(
     budget: Duration,
     proxy: Option<&str>,
 ) -> io::Result<ProbeInfo> {
-    probe_with_resources(engine, engine, address, work, mode, budget, proxy).await
+    probe_with_resources(engine, engine, address, work, mode, budget, (proxy, None)).await
 }
 async fn probe_with_resources(
     engine: &Path,
@@ -422,7 +621,7 @@ async fn probe_with_resources(
     work: &Path,
     mode: ProbeMode,
     budget: Duration,
-    proxy: Option<&str>,
+    (proxy, sessions): (Option<&str>, Option<&crate::sessions::SessionStore>),
 ) -> io::Result<ProbeInfo> {
     let proxy = proxy
         .map(|text| {
@@ -435,8 +634,8 @@ async fn probe_with_resources(
     }
     std::fs::create_dir_all(work)?;
     let mut args = media_arguments(bundled_companions);
-    if let Some(proxy) = proxy {
-        args.extend(["--proxy".into(), proxy]);
+    if let Some(proxy) = &proxy {
+        args.extend(["--proxy".into(), proxy.clone()]);
     }
     args.extend([
         "--dump-single-json".into(),
@@ -456,10 +655,84 @@ async fn probe_with_resources(
     let mut warnings = String::new();
     let mut failure = ("download_failed", false);
     let mut filter = DiagnosticFilter::default();
-    let captured = capture::metadata(engine, &args, work, budget, |line| {
-        diagnostic(line, &mut warnings, &mut failure, &mut filter);
-    })
-    .await;
+    #[cfg(not(windows))]
+    let _ = sessions;
+    #[cfg(windows)]
+    let session = if let (Some(sessions), Some(site)) =
+        (sessions, crate::sessions::session_site(&address))
+        && matches!(mode, ProbeMode::Single)
+    {
+        let cookies = sessions.browser_cookies_for_site(&site)?;
+        (!cookies.is_empty()).then_some((site, cookies))
+    } else {
+        None
+    };
+    #[cfg(not(windows))]
+    let authenticated = false;
+    #[cfg(windows)]
+    let authenticated = session.is_some();
+    #[cfg(windows)]
+    let private_capture = if let Some((site, cookies)) = session {
+        if proxy.is_some() {
+            return Err(io::Error::other("session_proxy_conflict"));
+        }
+        let input = crate::private_input::PrivateInput::open_repeated(cookie_jar(&cookies)?)?;
+        let gate = crate::phone_gate::PhoneGate::start_for_site(&site)
+            .await
+            .map_err(|_| io::Error::other("session_transport_unavailable"))?;
+        args.splice(
+            0..0,
+            [
+                "--proxy".into(),
+                gate.proxy_url().into(),
+                "--cookies".into(),
+                input.address().into(),
+            ],
+        );
+        let result = capture::video_metadata(engine, &args, work, budget, input, |line| {
+            if line.starts_with("ERROR:") {
+                let key = friendly_key(line);
+                failure = (
+                    key,
+                    matches!(key, "errUnsupported" | "download_failed") && no_video(line),
+                );
+            }
+        })
+        .await;
+        if gate.refused() {
+            return Err(io::Error::other("session_site_changed"));
+        }
+        let result = result.and_then(|(status, output)| {
+            if !status.success() {
+                return Ok((status, String::new()));
+            }
+            let mut value: serde_json::Value = serde_json::from_str(&output)
+                .map_err(|_| io::Error::other("probe_invalid_data"))?;
+            remove_cookie_metadata(&mut value);
+            let safe = value.to_string();
+            if cookies
+                .iter()
+                .any(|cookie| cookie.value.len() >= 8 && safe.contains(&cookie.value))
+            {
+                return Err(io::Error::other("probe_invalid_data"));
+            }
+            Ok((status, safe))
+        });
+        Some(result)
+    } else {
+        None
+    };
+    #[cfg(not(windows))]
+    let private_capture = None;
+    let captured = match private_capture {
+        Some(result) => result,
+        None => {
+            capture::metadata(engine, &args, work, budget, |line| {
+                diagnostic(line, &mut warnings, &mut failure, &mut filter);
+            })
+            .await
+        }
+    };
     let (status, text) = captured.map_err(|error| {
         if error.kind() == io::ErrorKind::TimedOut {
             io::Error::other("probe_timeout")
@@ -481,10 +754,13 @@ async fn probe_with_resources(
             if !root["title"].is_string() && !root["id"].is_string() {
                 return Err(io::Error::other("probe_invalid_data"));
             }
-            (
-                qdlp_core::media::media_probe_with_names(&text, crate::languages::english_name),
-                None,
-            )
+            let mut media =
+                qdlp_core::media::media_probe_with_names(&text, crate::languages::english_name);
+            if authenticated && let Some(serde_json::Value::Object(media)) = &mut media {
+                media.remove("thumbnail");
+                media.remove("storyboard");
+            }
+            (media, None)
         }
         ProbeMode::Playlist => (None, playlist(&text, Some(&address))),
         ProbeMode::Follow => (None, playlist(&text, None)),
@@ -497,6 +773,19 @@ async fn probe_with_resources(
         playlist: list,
         warnings,
     })
+}
+
+#[cfg(windows)]
+fn remove_cookie_metadata(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(map) => {
+            map.remove("cookies");
+            map.remove("http_headers");
+            map.values_mut().for_each(remove_cookie_metadata);
+        }
+        serde_json::Value::Array(array) => array.iter_mut().for_each(remove_cookie_metadata),
+        _ => {}
+    }
 }
 fn diagnostic(
     line: &str,
@@ -560,7 +849,151 @@ mod gallery_tests {
 
     fn parse_gallery_preview(data: &str) -> io::Result<GalleryPreview> {
         parse_gallery_selection(data, "https://example.test/post".into(), None)
+            .and_then(GallerySelection::require_photos)
             .map(|selection| selection.preview())
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore = "uses the pinned gallery engine and a local synthetic HTTPS gallery"]
+    async fn saved_site_key_authenticates_a_gallery_over_the_private_pipe() {
+        use crate::{
+            engines::VerifiedBinary, phone_gate::site_gate_to_fixture,
+            phone_receiver::PhoneIdentity, private_input::PrivateInput, sessions::SessionStore,
+        };
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let pool = crate::scratch::ScratchPool::open(
+            std::env::temp_dir().join("quietdlp-test-gallery-key"),
+        )
+        .unwrap();
+        let work = pool.create().unwrap();
+        let host = "photos.example.test";
+        let address = format!("https://{host}/index.php?page=post&s=view&id=1");
+        let site = crate::sessions::session_site(&address).unwrap();
+        let store = SessionStore::open(work.path()).unwrap();
+        let secret = "syntheticGallerySecret20261208";
+        store.save_site_key(&address, "12345", secret).unwrap();
+        let mut credentials = gallery_credentials(&store, &site).unwrap().unwrap();
+        // Register an extractor instance for the fixture only. The credential
+        // options below that instance are produced by the app's real store.
+        credentials.config["extractor"]["gelbooru_v02"] =
+            json!({"photos":{"root":format!("https://{host}")}});
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let local = listener.local_addr().unwrap();
+        let gate = site_gate_to_fixture(host, local).await;
+        let tls = PhoneIdentity::generate(local.ip()).unwrap().tls().unwrap();
+        let checked_key = std::cell::Cell::new(false);
+        let denied = std::cell::Cell::new(false);
+        let serve = async {
+            loop {
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut stream = tls.accept(stream).await.unwrap();
+                let mut head = Vec::new();
+                while !head.ends_with(b"\r\n\r\n") {
+                    assert!(head.len() < 16_384);
+                    head.push(stream.read_u8().await.unwrap());
+                }
+                let head = std::str::from_utf8(&head).unwrap();
+                let target = head
+                    .lines()
+                    .next()
+                    .unwrap()
+                    .split_ascii_whitespace()
+                    .nth(1)
+                    .unwrap();
+                let url = url::Url::parse(&format!("https://{host}{target}")).unwrap();
+                let query = url.query_pairs().collect::<BTreeMap<_, _>>();
+                assert_eq!(query.get("page").map(|v| v.as_ref()), Some("dapi"));
+                let authorized = query.get("api_key").is_some_and(|value| value == secret)
+                    && query.get("user_id").is_some_and(|value| value == "12345");
+                let body = if authorized {
+                    checked_key.set(true);
+                    format!(
+                        r#"<posts count="1"><post id="1" file_url="https://{host}/sample.png" title="sample" tags="synthetic" created_at="Tue Dec 08 20:00:00 +0000 2026" md5="00000000000000000000000000000001" /></posts>"#
+                    )
+                } else {
+                    denied.set(true);
+                    "<error>Missing authentication</error>".into()
+                };
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                stream.write_all(response.as_bytes()).await.unwrap();
+                stream.shutdown().await.unwrap();
+            }
+        };
+        let engine = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../app/src-tauri/resources/engines/gallery-dl.exe")
+            .canonicalize()
+            .unwrap();
+        let manifest: serde_json::Value =
+            serde_json::from_str(include_str!("../../../spec/engines.json")).unwrap();
+        let _verified = VerifiedBinary::open(
+            &engine,
+            manifest["gallery-dl.exe"]["sha256"].as_str().unwrap(),
+        )
+        .unwrap();
+        let preview = async |config: serde_json::Value, cookies| {
+            let input = PrivateInput::open(serde_json::to_vec(&config).unwrap()).unwrap();
+            let args = [
+                "--config-ignore".into(),
+                "--config-strict".into(),
+                "--config-json".into(),
+                input.address().into(),
+                "--proxy".into(),
+                gate.proxy_url().into(),
+                // Only the synthetic origin has this ephemeral certificate.
+                "--no-check-certificate".into(),
+                "--no-download".into(),
+                "--print".into(),
+                "prepare:[{_url!j},{filename!j},{extension!j},{category!j},{sha1!j}]".into(),
+                "--".into(),
+                address.clone(),
+            ];
+            assert!(args.iter().all(|arg| !arg.contains(secret)));
+            capture::private_metadata(
+                &engine,
+                &args,
+                work.path(),
+                Duration::from_secs(15),
+                (input, cookies),
+                |line| eprintln!("{}", gate.redact(line)),
+            )
+            .await
+            .unwrap()
+        };
+        let task = async {
+            let mut without_key = credentials.config.clone();
+            without_key["extractor"]
+                .as_object_mut()
+                .unwrap()
+                .remove("photos");
+            let (status, output) = preview(without_key, None).await;
+            assert!(!status.success());
+            assert!(output.trim().is_empty());
+            assert!(denied.get());
+            assert!(!checked_key.get());
+
+            preview(credentials.config, credentials.cookies).await
+        };
+        let (status, output) = tokio::select! {
+            result = task => result,
+            _ = serve => panic!("fixture stopped before the preview completed"),
+        };
+        assert!(status.success(), "{status}");
+        assert!(checked_key.get());
+        assert!(!gate.refused());
+        assert!(!output.contains(secret));
+        let gallery = parse_gallery_selection(&output, address, None).unwrap();
+        assert_eq!(gallery.photos.len(), 1);
+        assert_eq!(
+            gallery.photos[0].address,
+            format!("https://{host}/sample.png")
+        );
+        work.finish().unwrap();
     }
 
     #[test]

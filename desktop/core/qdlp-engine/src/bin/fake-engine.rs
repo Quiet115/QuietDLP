@@ -314,8 +314,60 @@ fn main() {
             args.windows(2)
                 .any(|pair| pair == ["--child-filter", "False"])
         );
+        if url.ends_with("/photo-post-embedded-videos")
+            || url.ends_with("/photo-post-gallery-videos")
+        {
+            if args.windows(2).any(|pair| {
+                pair[0] == "--proxy" && pair[1].trim_end_matches('/').ends_with(":3003")
+            }) {
+                std::process::exit(2);
+            }
+            if url.ends_with("/photo-post-embedded-videos") {
+                println!(
+                    "{}",
+                    serde_json::json!([
+                        "https://fixture.invalid/cover.png",
+                        "Cover",
+                        "png",
+                        "fixture",
+                        "3333333333333333333333333333333333333333"
+                    ])
+                );
+            }
+            for (address, title, extension) in [
+                (
+                    "https://fixture.invalid/original123.webm",
+                    "First video",
+                    "webm",
+                ),
+                (
+                    "https://fixture.invalid/newvideo456.mp4",
+                    "New video",
+                    "mp4",
+                ),
+                ("https://fixture.invalid/document.txt", "Document", "webm"),
+                (
+                    "https://fixture.invalid/private.mp4?expires=123",
+                    "Temporary",
+                    "mp4",
+                ),
+                ("https://localhost/local123.mp4", "Local", "mp4"),
+            ]
+            .into_iter()
+            .take(if args.iter().any(|arg| arg == "--proxy") {
+                5
+            } else {
+                1
+            }) {
+                println!("{}", serde_json::json!([address, title, extension]));
+            }
+            return;
+        }
         if url.ends_with("/photo-post-incomplete") || url.ends_with("/photo-post-mixed-automatic") {
             if let Some(proxy) = args.windows(2).find(|pair| pair[0] == "--proxy") {
+                if proxy[1].trim_end_matches('/').ends_with(":3003") {
+                    std::process::exit(2);
+                }
                 println!(
                     "{}",
                     serde_json::json!([
@@ -468,10 +520,22 @@ fn main() {
                 eprintln!("ERROR: Connection timed out while checking for video");
                 std::process::exit(2);
             }
-            Some("https://fixture.invalid/photo-post-mixed-automatic") => println!(
+            Some("https://fixture.invalid/photo-post-mixed-automatic")
+            | Some("https://fixture.invalid/photo-post-over-limit") => println!(
                 "{}",
                 serde_json::json!({"_type":"playlist","title":"Synthetic mixed page","entries":[{"url":"https://fixture.invalid/one"}]})
             ),
+            Some("https://fixture.invalid/photo-post-embedded-videos") => println!(
+                "{}",
+                serde_json::json!({"_type":"playlist","entries":[
+                    {"webpage_url":"https://fixture.invalid/photo-post-embedded-videos","extractor":"html5","title":"First video"},
+                    {"webpage_url":"https://fixture.invalid/photo-post-embedded-videos","extractor":"html5","title":"Second video"}
+                ]})
+            ),
+            Some("https://fixture.invalid/photo-post-gallery-videos") => {
+                eprintln!("ERROR: Unsupported URL");
+                std::process::exit(2);
+            }
             Some("https://fixture.invalid/broken") => println!("not json"),
             Some("https://fixture.invalid/playlist") => println!(
                 "{}",

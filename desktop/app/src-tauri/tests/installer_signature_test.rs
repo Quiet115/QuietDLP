@@ -26,6 +26,7 @@ async fn official_updater_verifies_the_test_installer_and_rejects_modified_evide
     for (scenario, success) in [
         ("good", true),
         ("bad-signature", false),
+        ("untrusted-key", false),
         ("tampered", false),
         ("cut", false),
         ("inflated-version", false),
@@ -62,7 +63,9 @@ async fn official_updater_verifies_the_test_installer_and_rejects_modified_evide
                 .as_deref()
                 .expect("previously verified fixture");
             match scenario {
-                "bad-signature" | "inflated-version" => assert!(restored.verify(valid).is_err()),
+                "bad-signature" | "untrusted-key" | "inflated-version" => {
+                    assert!(restored.verify(valid).is_err())
+                }
                 "tampered" => {
                     let mut tampered = valid.to_vec();
                     tampered[0] ^= 1;

@@ -268,6 +268,8 @@ export const palettes={
 };
 export const REGISTRY=[
   {id:'session_import',page:'sessions',title:'importCookies',kind:'sessionImport',keywords:'cookies session import login account sesiones importar cuenta acceso'},
+  {id:'site_credentials',page:'sessions',title:'sessionSiteKeys',kind:'sessionImport',keywords:'site api keys credential clave sitio credencial'},
+  {id:'browser_session',page:'sessions',title:'sessionLogin',kind:'sessionImport',keywords:'window sign in browser sesión iniciar acceso ventana navegador'},
   {id:'profile_export',page:'backup',title:'backup',kind:'profileExport',keywords:'export exportar save guardar preferences preferencias json copia'},
   {id:'profile_import',page:'backup',title:'profileImportSettings',kind:'profileImport',keywords:'import importar restore restaurar json'},
   {id:'sponsor_mode',page:'downloads',group:'settingsSponsorGroup',title:'sponsorMode',help:'sponsorHelp',kind:'sponsorMode',advanced:true,keywords:'SponsorBlock sponsor remove mark segments patrocinio publicidad segmentos capitulos'},

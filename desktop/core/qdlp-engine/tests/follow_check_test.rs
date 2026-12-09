@@ -485,7 +485,7 @@ async fn an_imported_mixed_page_waits_for_both_engines_before_establishing_its_b
     let id = store.snapshot().unwrap().remove(0).page.id;
 
     let partial = store
-        .check_with_probe(&id, 1000, &probes, None)
+        .check_with_probe(&id, 1000, &probes, Some("http://127.0.0.1:3003"))
         .await
         .unwrap();
     assert_eq!(
@@ -517,6 +517,163 @@ async fn an_imported_mixed_page_waits_for_both_engines_before_establishing_its_b
     assert_eq!(again.seen_count, complete.seen_count);
     assert!(again.page.pending.is_empty());
     assert_eq!(again.page.counter, 0);
+}
+
+#[tokio::test]
+async fn an_imported_mixed_page_can_start_from_the_readable_side() {
+    let root = common::directory("follow-import-one-readable-side");
+    let state = root.join("state");
+    let engine = root.join("yt-dlp.exe");
+    let fake_engine = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    std::fs::copy(fake_engine, &engine).unwrap();
+    std::fs::copy(fake_engine, root.join("gallery-dl.exe")).unwrap();
+    let probes = ProbeService::open(engine, root.join("probe-work")).unwrap();
+    for (name, reason) in [
+        ("photo-post-mixed-automatic", "gallery_no_photos"),
+        ("photo-post-over-limit", "follow_source_limit"),
+    ] {
+        let folder = state.join(name);
+        let store = FollowStore::open(&folder).unwrap();
+        let mut source = page(&format!("https://fixture.invalid/{name}"));
+        source.engine = FollowEngine::Mixed;
+        source.auto = true;
+        assert_eq!(store.merge_profile_pages(&[source]).unwrap(), 1);
+        let id = store.snapshot().unwrap().remove(0).page.id;
+
+        let baseline = store
+            .check_with_probe(&id, 1000, &probes, None)
+            .await
+            .unwrap();
+        assert_eq!(baseline.page.last_error.as_deref(), Some(reason));
+        assert_eq!(baseline.page.engine, FollowEngine::YtDlp);
+        assert!(!baseline.needs_baseline);
+        assert!(!baseline.page.auto);
+        assert!(baseline.seen_count > 0);
+        assert!(baseline.page.pending.is_empty());
+
+        drop(store);
+        let store = FollowStore::open(&folder).unwrap();
+        assert_eq!(store.get(&id).unwrap(), baseline);
+        let checked = store
+            .check_with_probe(&id, 2000, &probes, None)
+            .await
+            .unwrap();
+        assert_eq!(checked.seen_count, baseline.seen_count);
+        assert!(checked.page.pending.is_empty());
+        assert_eq!(checked.page.counter, 0);
+    }
+}
+
+#[tokio::test]
+async fn a_mixed_follow_keeps_distinct_gallery_videos_and_migrates_the_old_page_baseline() {
+    let root = common::directory("follow-embedded-videos");
+    let engine = root.join("yt-dlp.exe");
+    let fake = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    std::fs::copy(fake, &engine).unwrap();
+    std::fs::copy(fake, root.join("gallery-dl.exe")).unwrap();
+    let probes = ProbeService::open(engine, root.join("probe-work")).unwrap();
+    let source = "https://fixture.invalid/photo-post-embedded-videos";
+    for legacy in [true, false] {
+        let state = root.join(if legacy { "old" } else { "new" });
+        let store = FollowStore::open(&state).unwrap();
+        let mut page = page(source);
+        page.engine = FollowEngine::Mixed;
+        if legacy {
+            store
+                .add(
+                    page,
+                    &[
+                        source.to_owned(),
+                        "gallery:fixture:3333333333333333333333333333333333333333".into(),
+                    ],
+                )
+                .unwrap();
+            let first = store
+                .check_with_probe("page-1", 1000, &probes, None)
+                .await
+                .unwrap();
+            assert!(first.page.pending.is_empty());
+        } else {
+            let first = store
+                .subscribe_with_probe(page, 1000, &probes, None)
+                .await
+                .unwrap();
+            assert_eq!(first.page.engine, FollowEngine::Mixed);
+            assert!(first.page.pending.is_empty());
+        }
+        drop(store);
+
+        let store = FollowStore::open(&state).unwrap();
+        let checked = store
+            .check_with_probe("page-1", 2000, &probes, Some("http://127.0.0.1:3001"))
+            .await
+            .unwrap();
+        assert_eq!(checked.page.pending.len(), 1);
+        assert_eq!(
+            checked.page.pending[0].url,
+            "https://fixture.invalid/newvideo456.mp4"
+        );
+        assert_eq!(checked.page.pending[0].title, "New video");
+        let repeated = store
+            .check_with_probe("page-1", 3000, &probes, Some("http://127.0.0.1:3001"))
+            .await
+            .unwrap();
+        assert_eq!(repeated.page.pending, checked.page.pending);
+        // A temporary gallery failure must not offer the entire landing page
+        // as a new video after the older page mark was replaced.
+        let _ = store
+            .check_with_probe("page-1", 4000, &probes, Some("http://127.0.0.1:3003"))
+            .await;
+        assert_eq!(
+            store.get("page-1").unwrap().page.pending,
+            checked.page.pending
+        );
+    }
+}
+
+#[tokio::test]
+async fn videos_only_can_follow_a_gallery_the_video_engine_cannot_list() {
+    let root = common::directory("follow-gallery-videos-only");
+    let engine = root.join("yt-dlp.exe");
+    let fake = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    std::fs::copy(fake, &engine).unwrap();
+    std::fs::copy(fake, root.join("gallery-dl.exe")).unwrap();
+    let probes = ProbeService::open(engine, root.join("probe-work")).unwrap();
+    let state = root.join("state");
+    let store = FollowStore::open(&state).unwrap();
+    let source = "https://fixture.invalid/photo-post-gallery-videos";
+    let baseline = store
+        .subscribe_with_probe(page(source), 1000, &probes, None)
+        .await
+        .unwrap();
+    assert_eq!(baseline.page.engine, FollowEngine::YtDlp);
+    assert!(baseline.page.pending.is_empty());
+    assert!(baseline.page.last_error.is_none());
+
+    let checked = store
+        .check_with_probe("page-1", 2000, &probes, Some("http://127.0.0.1:3001"))
+        .await
+        .unwrap();
+    assert_eq!(checked.page.pending.len(), 1);
+    assert_eq!(
+        checked.page.pending[0].url,
+        "https://fixture.invalid/newvideo456.mp4"
+    );
+    let queue =
+        qdlp_engine::queue::Queue::open(root.join("queue"), root.join("outputs"), fake.into(), 1)
+            .unwrap();
+    queue.configure_network(true, qdlp_core::connectivity::NetworkState::Offline);
+    let result = store
+        .deliver_pending("page-1", &queue, &qdlp_core::settings::Settings::default())
+        .unwrap();
+    assert_eq!(result.accepted_count, 1);
+    assert_eq!(result.pending_remaining, 0);
+    let second = store
+        .check_with_probe("page-1", 3000, &probes, Some("http://127.0.0.1:3001"))
+        .await
+        .unwrap();
+    assert!(second.page.pending.is_empty());
+    assert_eq!(second.page.counter, 1);
 }
 
 #[tokio::test]

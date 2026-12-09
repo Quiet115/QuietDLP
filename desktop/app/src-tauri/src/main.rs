@@ -8,6 +8,7 @@ mod follow_controls;
 mod following;
 mod integrity;
 mod local;
+mod login;
 mod phone_control;
 mod profiles;
 mod sessions;
@@ -63,6 +64,12 @@ fn main() {
             commands::pick_session_import,
             commands::confirm_session_import,
             commands::clear_session_import,
+            commands::save_site_key,
+            commands::remove_site_key,
+            commands::open_session_login,
+            commands::save_session_login,
+            commands::close_session_login,
+            commands::remove_browser_session,
             phone_control::phone_receiver,
             commands::save_site_rule,
             commands::remove_site_rule,

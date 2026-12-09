@@ -16,7 +16,7 @@ sha2.workspace = true
 url.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Networking_NetworkListManager"] }
+windows = { workspace = true, features = ["Win32_Networking_NetworkListManager", "Win32_System_Pipes"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring"] }
 rustls-platform-verifier = { version = "=0.7.1", default-features = false }

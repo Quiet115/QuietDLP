@@ -114,6 +114,7 @@ impl TrimStoryboard {
             self.proxy.as_deref(),
             MAX_SHEET_BYTES,
             Duration::from_secs(15),
+            None,
         )
         .await
         .map_err(|_| unavailable())?;

@@ -56,6 +56,15 @@ impl Quality {
         }
     }
     pub fn arguments(&self) -> Result<Vec<String>, String> {
+        self.download_arguments("")
+    }
+
+    /// Private sessions use only direct HTTPS media handled by the engine itself.
+    pub fn direct_https_arguments(&self) -> Result<Vec<String>, String> {
+        self.download_arguments("[protocol=https]")
+    }
+
+    fn download_arguments(&self, protocol: &str) -> Result<Vec<String>, String> {
         let mut args: Vec<String> = Vec::new();
         if self.kind == Kind::Photo {
             return Err("photo_engine_required".into());
@@ -69,9 +78,9 @@ impl Quality {
             args.extend([
                 "-f".into(),
                 if self.audio_format == "m4a" {
-                    "ba[ext=m4a]/ba/b".into()
+                    format!("ba[ext=m4a]{protocol}/ba{protocol}/b{protocol}")
                 } else {
-                    "ba/b".into()
+                    format!("ba{protocol}/b{protocol}")
                 },
                 "-x".into(),
                 "--audio-format".into(),
@@ -103,7 +112,7 @@ impl Quality {
             };
             args.extend([
                 "-f".into(),
-                "bv*[format_note!*=?watermarked]+ba/b[format_note!*=?watermarked]/bv*+ba/b".into(),
+                format!("bv*[format_note!*=?watermarked]{protocol}+ba{protocol}/b[format_note!*=?watermarked]{protocol}/bv*{protocol}+ba{protocol}/b{protocol}"),
                 "-S".into(),
                 format!("{resolution},vcodec:h264,acodec:m4a"),
                 "--merge-output-format".into(),

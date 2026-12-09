@@ -19,6 +19,8 @@ struct Services {
     follows: std::sync::Arc<qdlp_engine::following::FollowStore>,
     sessions: std::sync::Arc<qdlp_engine::sessions::SessionStore>,
     cookie_imports: std::sync::Arc<crate::sessions::PendingImports>,
+    login_profile: PathBuf,
+    login_gate: tokio::sync::Mutex<()>,
     follow_worker: std::sync::Arc<crate::following::Worker>,
     probes: qdlp_engine::probe::ProbeService,
     settings: Arc<Mutex<Settings>>,
@@ -436,6 +438,84 @@ pub fn clear_session_import(
     state.ready()?.cookie_imports.clear(&token)
 }
 #[tauri::command]
+pub async fn save_site_key(
+    window: tauri::WebviewWindow,
+    site: String,
+    user: String,
+    key: String,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::sessions::SessionInfo, String> {
+    crate::access::require_main(&window)?;
+    if qdlp_engine::sessions::session_site(&site).is_none()
+        || !qdlp_core::sites::valid_site_keys(&user, &key)
+    {
+        return Err("session_site_key_invalid".into());
+    }
+    let sessions = state.ready()?.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || sessions.save_site_key(&site, &user, &key))
+        .await
+        .map_err(|_| "session_unavailable")?
+        .map_err(|error| error.to_string())
+}
+#[tauri::command]
+pub async fn remove_site_key(
+    window: tauri::WebviewWindow,
+    site: String,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::sessions::SessionInfo, String> {
+    crate::access::require_main(&window)?;
+    let sessions = state.ready()?.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || sessions.remove_site_key(&site))
+        .await
+        .map_err(|_| "session_unavailable")?
+        .map_err(|error| error.to_string())
+}
+#[tauri::command]
+pub async fn open_session_login(
+    window: tauri::WebviewWindow,
+    site: String,
+    attempt: u32,
+    state: tauri::State<'_, Application>,
+) -> Result<String, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let _gate = state.login_gate.lock().await;
+    crate::login::open(&window, &site, state.login_profile.clone(), attempt)
+}
+#[tauri::command]
+pub async fn save_session_login(
+    window: tauri::WebviewWindow,
+    site: String,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::sessions::SessionInfo, String> {
+    crate::access::require_main(&window)?;
+    let state = state.ready()?;
+    let _gate = state.login_gate.lock().await;
+    crate::login::save(&window, &site, state.sessions.clone()).await
+}
+#[tauri::command]
+pub async fn close_session_login(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Application>,
+) -> Result<(), String> {
+    crate::access::require_main(&window)?;
+    let _gate = state.ready()?.login_gate.lock().await;
+    crate::login::close(&window)
+}
+#[tauri::command]
+pub async fn remove_browser_session(
+    window: tauri::WebviewWindow,
+    site: String,
+    state: tauri::State<'_, Application>,
+) -> Result<qdlp_engine::sessions::SessionInfo, String> {
+    crate::access::require_main(&window)?;
+    let sessions = state.ready()?.sessions.clone();
+    tauri::async_runtime::spawn_blocking(move || sessions.remove_browser_session(&site))
+        .await
+        .map_err(|_| "session_unavailable")?
+        .map_err(|error| error.to_string())
+}
+#[tauri::command]
 pub fn retry_shutdown(
     window: tauri::WebviewWindow,
     app: tauri::AppHandle,
@@ -625,7 +705,7 @@ pub async fn probe_link(
         let _picking = state.galleries.begin_pick()?;
         return match state
             .probes
-            .inspect_media_or_gallery(&url, proxy.as_deref())
+            .inspect_media_or_gallery_with_sessions(&url, proxy.as_deref(), Some(&state.sessions))
             .await
             .map_err(failure)?
         {
@@ -642,7 +722,7 @@ pub async fn probe_link(
     }
     let info = state
         .probes
-        .inspect_with_proxy(
+        .inspect_with_sessions(
             &url,
             if playlist {
                 ProbeMode::Playlist
@@ -650,6 +730,7 @@ pub async fn probe_link(
                 ProbeMode::Single
             },
             proxy.as_deref(),
+            Some(&state.sessions),
         )
         .await
         .map_err(failure)?;
@@ -760,7 +841,12 @@ pub async fn probe_gallery(
     let proxy = state.settings.lock().map_err(failure)?.proxy();
     let selection = state
         .probes
-        .inspect_gallery_target(&url, proxy.as_deref(), target.unwrap_or_default())
+        .inspect_gallery_with_sessions(
+            &url,
+            proxy.as_deref(),
+            target.unwrap_or_default(),
+            &state.sessions,
+        )
         .await
         .map_err(failure)?;
     GalleryChoice::store(&state.galleries, selection)
@@ -842,7 +928,7 @@ pub async fn enqueue(
     let subtitles = processing.subtitles.clone();
     let id = state
         .queue
-        .enqueue_configured(&url, quality.clone(), trim, processing)
+        .enqueue_from_pc(&url, quality.clone(), trim, processing)
         .map_err(failure)?;
     let (remembered, remembered_subtitles, warning) =
         match remember_download_choices(state, &quality, subtitles.as_ref()) {
@@ -1864,6 +1950,7 @@ fn open_services(
         .with_managed_engine(managed_engine.clone())?
         .with_managed_gallery(managed_gallery)?;
     let phone_root = roots.state_root.clone();
+    let login_profile = roots.work_dir("session-webview")?;
     let queue = Queue::open_with_conversion_at(
         roots.state_root,
         roots.work_root,
@@ -1873,7 +1960,9 @@ fn open_services(
         engines.join("ffprobe.exe"),
         settings.max_parallel(),
     )?
-    .with_managed_engine(managed_engine.clone())?;
+    .with_managed_engine(managed_engine.clone())?
+    .with_site_sessions(sessions.clone())?;
+    follows.reconcile_missing_photos(&queue)?;
     let settings = crate::profiles::recover_restore(
         &profile_restore_store,
         &settings_store,
@@ -1903,6 +1992,8 @@ fn open_services(
         follows,
         sessions,
         cookie_imports: std::sync::Arc::new(crate::sessions::PendingImports::default()),
+        login_profile,
+        login_gate: tokio::sync::Mutex::new(()),
         follow_worker,
         probes,
         settings,

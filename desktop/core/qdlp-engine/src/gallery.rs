@@ -40,6 +40,8 @@ pub struct PhotoAsset {
     pub(crate) address: String,
     pub(crate) filename: String,
     extension: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) use_site_session: bool,
 }
 
 impl PhotoAsset {
@@ -65,6 +67,7 @@ impl PhotoAsset {
             address,
             filename: windows_name(&format!("{name}.{extension}")),
             extension,
+            use_site_session: false,
         };
         photo.is_allowed_from(gallery).then_some(photo)
     }
@@ -86,29 +89,69 @@ impl PhotoAsset {
         {
             return false;
         }
-        if is_local_web_url(gallery) {
-            return Url::parse(gallery)
-                .ok()
-                .zip(Url::parse(&address).ok())
-                .is_some_and(|(gallery, image)| gallery.origin() == image.origin());
-        }
-        if is_local_web_url(&self.address) {
-            return false;
-        }
-        #[cfg(windows)]
-        if Url::parse(&self.address)
-            .ok()
-            .and_then(|url| match url.host()? {
-                url::Host::Ipv4(address) => Some(address.into()),
-                url::Host::Ipv6(address) => Some(address.into()),
-                url::Host::Domain(_) => None,
-            })
-            .is_some_and(crate::network::requires_address_review)
-        {
-            return false;
-        }
-        true
+        allowed_asset_address(gallery, &address)
     }
+}
+
+fn allowed_asset_address(gallery: &str, address: &str) -> bool {
+    if is_local_web_url(gallery) {
+        return Url::parse(gallery)
+            .ok()
+            .zip(Url::parse(address).ok())
+            .is_some_and(|(gallery, asset)| gallery.origin() == asset.origin());
+    }
+    if is_local_web_url(address) {
+        return false;
+    }
+    #[cfg(windows)]
+    if Url::parse(address)
+        .ok()
+        .and_then(|url| match url.host()? {
+            url::Host::Ipv4(address) => Some(address.into()),
+            url::Host::Ipv6(address) => Some(address.into()),
+            url::Host::Domain(_) => None,
+        })
+        .is_some_and(crate::network::requires_address_review)
+    {
+        return false;
+    }
+    true
+}
+
+/// Allow standalone, stable files for the download engine. A signed address,
+/// manifest or arbitrary link is not a portable gallery video.
+pub(crate) fn listed_video(
+    source: &str,
+    address: &str,
+    name: &str,
+    extension: &str,
+) -> Option<qdlp_core::selection::PlaylistEntry> {
+    if address.len() > 8192 || address.chars().any(char::is_control) {
+        return None;
+    }
+    let clean = web_url(address)?;
+    let mut url = Url::parse(&clean).ok()?;
+    let file = url.path_segments()?.next_back()?;
+    let format = file.rsplit_once('.')?.1.to_ascii_lowercase();
+    if url.scheme() != "https"
+        || !matches!(
+            format.as_str(),
+            "mp4" | "webm" | "mov" | "m4v" | "mkv" | "ogv"
+        )
+        || !format.eq_ignore_ascii_case(extension)
+        || !allowed_asset_address(source, &clean)
+        || url.query_pairs().any(|(key, _)| !key.starts_with("utm_"))
+    {
+        return None;
+    }
+    let title = windows_name(if name.trim().is_empty() { file } else { name });
+    url.set_query(None);
+    url.set_fragment(None);
+    Some(qdlp_core::selection::PlaylistEntry {
+        title,
+        url: url.into(),
+        thumbnail: None,
+    })
 }
 
 pub(crate) fn matching_image(extension: &str, bytes: &[u8]) -> bool {
@@ -137,6 +180,7 @@ pub(crate) async fn fetch_photo(
     gallery: &str,
     asset: &PhotoAsset,
     proxy: Option<&str>,
+    sessions: Option<&crate::sessions::SessionStore>,
 ) -> io::Result<Vec<u8>> {
     let bytes = fetch_image_bytes_limited(
         gallery,
@@ -144,6 +188,7 @@ pub(crate) async fn fetch_photo(
         proxy,
         32 * 1024 * 1024,
         Duration::from_secs(60),
+        sessions.filter(|_| asset.use_site_session),
     )
     .await?;
     if !matching_image(&asset.extension, &bytes) {
@@ -159,6 +204,7 @@ pub(crate) async fn fetch_image_bytes_limited(
     proxy: Option<&str>,
     max_bytes: usize,
     timeout: Duration,
+    sessions: Option<&crate::sessions::SessionStore>,
 ) -> io::Result<Vec<u8>> {
     if !asset.is_allowed_from(gallery) {
         return Err(io::Error::other("invalid_gallery_photo"));
@@ -166,6 +212,15 @@ pub(crate) async fn fetch_image_bytes_limited(
     let image =
         Url::parse(&asset.address).map_err(|_| io::Error::other("invalid_gallery_photo"))?;
     let origin = image.origin();
+    let (cookies, cookie_header) = match (sessions, crate::sessions::session_site(gallery)) {
+        (Some(sessions), Some(site)) if site.origin() == origin && proxy.is_none() => {
+            let cookies = sessions.browser_cookies_for_site(&site)?;
+            let header = site_cookie_header(&image, &cookies);
+            (cookies, header)
+        }
+        _ => (Vec::new(), None),
+    };
+    let redirect_cookie = cookie_header.clone();
     let mut builder = reqwest::Client::builder()
         .tls_backend_preconfigured(crate::transport::tls_config()?)
         .redirect(reqwest::redirect::Policy::custom(move |attempt| {
@@ -175,6 +230,9 @@ pub(crate) async fn fetch_image_bytes_limited(
                 && destination.username().is_empty()
                 && destination.password().is_none()
                 && destination.as_str().len() <= 8192
+                && redirect_cookie.as_ref().is_none_or(|header| {
+                    site_cookie_header(destination, &cookies).as_ref() == Some(header)
+                })
             {
                 attempt.follow()
             } else {
@@ -201,11 +259,11 @@ pub(crate) async fn fetch_image_bytes_limited(
     let client = builder
         .build()
         .map_err(|_| io::Error::other("gallery_transfer_failed"))?;
-    let mut response = client
-        .get(image)
-        .send()
-        .await
-        .map_err(photo_request_error)?;
+    let mut request = client.get(image);
+    if let Some(header) = cookie_header {
+        request = request.header(reqwest::header::COOKIE, header);
+    }
+    let mut response = request.send().await.map_err(photo_request_error)?;
     if !response.status().is_success() {
         let message = match response.status().as_u16() {
             301 | 302 | 303 | 307 | 308 => "gallery_photo_redirected",
@@ -236,6 +294,37 @@ pub(crate) async fn fetch_image_bytes_limited(
 }
 
 #[cfg(windows)]
+fn site_cookie_header(
+    url: &Url,
+    cookies: &[crate::secrets::Cookie],
+) -> Option<reqwest::header::HeaderValue> {
+    let site = crate::sessions::session_site(url.as_str())?;
+    let host = site.host_str()?;
+    let now = std::time::SystemTime::UNIX_EPOCH.elapsed().ok()?.as_secs() as i64;
+    let mut scoped = crate::secrets::cookies_for(cookies, host, true, url.path(), now);
+    scoped.retain(|cookie| cookie.secure && !cookie.subdomains && cookie.domain == host);
+    scoped.sort_by_key(|cookie| std::cmp::Reverse(cookie.path.len()));
+    let value = scoped
+        .into_iter()
+        .filter(|cookie| {
+            reqwest::header::HeaderName::from_bytes(cookie.name.as_bytes()).is_ok()
+                && cookie
+                    .value
+                    .bytes()
+                    .all(|c| c.is_ascii_graphic() && !b"\";,\\ ".contains(&c))
+        })
+        .map(|cookie| format!("{}={}", cookie.name, cookie.value))
+        .collect::<Vec<_>>()
+        .join("; ");
+    if value.is_empty() {
+        return None;
+    }
+    let mut header = reqwest::header::HeaderValue::from_str(&value).ok()?;
+    header.set_sensitive(true);
+    Some(header)
+}
+
+#[cfg(windows)]
 struct PublicPhotoDns;
 
 #[cfg(windows)]
@@ -256,6 +345,7 @@ pub(crate) async fn fetch_image_bytes_limited(
     _: Option<&str>,
     _: usize,
     _: Duration,
+    _: Option<&crate::sessions::SessionStore>,
 ) -> io::Result<Vec<u8>> {
     Err(io::Error::other("gallery_transfer_failed"))
 }
@@ -282,6 +372,41 @@ fn photo_request_error(error: reqwest::Error) -> io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn photo_session_only_adds_live_secure_cookies_for_the_exact_host_and_path() {
+        let login = crate::secrets::Cookie {
+            domain: "photos.example".into(),
+            subdomains: false,
+            path: "/private".into(),
+            secure: true,
+            expires: 0,
+            name: "session".into(),
+            value: "synthetic".into(),
+        };
+        let mut expired = login.clone();
+        expired.expires = 1;
+        expired.name = "expired".into();
+        let mut wide = login.clone();
+        wide.domain = "example".into();
+        wide.subdomains = true;
+        wide.name = "wide".into();
+        let cookies = [login, expired, wide];
+        let scoped = |address| site_cookie_header(&Url::parse(address).unwrap(), &cookies);
+        let header = scoped("https://photos.example/private/asset.png").unwrap();
+        assert_eq!(header, "session=synthetic");
+        assert!(header.is_sensitive());
+        for address in [
+            "https://photos.example/private-other/asset.png",
+            "https://sub.photos.example/private/asset.png",
+            "https://other.example/private/asset.png",
+            "https://photos.example:8443/private/asset.png",
+            "http://photos.example/private/asset.png",
+        ] {
+            assert!(scoped(address).is_none(), "{address}");
+        }
+    }
 
     #[cfg(windows)]
     #[test]
@@ -376,10 +501,12 @@ mod tests {
             let gallery = format!("{origin}/gallery");
             let asset =
                 PhotoAsset::new(&gallery, &format!("{origin}/photo-0.png"), "test", "png").unwrap();
-            let result =
-                tokio::time::timeout(Duration::from_secs(5), fetch_photo(&gallery, &asset, None))
-                    .await
-                    .unwrap();
+            let result = tokio::time::timeout(
+                Duration::from_secs(5),
+                fetch_photo(&gallery, &asset, None, None),
+            )
+            .await
+            .unwrap();
             if redirects <= 5 {
                 assert_eq!(result.unwrap(), png);
             } else {
@@ -429,11 +556,13 @@ mod tests {
             let gallery = format!("{origin}/gallery");
             let asset =
                 PhotoAsset::new(&gallery, &format!("{origin}/fixture.png"), "test", "png").unwrap();
-            let error =
-                tokio::time::timeout(Duration::from_secs(5), fetch_photo(&gallery, &asset, None))
-                    .await
-                    .unwrap()
-                    .unwrap_err();
+            let error = tokio::time::timeout(
+                Duration::from_secs(5),
+                fetch_photo(&gallery, &asset, None, None),
+            )
+            .await
+            .unwrap()
+            .unwrap_err();
             server.await.unwrap();
             assert_eq!(
                 qdlp_core::errors::friendly_key(&error.to_string()),

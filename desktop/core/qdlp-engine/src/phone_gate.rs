@@ -92,6 +92,7 @@ impl ApprovedDestination {
 struct Shared {
     expected: String,
     approved: Option<ApprovedDestination>,
+    site: Option<ApprovedDestination>,
     route: Box<dyn Route>,
     refused: AtomicBool,
 }
@@ -108,8 +109,23 @@ impl PhoneGate {
         Self::start_with(approved, Box::new(SystemRoute)).await
     }
 
+    #[cfg(windows)]
+    pub(crate) async fn start_for_site(site: &url::Url) -> io::Result<Self> {
+        let site = ApprovedDestination::from_url(site.as_str())
+            .ok_or_else(|| io::Error::other("invalid_url"))?;
+        Self::bind(None, Some(site), Box::new(SystemRoute)).await
+    }
+
     async fn start_with(
         approved: Option<ApprovedDestination>,
+        route: Box<dyn Route>,
+    ) -> io::Result<Self> {
+        Self::bind(approved, None, route).await
+    }
+
+    async fn bind(
+        approved: Option<ApprovedDestination>,
+        site: Option<ApprovedDestination>,
         route: Box<dyn Route>,
     ) -> io::Result<Self> {
         let mut secret = [0_u8; 24];
@@ -121,6 +137,7 @@ impl PhoneGate {
         let shared = Arc::new(Shared {
             expected: base64::engine::general_purpose::STANDARD.encode(format!("{USER}:{token}")),
             approved,
+            site,
             route,
             refused: AtomicBool::new(false),
         });
@@ -429,6 +446,9 @@ async fn serve(mut client: TcpStream, shared: &Shared) -> io::Result<()> {
     }
     if head.method == "CONNECT" {
         tunnel(client, shared, &head, &early).await
+    } else if shared.site.is_some() {
+        shared.refused.store(true, Ordering::SeqCst);
+        answer(&mut client, "403 Forbidden").await
     } else {
         forward(client, shared, &head, early).await
     }
@@ -443,6 +463,14 @@ async fn tunnel(
     let Some((host, port)) = authority(&head.target) else {
         return answer(&mut client, "400 Bad Request").await;
     };
+    if shared
+        .site
+        .as_ref()
+        .is_some_and(|site| site.host != host || site.port != port)
+    {
+        shared.refused.store(true, Ordering::SeqCst);
+        return answer(&mut client, "403 Forbidden").await;
+    }
     let mut server = match dial(shared, &host, port).await {
         Ok(server) => server,
         Err(status) => return answer(&mut client, status).await,
@@ -612,3 +640,6 @@ fn rewrite_response(head: &[u8]) -> Option<(Vec<u8>, bool)> {
 #[cfg(test)]
 #[path = "phone_gate_tests.rs"]
 mod tests;
+
+#[cfg(all(test, windows))]
+pub(crate) use tests::site_gate_to_fixture;

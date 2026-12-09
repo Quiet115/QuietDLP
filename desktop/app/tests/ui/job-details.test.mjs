@@ -25,6 +25,22 @@ function fixture(language='en',perform=null){
   return {controller,dialogs,calls,focus,set:value=>{item=value;},get:()=>item};
 }
 
+test('an open details dialog announces progress only for its own task',()=>{
+  const f=fixture('es');
+  assert.equal(f.controller.announce('one','Descarga de prueba: 25%'),false);
+  f.controller.open('one');
+  const dialog=f.dialogs[0];
+  const live=dialog.children.find(node=>node.attributes.role==='status'&&node.attributes.class==='sr-only');
+  assert.ok(live);
+  assert.equal(live.attributes['aria-atomic'],'true');
+  assert.equal(f.controller.announce('other','Otra descarga: 75%'),false);
+  assert.equal(live.textContent,'');
+  assert.equal(f.controller.announce('one','Descarga de prueba: 25%'),true);
+  assert.equal(live.textContent,'Descarga de prueba: 25%');
+  f.controller.close();
+  assert.equal(f.controller.announce('one','Descarga de prueba: 50%'),false);
+});
+
 test('details keep a followed new marker until a confirmed queue update clears it',()=>{
   const f=fixture('es');f.set({...f.get(),state:'done',progress:0,fresh:true,follow_id:'former-page'});f.controller.open('one');
   assert.equal(f.dialogs[0].children[2].textContent,languages.es.done+' · '+languages.es.followNew);
@@ -126,6 +142,14 @@ test('a failed verification cannot supply any text to the clipboard',async()=>{
   await assert.rejects(copyVerifiedOutputPath(async()=>{throw 'history_output_unavailable';},write),
     error=>error==='history_output_unavailable');
   assert.deepEqual(written,[path]);
+});
+
+test('copy file path preserves the verified UNC path',async()=>{
+  const path=String.raw`\\?\UNC\localhost\test-fixtures\vídeos de prueba\Synthetic.mp4`;
+  let copied;
+  const result=await copyVerifiedOutputPath(async()=>path,async pending=>{copied=await pending;});
+  assert.equal(copied,path);
+  assert.deepEqual(result,{notice:'outputPathCopied'});
 });
 
 test('segment details show the captured action and categories and clear when no longer present',()=>{

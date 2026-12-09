@@ -6,6 +6,132 @@ mod common;
 const FIRST: &str = "# Netscape HTTP Cookie File\n.example.test\tTRUE\t/private\tTRUE\t0\tmarker\tsynthetic-private-value\nother.test\tFALSE\t/\tFALSE\t200\tmarker\tsynthetic-other-value\n";
 
 #[test]
+fn site_keys_are_encrypted_and_only_selected_for_the_exact_https_site() {
+    let root = common::directory("session-site-keys");
+    let store = SessionStore::open(&root).unwrap();
+    store.import_cookies(FIRST).unwrap();
+    let address = "https://images.example.test/";
+    let key = "fixtureSiteKey20261208";
+    let info = store.save_site_key(address, "12345", key).unwrap();
+    assert_eq!(info.cookie_count, 2);
+    assert_eq!(info.site_key_hosts, ["images.example.test"]);
+    assert!(!serde_json::to_string(&info).unwrap().contains(key));
+    let store = SessionStore::open(&root).unwrap();
+    assert!(
+        store
+            .site_key_for("https://images.example.test/post")
+            .unwrap()
+            .is_some_and(|value| value.key == key && value.user == "12345")
+    );
+    for unrelated in [
+        "http://images.example.test/",
+        "https://images.example.test:8443/",
+        "https://images.other.test/",
+        "https://sub.images.example.test/",
+    ] {
+        assert!(store.site_key_for(unrelated).unwrap().is_none());
+    }
+    let before = fs::read(root.join("sessions.json")).unwrap();
+    assert!(!before.windows(key.len()).any(|part| part == key.as_bytes()));
+    assert!(
+        store
+            .save_site_key("https://localhost", "12345", key)
+            .is_err()
+    );
+    assert!(store.save_site_key(address, "12345", "short").is_err());
+    assert_eq!(fs::read(root.join("sessions.json")).unwrap(), before);
+    store
+        .import_cookies("next.test\tFALSE\t/\tTRUE\t0\tmarker\tsynthetic-next-value")
+        .unwrap();
+    assert_eq!(
+        store.metadata().unwrap().site_key_hosts,
+        ["images.example.test"]
+    );
+    assert!(
+        store
+            .remove_site_key(address)
+            .unwrap()
+            .site_key_hosts
+            .is_empty()
+    );
+    let store = SessionStore::open(&root).unwrap();
+    assert!(store.site_key_for(address).unwrap().is_none());
+    assert_eq!(store.metadata().unwrap().domains, ["next.test"]);
+}
+
+#[test]
+fn browser_sessions_leave_imports_in_place_and_accept_only_exact_secure_cookies() {
+    let root = common::directory("session-browser-site");
+    let store = SessionStore::open(&root).unwrap();
+    store.import_cookies(FIRST).unwrap();
+    let site = "https://media.example.test/login";
+    let cookie = qdlp_engine::secrets::Cookie {
+        domain: "media.example.test".into(),
+        subdomains: false,
+        path: "/private".into(),
+        secure: true,
+        expires: 100,
+        name: "login".into(),
+        value: "browser-secret-fixture".into(),
+    };
+    let saved = store
+        .save_browser_session(site, vec![cookie.clone()])
+        .unwrap();
+    assert_eq!(saved.cookie_count, 3);
+    assert_eq!(saved.browser_session_hosts, ["media.example.test"]);
+    for alternative in [
+        qdlp_engine::secrets::Cookie {
+            domain: "example.test".into(),
+            ..cookie.clone()
+        },
+        qdlp_engine::secrets::Cookie {
+            subdomains: true,
+            ..cookie.clone()
+        },
+        qdlp_engine::secrets::Cookie {
+            secure: false,
+            ..cookie.clone()
+        },
+    ] {
+        assert!(store.save_browser_session(site, vec![alternative]).is_err());
+    }
+    let store = SessionStore::open(&root).unwrap();
+    assert_eq!(store.metadata().unwrap(), saved);
+    let selected = store
+        .cookies_for("media.example.test", true, "/private/video", 1)
+        .unwrap();
+    assert!(selected.contains(&cookie));
+    for (host, secure, path, now) in [
+        ("other.example.test", true, "/private", 1),
+        ("media.example.test", false, "/private", 1),
+        ("media.example.test", true, "/public", 1),
+        ("media.example.test", true, "/private/video", 101),
+    ] {
+        assert!(
+            !store
+                .cookies_for(host, secure, path, now)
+                .unwrap()
+                .contains(&cookie)
+        );
+    }
+    assert!(
+        store
+            .remove_browser_session(site)
+            .unwrap()
+            .browser_session_hosts
+            .is_empty()
+    );
+    assert_eq!(
+        SessionStore::open(&root)
+            .unwrap()
+            .metadata()
+            .unwrap()
+            .cookie_count,
+        2
+    );
+}
+
+#[test]
 fn preparing_an_import_is_read_only_and_commits_the_exact_reviewed_contents() {
     let root = common::directory("session-prepare");
     let store = SessionStore::open(&root).unwrap();

@@ -105,6 +105,7 @@ type Side<T> = Option<io::Result<T>>;
 struct Discovered {
     entries: Vec<PlaylistEntry>,
     photo_identities: BTreeMap<String, String>,
+    replaced_page_entry: Option<(String, Vec<String>)>,
 }
 impl Discovered {
     fn baseline(&self) -> BTreeSet<String> {
@@ -131,8 +132,39 @@ struct Listed {
     title: Option<String>,
     videos: Side<Vec<PlaylistEntry>>,
     photos: Side<Discovered>,
+    replaced_page_entry: Option<(String, Vec<String>)>,
 }
+
+struct PartialListing {
+    warning: &'static str,
+    baseline_engine: Option<qdlp_core::follow::FollowEngine>,
+}
+
 impl Listed {
+    fn partial(&self, needs_baseline: bool) -> Option<PartialListing> {
+        use qdlp_core::follow::FollowEngine;
+        let (error, surviving_engine, warning) = match (&self.videos, &self.photos) {
+            (Some(Ok(_)), Some(Err(error))) => {
+                (error, FollowEngine::YtDlp, "follow_photos_unreadable")
+            }
+            (Some(Err(error)), Some(Ok(_))) => {
+                (error, FollowEngine::Gallery, "follow_videos_unreadable")
+            }
+            _ => return None,
+        };
+        let reason = probe_failure_key(error);
+        if needs_baseline && matches!(reason, "follow_source_limit" | "gallery_no_photos") {
+            return Some(PartialListing {
+                warning: reason,
+                baseline_engine: Some(surviving_engine),
+            });
+        }
+        Some(PartialListing {
+            warning,
+            baseline_engine: None,
+        })
+    }
+
     /// The entries of every side that worked. Fails only when none did.
     fn combined(self, address: &str) -> io::Result<(String, Discovered)> {
         let title = self.title.map_or_else(
@@ -145,7 +177,11 @@ impl Listed {
                 ..Default::default()
             })
         });
-        let (mut combined, mut failure, mut worked) = (Discovered::default(), None, false);
+        let mut combined = Discovered {
+            replaced_page_entry: self.replaced_page_entry,
+            ..Default::default()
+        };
+        let (mut failure, mut worked) = (None, false);
         for side in [videos, self.photos].into_iter().flatten() {
             match side {
                 Ok(found) => {
@@ -164,8 +200,8 @@ impl Listed {
         }
     }
 }
-/// Videos come from the video program and photos from the gallery program, so
-/// nothing is listed twice. A busy probe is returned at once and changes nothing.
+/// A regular video playlist has priority. A gallery can supply standalone videos
+/// when the primary engine only returns the enclosing page or audio files.
 async fn list_page(
     probes: &crate::probe::ProbeService,
     address: &str,
@@ -174,7 +210,9 @@ async fn list_page(
 ) -> io::Result<Listed> {
     use qdlp_core::follow::FollowEngine;
     let mut title = None;
-    let videos = if engine == FollowEngine::Gallery {
+    let mut had_page_entry = false;
+    let source = web_url(address).ok_or_else(|| io::Error::other("invalid_url"))?;
+    let mut videos = if engine == FollowEngine::Gallery {
         None
     } else {
         let found = probes
@@ -188,7 +226,60 @@ async fn list_page(
                     return Err(io::Error::other("follow_source_limit"));
                 }
                 title = Some(list.title);
-                Ok(list.entries)
+                let mut entries = list.entries;
+                entries.retain(|entry| {
+                    let is_page = entry.url == source;
+                    had_page_entry |= is_page;
+                    !is_page
+                });
+                if entries.is_empty() && had_page_entry {
+                    return Err(io::Error::other("probe_invalid_data"));
+                }
+                Ok(entries)
+            });
+        if found
+            .as_ref()
+            .is_err_and(|error| error.to_string() == "probe_busy")
+        {
+            return Err(io::Error::other("probe_busy"));
+        }
+        Some(found)
+    };
+    let can_use_gallery_videos = match videos.as_ref() {
+        Some(Ok(entries)) => entries.iter().all(|entry| is_direct_audio(&entry.url)),
+        Some(Err(error)) => matches!(
+            probe_failure_key(error),
+            "errUnsupported" | "probe_invalid_data"
+        ),
+        None => false,
+    };
+    let mut replaced_page_entry = None;
+    let gallery = if engine == FollowEngine::YtDlp && !can_use_gallery_videos {
+        None
+    } else {
+        let found = probes
+            .inspect_follow_gallery(address, proxy)
+            .await
+            .and_then(|mut selection| {
+                if selection.limited {
+                    return Err(io::Error::other("follow_source_limit"));
+                }
+                if can_use_gallery_videos && !selection.videos.is_empty() {
+                    let mut entries = videos.take().and_then(Result::ok).unwrap_or_default();
+                    if had_page_entry {
+                        replaced_page_entry = Some((
+                            source,
+                            selection
+                                .videos
+                                .iter()
+                                .map(|entry| entry.url.clone())
+                                .collect(),
+                        ));
+                    }
+                    entries.append(&mut selection.videos);
+                    videos = Some(Ok(entries));
+                }
+                Ok(selection)
             });
         if found
             .as_ref()
@@ -201,38 +292,41 @@ async fn list_page(
     let photos = if engine == FollowEngine::YtDlp {
         None
     } else {
-        let found = probes
-            .inspect_gallery(address, proxy)
-            .await
-            .and_then(|selection| {
-                if selection.limited {
-                    return Err(io::Error::other("follow_source_limit"));
-                }
-                Ok(Discovered {
-                    entries: selection
-                        .photos
-                        .into_iter()
-                        .map(|photo| PlaylistEntry {
-                            thumbnail: Some(photo.address.clone()),
-                            url: photo.address,
-                            title: photo.filename,
-                        })
-                        .collect(),
-                    photo_identities: selection.photo_identities,
-                })
-            });
-        if found
-            .as_ref()
-            .is_err_and(|error| error.to_string() == "probe_busy")
-        {
-            return Err(io::Error::other("probe_busy"));
-        }
-        Some(found)
+        gallery.map(|result| {
+            let selection = result?;
+            if selection.photos.is_empty() {
+                return Err(io::Error::other("gallery_no_photos"));
+            }
+            Ok(Discovered {
+                entries: selection
+                    .photos
+                    .into_iter()
+                    .map(|photo| PlaylistEntry {
+                        thumbnail: Some(photo.address.clone()),
+                        url: photo.address,
+                        title: photo.filename,
+                    })
+                    .collect(),
+                photo_identities: selection.photo_identities,
+                ..Default::default()
+            })
+        })
     };
     Ok(Listed {
         title,
         videos,
         photos,
+        replaced_page_entry,
+    })
+}
+
+fn is_direct_audio(address: &str) -> bool {
+    let path = address.split(['?', '#']).next().unwrap_or_default();
+    path.rsplit_once('.').is_some_and(|(_, extension)| {
+        matches!(
+            extension.to_ascii_lowercase().as_str(),
+            "mp3" | "m4a" | "opus" | "flac" | "wav" | "ogg" | "oga" | "aac"
+        )
     })
 }
 #[derive(Debug, Clone, PartialEq)]
@@ -669,10 +763,7 @@ impl FollowStore {
                 .collect(),
         })
     }
-    fn change(
-        &self,
-        action: impl FnOnce(&mut Book) -> io::Result<FollowSnapshot>,
-    ) -> io::Result<FollowSnapshot> {
+    fn change<T>(&self, action: impl FnOnce(&mut Book) -> io::Result<T>) -> io::Result<T> {
         let mut current = self
             .book
             .lock()
@@ -738,18 +829,25 @@ impl FollowStore {
         listed: &[PlaylistEntry],
         checked_at: i64,
     ) -> io::Result<FollowSnapshot> {
-        self.record_discoveries(id, listed, &BTreeMap::new(), checked_at, None)
+        self.record_discoveries(
+            id,
+            &Discovered {
+                entries: listed.to_vec(),
+                ..Default::default()
+            },
+            checked_at,
+            None,
+        )
     }
     fn record_discoveries(
         &self,
         id: &str,
-        listed: &[PlaylistEntry],
-        photo_identities: &BTreeMap<String, String>,
+        found: &Discovered,
         checked_at: i64,
-        warning: Option<&'static str>,
+        partial: Option<PartialListing>,
     ) -> io::Result<FollowSnapshot> {
         if checked_at < 0
-            || listed.iter().any(|e| {
+            || found.entries.iter().any(|e| {
                 !valid_link(&e.url) || e.thumbnail.as_deref().is_some_and(|t| !valid_link(t))
             })
         {
@@ -758,13 +856,27 @@ impl FollowStore {
         self.change(|book| {
             let record = book.record_mut(id)?;
             record.page.last_check = record.page.last_check.max(checked_at);
-            record.page.last_error = warning.map(str::to_owned);
+            record.page.last_error = partial.as_ref().map(|side| side.warning.to_owned());
             if record.needs_baseline {
-                if warning.is_none() {
-                    record.seen = baseline_marks(listed, photo_identities);
+                let baseline_engine = partial.as_ref().and_then(|side| side.baseline_engine);
+                if partial.is_none() || (baseline_engine.is_some() && !found.entries.is_empty()) {
+                    if let Some(engine) = baseline_engine {
+                        record.page.engine = engine;
+                    }
+                    record.seen = found.baseline();
                     record.needs_baseline = false;
                 }
                 return Ok(record.snapshot());
+            }
+            // An earlier build used the page itself to identify these embedded videos.
+            // Replace that one legacy mark without treating its files as new downloads.
+            if let Some((source, addresses)) = &found.replaced_page_entry {
+                if record.seen.remove(source) {
+                    record.seen.extend(marks(addresses.iter().cloned()));
+                }
+                record.page.pending.retain(|entry| {
+                    &entry.url != source || qdlp_core::follow::pending_photo(entry).is_some()
+                });
             }
             let mut known = record.seen.clone();
             known.extend(marks(record.page.pending.iter().map(|e| e.url.clone())));
@@ -777,9 +889,10 @@ impl FollowStore {
                 .map(|entry| entry.url.as_str())
                 .collect();
             let mut fresh = Vec::new();
-            for entry in listed {
+            for entry in &found.entries {
                 let key = qdlp_core::follow::file_key(&entry.url);
-                let identity = photo_identities
+                let identity = found
+                    .photo_identities
                     .get(&entry.url)
                     .filter(|_| qdlp_core::follow::pending_photo(entry).is_some());
                 if let Some(identity) = identity {
@@ -952,18 +1065,15 @@ impl FollowStore {
             return Err(invalid());
         }
         let mut changes = self.subscribe_changes();
-        let page = self.get(id)?.page;
+        let snapshot = self.get(id)?;
+        let page = snapshot.page;
         let listed = tokio::select! {
             biased;
             error=self.wait_until_removed(id, &mut changes)=>return Err(error),
             result=list_page(probes, &page.url, page.engine, proxy)=>result?,
         };
         // One side failing keeps what the other one found, and the page says so.
-        let partial = match (&listed.videos, &listed.photos) {
-            (Some(Ok(_)), Some(Err(_))) => Some("follow_photos_unreadable"),
-            (Some(Err(_)), Some(Ok(_))) => Some("follow_videos_unreadable"),
-            _ => None,
-        };
+        let partial = listed.partial(snapshot.needs_baseline);
         let found = match listed.combined(&page.url) {
             Ok((_, found)) => found,
             Err(error) => {
@@ -972,13 +1082,7 @@ impl FollowStore {
                 return Err(io::Error::other(key));
             }
         };
-        self.record_discoveries(
-            id,
-            &found.entries,
-            &found.photo_identities,
-            checked_at,
-            partial,
-        )
+        self.record_discoveries(id, &found, checked_at, partial)
     }
     async fn wait_until_removed(
         &self,
@@ -1007,6 +1111,23 @@ impl FollowStore {
     /// Queue idempotency/reconciliation is deliberately required before any automatic handoff.
     pub fn acknowledge_accepted(&self, id: &str, urls: &[String]) -> io::Result<FollowSnapshot> {
         self.acknowledge_delivery(id, urls, &BTreeSet::new())
+    }
+
+    /// Earlier builds marked confirmed missing photos as seen. Only a durable
+    /// missing receipt can clear that identity, leaving completed photos intact.
+    pub fn reconcile_missing_photos(&self, queue: &crate::queue::Queue) -> io::Result<()> {
+        let missing = queue.missing_follow_photo_identities()?;
+        if missing.is_empty() {
+            return Ok(());
+        }
+        self.change(|book| {
+            for record in &mut book.records {
+                if let Some(identities) = missing.get(&record.page.id) {
+                    record.seen.retain(|key| !identities.contains(key));
+                }
+            }
+            Ok(())
+        })
     }
 
     fn acknowledge_delivery(
@@ -1043,7 +1164,12 @@ impl FollowStore {
                 .pending
                 .retain(|entry| !accepted.contains(&entry.url));
             for url in accepted {
-                if let Some(identity) = record.pending_photo_identities.remove(&url) {
+                let identity = record.pending_photo_identities.remove(&url);
+                if missing_photos.contains(url.as_str()) {
+                    // Allow replays of the acknowledgment, while a later listing
+                    // can rediscover this identity with a renewed address.
+                    record.seen.insert(photo_mark(&url));
+                } else if let Some(identity) = identity {
                     remember_identified_photo(&mut record.seen, &url, &identity);
                 } else if !record.seen.contains(&photo_mark(&url)) {
                     record.seen.extend(marks(std::iter::once(url)));
@@ -1409,12 +1535,14 @@ mod tests {
         };
         let old = "gallery:fixture:1111111111111111111111111111111111111111";
         let new = "gallery:fixture:2222222222222222222222222222222222222222";
-        let old_identity = BTreeMap::from([(address.into(), old.into())]);
         store
             .record_discoveries(
                 page_id,
-                std::slice::from_ref(&entry),
-                &old_identity,
+                &Discovered {
+                    entries: vec![entry.clone()],
+                    photo_identities: BTreeMap::from([(address.into(), old.into())]),
+                    ..Default::default()
+                },
                 1000,
                 None,
             )
@@ -1425,8 +1553,11 @@ mod tests {
         store
             .record_discoveries(
                 page_id,
-                std::slice::from_ref(&entry),
-                &BTreeMap::from([(address.into(), new.into())]),
+                &Discovered {
+                    entries: vec![entry.clone()],
+                    photo_identities: BTreeMap::from([(address.into(), new.into())]),
+                    ..Default::default()
+                },
                 2000,
                 None,
             )

@@ -1047,6 +1047,117 @@ async fn followed_photos_resolve_again_for_delivery_and_log_removed_photos_once(
 }
 
 #[tokio::test]
+async fn a_reappearing_photo_reuses_its_missing_receipt_after_reopening() {
+    use qdlp_engine::probe::ProbeService;
+
+    let root = common::directory("follow-photo-reappeared");
+    let executable = Path::new(env!("CARGO_BIN_EXE_fake-engine"));
+    let engine = root.join("yt-dlp.exe");
+    fs::copy(executable, &engine).unwrap();
+    fs::copy(executable, root.join("gallery-dl.exe")).unwrap();
+    let probes = ProbeService::open(engine, root.join("probe-work")).unwrap();
+    let queue = open_queue(&root);
+    let follow_root = root.join("follow");
+    let store = FollowStore::open(&follow_root).unwrap();
+    let mut config = page();
+    config.engine = FollowEngine::Gallery;
+    config.url = "https://fixture.invalid/photo-post-reappear-rotating".into();
+    store.add(config, &[]).unwrap();
+    let id = "subscription-1";
+    let discovered = store
+        .check_with_probe(id, 1000, &probes, Some("http://127.0.0.1:3002"))
+        .await
+        .unwrap();
+    let detail = discovered
+        .page
+        .pending
+        .iter()
+        .find(|entry| entry.url.contains("/detail.png"))
+        .unwrap();
+    let missing_settings = Settings::default()
+        .updated(&serde_json::json!({"win_proxy": "http://127.0.0.1:3001"}))
+        .unwrap();
+    let missing = store
+        .deliver_with_probe(
+            id,
+            Some(std::slice::from_ref(&detail.url)),
+            &queue,
+            &missing_settings,
+            false,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(missing.accepted_count, 0);
+    assert_eq!(
+        queue.items()[0].message.as_deref(),
+        Some("follow_photo_missing")
+    );
+    let seen_count = store.get(id).unwrap().seen_count;
+    queue.shutdown().await;
+    drop(queue);
+    drop(store);
+
+    let legacy = qdlp_engine::storage::AtomicStore::new(&follow_root, "follows").unwrap();
+    let mut book = legacy.load::<serde_json::Value>().unwrap().unwrap().value;
+    let records = book["records"].as_array_mut().unwrap();
+    let record = records
+        .iter_mut()
+        .find(|record| record["page"]["id"] == id)
+        .unwrap();
+    let seen = record["seen"].as_array_mut().unwrap();
+    let removed = serde_json::json!("gallery:fixture:2222222222222222222222222222222222222222");
+    assert!(!seen.contains(&removed));
+    seen.push(removed);
+    legacy.save(&book).unwrap();
+
+    let queue = open_queue(&root);
+    let store = FollowStore::open(&follow_root).unwrap();
+    assert_eq!(store.get(id).unwrap().seen_count, seen_count + 1);
+    store.reconcile_missing_photos(&queue).unwrap();
+    assert_eq!(store.get(id).unwrap().seen_count, seen_count);
+    let live_proxy = "http://127.0.0.1:3003";
+    let rediscovered = store
+        .check_with_probe(id, 2000, &probes, Some(live_proxy))
+        .await
+        .unwrap();
+    let new_detail = rediscovered
+        .page
+        .pending
+        .iter()
+        .find(|entry| entry.url.contains("/detail.png"))
+        .expect("the reappearing identity must return to pending");
+    assert_ne!(new_detail.url, detail.url);
+    let live_settings = Settings::default()
+        .updated(&serde_json::json!({"win_proxy": live_proxy}))
+        .unwrap();
+    let renewed = store
+        .deliver_with_probe(
+            id,
+            Some(std::slice::from_ref(&new_detail.url)),
+            &queue,
+            &live_settings,
+            false,
+            &probes,
+        )
+        .await
+        .unwrap();
+    assert_eq!(renewed.ids, missing.ids);
+    assert_eq!(renewed.accepted_count, 1);
+    assert!(!renewed.acknowledgment_pending);
+    let rows = queue.items();
+    assert_eq!(rows.len(), 1);
+    assert_ne!(rows[0].message.as_deref(), Some("follow_photo_missing"));
+    assert_eq!(store.get(id).unwrap().page.counter, 1);
+    queue.shutdown().await;
+    drop(queue);
+    let queue = open_queue(&root);
+    assert_eq!(queue.items().len(), 1);
+    assert_eq!(queue.items()[0].id, renewed.ids[0]);
+    queue.shutdown().await;
+}
+
+#[tokio::test]
 async fn replay_keeps_captured_settings_and_does_not_restore_hidden_canceled_jobs() {
     let root = common::directory("follow-receipt-lifetime");
     let queue = open_queue(&root);

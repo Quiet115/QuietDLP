@@ -37,7 +37,7 @@ test('cancelling the dialog or the review preserves the current collection',asyn
   assert.equal(f.info.cookie_count,0);
   const empty=fixture(async()=>({value:null}));await empty.click('chooseCookies');
   assert.equal(empty.calls.length,1);assert.equal(empty.info.cookie_count,0);
-  assert.equal(all(empty.current,'button').length,1);
+  assert.equal(all(empty.current,'button').some(node=>node.attributes.id==='confirm-cookies'),false);
 });
 test('a failed save retains its preview for retry and never shows raw errors',async()=>{
   let attempts=0;
@@ -46,8 +46,8 @@ test('a failed save retains its preview for retry and never shows raw errors',as
   assert.equal(f.info.cookie_count,0);
   assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.session_save_failed));
   await f.click('saveCookieImport');assert.equal(f.info.cookie_count,2);
-  const bad=fixture(async()=>{throw Error('synthetic private path and value');});
-  await bad.click('chooseCookies');assert.equal(JSON.stringify(bad.current).includes('private'),false);
+  const bad=fixture(async()=>{throw Error('synthetic-value-and-path');});
+  await bad.click('chooseCookies');assert.equal(JSON.stringify(bad.current).includes('synthetic-value-and-path'),false);
   assert.ok(all(bad.current,'p').some(node=>node.textContent===languages.en.unknownError));
 });
 test('double submissions and detached controls cannot confirm a stale review',async()=>{
@@ -64,7 +64,54 @@ test('leaving during selection revokes the late preview without displaying or sa
   const choosing=f.click('chooseCookies');await Promise.resolve();f.controller.hide();f.render();
   resolve({value:preview});await choosing;
   assert.deepEqual(f.calls.map(call=>call.command),['pick_session_import','clear_session_import']);
-  assert.equal(all(f.current,'button').length,1);assert.equal(f.info.cookie_count,0);
+  assert.equal(all(f.current,'button').some(node=>node.attributes.id==='confirm-cookies'),false);
+  assert.equal(f.info.cookie_count,0);
+});
+test('login opens an isolated window and commits only after explicit confirmation in Settings',async()=>{
+  const f=fixture(async command=>({value:command==='open_session_login'?'media.example.test':{
+    cookie_count:1,domains:['media.example.test'],browser_session_hosts:['media.example.test'],
+  }}));
+  const address=all(f.current,'input').find(node=>node.attributes.id==='login-site-url');
+  address.value='https://media.example.test/sign-in';
+  const form=all(f.current,'form').find(form=>all(form,'input').includes(address));
+  form.attributes.onsubmit({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(f.calls,[{command:'open_session_login',args:{site:'https://media.example.test/sign-in',attempt:1}}]);
+  await f.click('sessionSaveLogin');
+  assert.deepEqual(f.calls[1],{command:'save_session_login',args:{site:'https://media.example.test'}});
+  assert.equal(f.info.cookie_count,1);
+  assert.equal(all(f.current,'button').some(node=>node.attributes.id==='save-session-login'),false);
+});
+test('closing the native sign-in window allows reopening without saving',async()=>{
+  const f=fixture(async()=>({value:'media.example.test'}));
+  const open=()=>{
+    const address=all(f.current,'input').find(node=>node.attributes.id==='login-site-url');
+    address.value='https://media.example.test/';
+    all(f.current,'form').find(form=>all(form,'input').includes(address)).attributes.onsubmit({preventDefault(){}});
+    return new Promise(resolve=>setImmediate(resolve));
+  };
+  await open();
+  f.controller.loginClosed(1);
+  assert.ok(all(f.current,'input').some(node=>node.attributes.id==='login-site-url'));
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.sessionLoginClosed));
+  assert.equal(f.info.cookie_count,0);
+  await open();
+  f.controller.loginClosed(1);
+  assert.ok(all(f.current,'button').some(node=>node.attributes.id==='save-session-login'));
+  assert.deepEqual(f.calls.map(call=>call.args.attempt),[1,2]);
+});
+test('a close event received during opening cannot restore the pending login controls',async()=>{
+  let finishOpening;
+  const f=fixture(()=>new Promise(resolve=>finishOpening=resolve));
+  const address=all(f.current,'input').find(node=>node.attributes.id==='login-site-url');
+  address.value='https://media.example.test/';
+  all(f.current,'form').find(form=>all(form,'input').includes(address)).attributes.onsubmit({preventDefault(){}});
+  f.controller.loginClosed(1);
+  finishOpening({value:'media.example.test'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(all(f.current,'input').some(node=>node.attributes.id==='login-site-url'&&!node.disabled));
+  assert.equal(all(f.current,'button').some(node=>node.attributes.id==='save-session-login'),false);
+  assert.equal(f.info.cookie_count,0);
 });
 test('session import is discoverable in either mode and limits domain rows with a visible remainder',async()=>{
   for(const advanced of [false,true]){

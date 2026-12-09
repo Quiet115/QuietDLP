@@ -18,7 +18,7 @@ pub struct ManagedProcess {
     readers: [Option<tokio::task::JoinHandle<io::Result<()>>>; 2],
     failures: mpsc::UnboundedReceiver<()>,
     #[cfg(windows)]
-    _job: Job,
+    job: std::sync::Arc<Job>,
     temporary: Option<crate::scratch::ScratchDirectory>,
 }
 
@@ -168,12 +168,19 @@ impl ManagedProcess {
             readers: [stdout, stderr],
             failures,
             #[cfg(windows)]
-            _job: job,
+            job: std::sync::Arc::new(job),
             temporary: Some(temporary),
         })
     }
     pub fn id(&self) -> Option<u32> {
         self.child.id()
+    }
+    #[cfg(windows)]
+    pub(crate) fn private_input_client(
+        &self,
+    ) -> impl Fn(u32) -> bool + Send + Sync + 'static + use<> {
+        let job = self.job.clone();
+        move |id| job.contains(id)
     }
     pub async fn wait(&mut self) -> io::Result<std::process::ExitStatus> {
         let status = tokio::select! {
@@ -205,7 +212,7 @@ impl ManagedProcess {
     }
     fn terminate_tree(&mut self) -> io::Result<()> {
         #[cfg(windows)]
-        self._job.terminate()?;
+        self.job.terminate()?;
         #[cfg(not(windows))]
         self.child.start_kill()?;
         Ok(())
@@ -337,7 +344,27 @@ struct Job(windows::Win32::Foundation::HANDLE);
 #[cfg(windows)]
 unsafe impl Send for Job {}
 #[cfg(windows)]
+// The handle stays open until the last owner drops it. Job queries and termination
+// are Windows operations that may use the same handle from different threads.
+unsafe impl Sync for Job {}
+#[cfg(windows)]
 impl Job {
+    fn contains(&self, id: u32) -> bool {
+        use windows::Win32::{
+            Foundation::CloseHandle,
+            System::{JobObjects::IsProcessInJob, Threading::*},
+        };
+        unsafe {
+            let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) else {
+                return false;
+            };
+            let mut member = windows::core::BOOL::default();
+            let verified = IsProcessInJob(process, Some(self.0), &mut member);
+            let _ = CloseHandle(process);
+            verified.is_ok() && member.as_bool()
+        }
+    }
+
     fn attach_and_resume(child: &Child) -> io::Result<Self> {
         use windows::{
             Win32::{

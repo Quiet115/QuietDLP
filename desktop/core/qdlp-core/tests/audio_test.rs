@@ -3,6 +3,26 @@ use qdlp_core::{
     selection::{audio_by_tier, audio_find, audio_options},
 };
 use serde_json::Value;
+
+#[test]
+fn saved_session_restricts_every_quality_fallback_to_direct_https() {
+    for (kind, formats) in [(Kind::Video, 6), (Kind::Audio, 3)] {
+        let quality = Quality {
+            kind,
+            ..Default::default()
+        };
+        let args = quality.direct_https_arguments().unwrap();
+        let selector = &args[args.iter().position(|argument| argument == "-f").unwrap() + 1];
+        let branches = selector.split(['/', '+']).collect::<Vec<_>>();
+        assert_eq!(branches.len(), formats);
+        assert!(
+            branches
+                .iter()
+                .all(|part| part.ends_with("[protocol=https]"))
+        );
+    }
+}
+
 #[test]
 fn kotlin_audio_groups_have_no_gaps_and_options_preserve_tier_and_bitrate_order() {
     let cases: Value =

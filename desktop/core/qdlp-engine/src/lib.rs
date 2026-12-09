@@ -25,6 +25,8 @@ mod phone_gate;
 pub mod phone_receiver;
 #[cfg(windows)]
 pub mod power;
+#[cfg(windows)]
+mod private_input;
 pub mod probe;
 pub mod process;
 pub mod queue;

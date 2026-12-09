@@ -324,7 +324,17 @@ function el(tag,attributes={},children=[]){const node=document.createElement(tag
 const button=(text,onClick,attributes={})=>el('button',{type:'button',text,onclick:onClick,...attributes});
 const donationButton=id=>button(t('donation'),()=>action('open_donation_page'),{id});
 async function action(command,args={},keepStatus=false){try{if(!invoke)throw Error('unimplemented');const result=await invokeWithLocalAddressConsent(command,args);if(!keepStatus)status.textContent='';return result;}catch(error){const raw=String(error);status.textContent=t(raw in languages.en?raw:'unknownError');return undefined;}}
-function theme(){const palette=availablePalettes[effectivePalette(settings,matchMedia('(prefers-color-scheme:dark)').matches,availablePalettes)];for(const key of ['bg','surface','accent','text','onAccent'])document.documentElement.style.setProperty(key==='onAccent'?'--on-accent':'--'+key,palette[key]);document.documentElement.style.colorScheme=palette.dark?'dark':'light';document.documentElement.lang=settings.language;}
+function theme(){
+  const palette=availablePalettes[effectivePalette(settings,matchMedia('(prefers-color-scheme:dark)').matches,availablePalettes)];
+  const root=document.documentElement;
+  for(const key of ['bg','surface','accent','text','onAccent']){
+    root.style.setProperty(key==='onAccent'?'--on-accent':'--'+key,palette[key]);
+  }
+  if(palette.id)root.style.setProperty('--field-line',palette.text);
+  else root.style.removeProperty('--field-line');
+  root.style.colorScheme=palette.dark?'dark':'light';
+  root.lang=settings.language;
+}
 function applyPaletteCatalog(payload){
   editablePalettes=payload.editablePalettes??[];
   availablePalettes=paletteCatalog(payload.customPalettes??[]);
@@ -1188,7 +1198,10 @@ document.addEventListener('drop',event=>{
   }
   placeMediaLink(address,target);
 });
-if(invoke)await window.__TAURI__.event.listen('exit-state-changed',event=>shutdown.accept(event.payload));
+if(invoke){
+  await window.__TAURI__.event.listen('exit-state-changed',event=>shutdown.accept(event.payload));
+  await window.__TAURI__.event.listen('session-login-closed',event=>sessionEditor.loginClosed(event.payload));
+}
 render();
 if(invoke){
   await window.__TAURI__.event.listen('follow-store-changed',()=>{if(!shutdown.active())void followSummary.refresh();});
