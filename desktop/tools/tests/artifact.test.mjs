@@ -37,3 +37,19 @@ test('records cannot select another version or a path outside the generated arti
     await assert.rejects(verifyArtifact(root,{...record,installer}),/record/);
   await assert.rejects(verifyArtifact(root,{...record,architecture:'arm64'}),/record/);
 });
+test('a signature fixture can verify one named staging slot independently of the release slot',async()=>{
+  const {root,bytes,record}=await fixture();
+  const stage='m8-example';
+  const stagePath=path.join(root,'target',stage,'release','bundle','nsis',record.installer);
+  await fs.mkdir(path.dirname(stagePath),{recursive:true});
+  bytes[201]=42;
+  await fs.writeFile(stagePath,bytes);
+  const stagedRecord={...record,sha256:hash(bytes)};
+  await assert.rejects(verifyArtifact(root,stagedRecord),/checksum/);
+  const result=await verifyArtifact(root,stagedRecord,{stage});
+  assert.equal(result.relativePath,`target/${stage}/release/bundle/nsis/${record.installer}`);
+  assert.equal(result.sha256,stagedRecord.sha256);
+  for(const invalid of ['..','../m8-example','C:\\m8-example','m8/example','-switch']){
+    await assert.rejects(verifyArtifact(root,stagedRecord,{stage:invalid}),/staging slot/);
+  }
+});

@@ -3,19 +3,23 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 
 // Build evidence is not a signature. Check the actual generated file again
-// before proposing a release or signing a fixture; never accept an input path.
-export async function verifyArtifact(root,record){
+// before proposing a release or signing a fixture. Fixtures can name a staging slot.
+export async function verifyArtifact(root,record,{stage}={}){
+  if(stage!==undefined&&(typeof stage!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(stage)))
+    throw Error('Invalid installer staging slot');
   if(!/^\d+\.\d+\.\d+$/.test(record?.version)
     ||record.architecture!=='x64'
     ||record.installer!==`QuietDLP_${record.version}_x64-setup.exe`
     ||!/^[a-f0-9]{64}$/.test(record.sha256)
     ||!Number.isSafeInteger(record.bytes)||record.bytes<88||record.bytes>1024*1024*1024)
     throw Error('Invalid artifact record');
-  const base=await fs.realpath(root),relativePath=`target/release/bundle/nsis/${record.installer}`;
+  const base=await fs.realpath(root),prefix=stage===undefined?'target':`target/${stage}`;
+  const relativePath=`${prefix}/release/bundle/nsis/${record.installer}`;
   const named=path.join(base,relativePath),entry=await fs.lstat(named);
   if(!entry.isFile()||entry.isSymbolicLink())throw Error('Artifact must be a regular executable');
   const real=await fs.realpath(named),relative=path.relative(base,real);
   if(relative.startsWith('..')||path.isAbsolute(relative))throw Error('Artifact escapes the project');
+  if(stage!==undefined&&relative!==path.normalize(relativePath))throw Error('Artifact resolves outside its staging slot');
   const file=await fs.open(real,'r');
   try{
     const before=await file.stat();

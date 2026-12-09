@@ -54,6 +54,11 @@ test('the installer includes the reviewed notices for the pinned media engines',
   const notices={
     'ffmpeg-9.0.2-essentials-LICENSE.txt':'8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903',
     'ffmpeg-9.0.2-GnuTLS-3.8.13-LGPL-2.1.txt':'20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95',
+    'ffmpeg-9.0.2-Opus-503d81b1-COPYING.txt':'01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551',
+    'ffmpeg-9.0.2-bzip2-1.0.8-LICENSE.txt':'c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3',
+    'ffmpeg-9.0.2-codec-notices.txt':'805d26ce3afc2f21a4fa31cfe5f56ff9b4355b2915cd89c636e92fc10c78d6a1',
+    'ffmpeg-9.0.2-x264-0480cb05-COPYING.txt':'32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670',
+    'ffmpeg-9.0.2-x265-116b875-COPYING.txt':'d8afb1bcc7a2cfc603683b168d6987ef0a48e59e0da3693bf55c5d33b67e2b49',
     'gallery-dl-1.32.20-LICENSE.txt':'8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643',
     'gallery-dl-1.32.20-MarkupSafe-3.0.4.txt':'4631ec0db5fd90a547e336817264c6798214338146f8ac94b4a57f96ee8c9ec4',
     'gallery-dl-1.32.20-websockets-16.1.1.txt':'0f44514998aca209d3482d10204a8adf2aa4296ff157a36a5c0922f2280632d3',
@@ -66,8 +71,10 @@ test('the installer includes the reviewed notices for the pinned media engines',
     'python-3.14.8-embed-amd64-LICENSE.txt':'935cf13e19f8c31b497d20b05d73623431a226b230c3599bc30fa3348979bc68',
     'openssl-3.5.9-LICENSE.txt':'7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a',
     'quickjs-ng-0.18.0-MIT.txt':'96f73f9d2a16c21a36b418f06073be26e7d6d5e7c1bc99756b21a4f2c74ef171',
+    'quickjs-ng-0.18.0-mimalloc-3.5.3-MIT.txt':'82ade5d7d9b029044b5fbbc326207fc47c2d44ee4dd71e8a559c36d728217de9',
     'yt-dlp-2026.10.26-Unlicense.txt':'7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c',
     'yt-dlp-2026.10.26-THIRD-PARTY-LICENSES.txt':'472aefe951c7db35e1657c1d13fd337140511ed6f2b329205105ad441c5a02b7',
+    'yt-dlp-2026.10.26-pyinstaller-6.22.0-COPYING.txt':'0272fb1ecee668bf0cc359ef4cd5d5ca1551b686be0abc27a660f68a3cb85ae5',
   };
   for(const [name,expected] of Object.entries(notices)){
     const source=`../../docs/licenses/${name}`;

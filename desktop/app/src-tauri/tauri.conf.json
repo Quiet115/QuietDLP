@@ -24,6 +24,11 @@
       "../../docs/licenses/webview2-sdk-1.0.3800.47-NOTICE.txt": "licenses/WebView2-Loader-SDK-1.0.3800.47-NOTICE.txt",
       "../../docs/licenses/ffmpeg-9.0.2-essentials-LICENSE.txt": "licenses/ffmpeg-9.0.2-essentials-LICENSE.txt",
       "../../docs/licenses/ffmpeg-9.0.2-GnuTLS-3.8.13-LGPL-2.1.txt": "licenses/ffmpeg-9.0.2-GnuTLS-3.8.13-LGPL-2.1.txt",
+      "../../docs/licenses/ffmpeg-9.0.2-Opus-503d81b1-COPYING.txt": "licenses/ffmpeg-9.0.2-Opus-503d81b1-COPYING.txt",
+      "../../docs/licenses/ffmpeg-9.0.2-bzip2-1.0.8-LICENSE.txt": "licenses/ffmpeg-9.0.2-bzip2-1.0.8-LICENSE.txt",
+      "../../docs/licenses/ffmpeg-9.0.2-codec-notices.txt": "licenses/ffmpeg-9.0.2-codec-notices.txt",
+      "../../docs/licenses/ffmpeg-9.0.2-x264-0480cb05-COPYING.txt": "licenses/ffmpeg-9.0.2-x264-0480cb05-COPYING.txt",
+      "../../docs/licenses/ffmpeg-9.0.2-x265-116b875-COPYING.txt": "licenses/ffmpeg-9.0.2-x265-116b875-COPYING.txt",
       "../../docs/licenses/gallery-dl-1.32.20-LICENSE.txt": "licenses/gallery-dl-1.32.20-LICENSE.txt",
       "../../docs/licenses/gallery-dl-1.32.20-MarkupSafe-3.0.4.txt": "licenses/gallery-dl-1.32.20-MarkupSafe-3.0.4.txt",
       "../../docs/licenses/gallery-dl-1.32.20-websockets-16.1.1.txt": "licenses/gallery-dl-1.32.20-websockets-16.1.1.txt",
@@ -36,8 +41,10 @@
       "../../docs/licenses/python-3.14.8-embed-amd64-LICENSE.txt": "licenses/python-3.14.8-embed-amd64-LICENSE.txt",
       "../../docs/licenses/openssl-3.5.9-LICENSE.txt": "licenses/openssl-3.5.9-LICENSE.txt",
       "../../docs/licenses/quickjs-ng-0.18.0-MIT.txt": "licenses/quickjs-ng-0.18.0-MIT.txt",
+      "../../docs/licenses/quickjs-ng-0.18.0-mimalloc-3.5.3-MIT.txt": "licenses/quickjs-ng-0.18.0-mimalloc-3.5.3-MIT.txt",
       "../../docs/licenses/yt-dlp-2026.10.26-Unlicense.txt": "licenses/yt-dlp-2026.10.26-Unlicense.txt",
       "../../docs/licenses/yt-dlp-2026.10.26-THIRD-PARTY-LICENSES.txt": "licenses/yt-dlp-2026.10.26-THIRD-PARTY-LICENSES.txt",
+      "../../docs/licenses/yt-dlp-2026.10.26-pyinstaller-6.22.0-COPYING.txt": "licenses/yt-dlp-2026.10.26-pyinstaller-6.22.0-COPYING.txt",
       "../../../LICENSE": "licenses/QuietDLP-GPL-3.0.txt"
     },
     "windows": { "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true }, "nsis": { "installMode": "currentUser", "languages": ["English", "Spanish"], "displayLanguageSelector": false, "installerHooks":"windows/reproducible.nsh" } }
