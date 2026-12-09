@@ -1,5 +1,11 @@
 # M9 · Reconstrucción del instalador de prueba
 
+## Simulación del 8 de diciembre
+
+Verifiqué el tamaño y la huella del instalador archivado de 108.956.011 bytes, `ede583e5…69edc9`. La simulación leyó los nueve estados de `ESTADO.md`, conservó la etiqueta `desktop-v0.1.0` y la opción `--latest=false`, y bloqueó la publicación por M4, M7, M8 y M9. También señaló la firma y la aceptación pendientes del paquete. El ensayo usó el instalador archivado. Quedan la reconstrucción y el ciclo completo con la candidata final en Windows limpio. Registro `spikes/evidence/m9-archive-gate-20261208.json`.
+
+## Reconstrucción del 19 de noviembre
+
 2026-11-19, Bogotá. `build-windows.ps1` verificó cinco motores y los 274 archivos de dependencias Rust del grafo Windows. Luego pasó `tools/check.ps1 -Shell` con 370 pruebas Rust ordinarias, 38 nativas, 110 de interfaz y 21 de herramientas. Pasaron formato, Clippy, compilación de release e inspección PE. Tauri CLI 2.12.4 y NSIS 3.13 generaron y volvieron a compilar la receta estabilizada mediante su flujo normal. Se reutilizaron herramientas y cachés existentes. El registro marcó `sourceDirty: true` por la edición preexistente de `docs/DESIGN.md` que está fuera de este encargo.
 
 | Dato verificado | Resultado |

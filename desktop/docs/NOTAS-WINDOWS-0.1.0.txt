@@ -10,7 +10,9 @@ Puedes seguir páginas para revisar novedades de vídeo y fotos. Desde un teléf
 
 Puedes buscar en Ajustes en español o inglés, elegir una de las seis paletas incluidas e importar paletas personales compatibles. El perfil JSON permite trasladar tus preferencias.
 
-El botón «Invítame a un kebab» abre la página de donaciones desde la cabecera o desde Ajustes → Acerca de.
+En Ajustes puedes añadir una clave para buscar fotos o guardar una sesión iniciada en una ventana privada. Una sesión guardada sirve para búsquedas de fotos y descargas individuales en formato HTTPS directo del sitio elegido.
+
+El botón «Invítame a un buñuelo» abre la página de donaciones desde la cabecera o desde Ajustes → Acerca de.
 
 La versión Windows tiene su propia numeración. El instalador de Windows y el APK de Android se distribuyen por separado.
 
@@ -25,6 +27,8 @@ Simple mode offers three quality levels. In Advanced mode you can choose resolut
 Follow pages to review new videos and photos. A paired phone can send a link to Windows. The receiver starts disabled.
 
 You can search Settings in English or Spanish, choose one of the six built-in palettes, and import compatible custom palettes. Use a JSON profile to move your preferences to another computer.
+
+In Settings, add a site key to find photos or save a session from a private sign-in window. A saved session works for photo searches and individual downloads in direct HTTPS formats from the selected site.
 
 The “Buy me a kebab” button opens the support page from the header or from Settings → About.
 

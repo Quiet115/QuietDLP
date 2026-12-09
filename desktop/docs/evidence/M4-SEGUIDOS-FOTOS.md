@@ -1,5 +1,25 @@
 ﻿# M4 · Seguir vídeos y fotos
 
+## Regresiones de la revisión del 7 de diciembre
+
+8 de diciembre. Cuando reaparece una foto que la cola registró como retirada, Seguimiento vuelve a ofrecerla y conserva una sola fila con el mismo identificador de trabajo. Al abrir datos de una compilación anterior, se limpia del registro de vistos la identidad de la foto que tiene un recibo de retirada. La prueba de regresión guardó el estado antiguo, reabrió los almacenes, reutilizó el recibo y volvió a abrirlos para verificar la fila única.
+
+Cuando se importa una página mixta y uno de los motores devuelve `follow_source_limit` o `gallery_no_photos`, la parte que devuelve entradas sirve como punto de partida. La página queda manual y muestra la causa concreta. Si el fallo de uno de los motores es temporal, la página espera a que ambos respondan. Pasó `tools/check.ps1 -Shell` con 569 pruebas de Rust, 195 de interfaz y herramientas, formato, Clippy y compilación PE x64 `b15d09f1…3dd6f`. Registro `spikes/evidence/m7-seguimiento-regresiones-20261207.log`.
+
+## Prueba del 8 de diciembre con una página pública mixta
+
+La ventana conservó la opción «Vídeos y fotos», sin activar la descarga automática. Guardó 35 identidades de fotos y cerró con código cero, sin novedades ni trabajos en cola. El motor de vídeo reconoció tres vídeos integrados, pero los tres remitían a la misma página en los campos que lee Seguimiento. El registro conservó esa dirección y dos pistas de audio. Queda verificar las entradas individuales de vídeo en una fuente pública mixta y los vídeos que solo enumera el motor de galerías. Registro `spikes/evidence/m7-mixed-public-window-repeat-20261208.log`.
+
+En una segunda colección, el motor de galerías enumeró cinco fotos y nueve vídeos. El motor de vídeo recibió HTTP 429. El ensayo se limitó a listar los medios. La aplicación admite solo las fotos de ese listado. Registro `spikes/evidence/m7-video-only-gallery-metadata-20261208.json`. [Colección](https://commons.wikimedia.org/wiki/Category:Video_clips).
+
+## Vídeos individuales de galería
+
+8 de diciembre. Seguimiento usa el motor de galerías cuando el de vídeo solo devuelve la dirección de la página y pistas de audio o indica que no puede interpretar un listado. Se ofrecen vídeos con dirección HTTPS estable y extensión reconocida. Una suscripción anterior que guardaba la dirección general registra las direcciones individuales al comprobarla por primera vez, sin añadir como novedades los vídeos de esa primera revisión. La prueba guarda y reabre la suscripción, distingue el vídeo nuevo y conserva la selección cuando falla la consulta. Otro ensayo pasa un vídeo de galería a la cola y verifica que la revisión siguiente no lo añade dos veces.
+
+En Windows repitió la misma suscripción pública con los motores fijados. Guardó **35 identidades de fotos y tres direcciones de vídeo** en una suscripción manual. La aplicación cerró con código cero y la carpeta de salidas quedó vacía. `tools/check.ps1 -Shell` pasó con 571 pruebas de Rust, 195 de interfaz y herramientas y compilación x64 `b0f21f25…fda1b`. Registros `spikes/evidence/m7-individual-public-videos-20261208.log` y `spikes/evidence/m7-gallery-video-shell-20261208.log`.
+
+## Recorridos anteriores
+
 28 de noviembre. Pedido de Sebas: una página seguida debe poder descargar vídeos y fotos.
 
 - Elección al seguir: vídeos y fotos (predeterminada), solo vídeos o solo fotos. Los vídeos salen del programa de vídeo y las fotos del de galerías, así que nada se lista dos veces.

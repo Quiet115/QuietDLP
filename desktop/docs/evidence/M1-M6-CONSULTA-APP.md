@@ -35,3 +35,11 @@ Pasaron formato, Clippy, compilación e inspección PE. El ejecutable tiene SHA-
 Pasaron cuatro pruebas dirigidas con respuestas sintéticas. Se rechazaron bytes cambiados, cortos o largos y, antes de consultar, las rutas de otra versión u otro repositorio, el tamaño fuera del límite y la suma ausente. La consulta desde la ventana sigue siendo de metadatos. Quedan la clave pública de distribución, conectar la verificación de firma y probar la instalación. Registro `spikes/evidence/m6-app-installer-download-green-20261122.log`.
 
 23 de noviembre. Repetí la verificación del actualizador sobre una copia aislada del instalador archivado de 108.956.011 bytes. El plugin 2.14.1 aceptó la firma efímera, rechazó las cuatro variantes defectuosas y el instalador original conservó su huella `ede583e5…69edc9`. El ensayo eliminó sus temporales al terminar. La instalación desde la app sigue pendiente de la clave pública de distribución y la aceptación en un Windows limpio. Registro `spikes/evidence/m6-archived-update-signature-20261123.log`.
+
+El mismo ensayo puede usar una compilación aislada de `target` sin reemplazar `dist/build.json`. Indica el nombre de su carpeta, el SHA-256 y el tamaño del cotejo previo. La herramienta localiza el instalador x64 de la versión declarada, verifica sus bytes y firma una copia temporal con claves de prueba.
+
+```powershell
+node tools/verify-installer-signature.mjs --stage $testStage --sha256 $verifiedSha256 --bytes $verifiedBytes
+```
+
+9 de diciembre. El plugin 2.14.1 aceptó la copia del instalador `06727999…1a860` firmada con la clave de prueba esperada. Rechazó la firma malformada, la firma válida de una segunda clave de prueba, el contenido alterado, la descarga truncada y la versión sustituida. Coincidieron los SHA-256 del paquete y del registro de publicación antes y después del ensayo. El plugin se ejecutó con un servidor local y el instalador quedó sin ejecutar. Quedan la clave pública de distribución, la conexión con el flujo de instalación y la prueba de la candidata. Registro `spikes/evidence/installer-signature-m8-yt-dlp-bootloader-package-20261209.json`.

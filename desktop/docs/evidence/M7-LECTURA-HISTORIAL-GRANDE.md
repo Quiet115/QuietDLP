@@ -1,5 +1,34 @@
 # M7 · Rendimiento del historial y la cola
 
+## Medición reproducible en otro equipo
+
+9 de diciembre. `tools/measure-desktop.ps1` verifica la huella de un ejecutable conocido, genera sus propios datos de ensayo y abre sucesivamente QuietDLP con 0 y 5.000 entradas. Con la compilación `b6f12ef9…a87ff` en este equipo, QuietDLP y los seis procesos WebView2 ocuparon 170.934.272 bytes (163,02 MiB) y 192.966.656 bytes (184,03 MiB), respectivamente. Ambos valores quedaron bajo la referencia de 200 MB. En ambas muestras, el árbol se mantuvo estable y usó 0,19 % de un procesador lógico durante unos ocho segundos. Las dos ventanas cerraron con código cero y conservaron las huellas de su cola y sus preferencias. El script rechazó también una huella incorrecta antes de crear datos. Registro `spikes/evidence/m7-portable-performance-20261209.json`.
+
+Repetí la medición en este equipo desde la copia instalada `cd344e0b…12b5d`. Usó 166.928.384 bytes (159,20 MiB) y 183.435.264 bytes (174,94 MiB) con los mismos tamaños de historial. La CPU fue 0,19 % de un procesador lógico en ambos casos. La app salió con código cero y la retirada conservó los dos historiales. Registro `spikes/evidence/m7-installed-portable-performance-20261209.json`.
+
+Con `-MeasureFirstInteraction`, el script pulsa «Ajustes» mediante la interfaz de accesibilidad de Windows y mide hasta que aparece habilitado «Buscar ajustes». Vuelve a Cola antes de tomar la muestra de reposo. Cada apertura usa un perfil WebView2 nuevo. La cifra incluye el costo de observar la ventana y pulsar el botón. El equipo y sus cachés de sistema ya estaban en uso.
+
+| Compilación | Historial | Ajustes disponible | Memoria privada de QuietDLP y WebView2 | CPU en reposo |
+| --- | ---: | ---: | ---: | ---: |
+| Salida de compilación `6899d619…d609a` | 0 | 1.073,1 ms | 179,22 MB | 0,00 % |
+| Salida de compilación `6899d619…d609a` | 5.000 | 948,6 ms | 194,03 MB | 0,00 % |
+| Paquete instalado `5b78b163…d213` | 0 | 915,2 ms | 183,93 MB | 0,19 % |
+| Paquete instalado `5b78b163…d213` | 5.000 | 996,2 ms | 196,96 MB | 0,00 % |
+
+Se midió una apertura por fila. Las cuatro muestras quedaron bajo las referencias de 1,5 s y 200 MB. La CPU se midió durante ocho segundos sobre un procesador lógico. Cerraron las cuatro ventanas y conservaron sus archivos de estado. Registros `spikes/evidence/m7-first-interaction-20261209.json` y `m7-first-interaction-installed-20261209.json`.
+
+Para repetir en Windows limpio con WebView2, usar el ejecutable y sus recursos de la candidata instalada. Pasar al script el SHA-256 del ejecutable **instalado**, que lleva la marca de NSIS. El script guarda `performance.json` bajo una carpeta nueva de pruebas y no requiere los datos de esta computadora.
+
+```powershell
+& .\tools\measure-desktop.ps1 -Executable $installedExe -ExpectedSha256 $verifiedSha256 -OutputDirectory $testOutput -MeasureFirstInteraction
+```
+
+El informe registra por separado el primer reposo del proceso y la primera interacción de la ventana. Queda repetirlo en Windows limpio.
+
+## Medición del 8 de diciembre
+
+En Cola, con la compilación `b15d09f1…3dd6f` y perfiles de prueba nuevos, QuietDLP y WebView2 ocuparon 175,18 MiB (183,69 MB) con el historial vacío y 175,12 MiB (183,63 MB) con 5.000 entradas. Tras 20 segundos de estabilización, el contador marcó 0,00 % y 0,20 % de un procesador lógico durante unos ocho segundos. Ambas ventanas salieron con código cero y conservaron las huellas de sus archivos de estado. Queda repetir en Windows limpio. Los archivos `memory.json` y `exit.json` están en `test-data/m7-compare-empty-20261208-bd3b099a` y `test-data/m7-compare-history-20261208-93eca623`.
+
 ## Repetición del 21 de noviembre
 
 El almacén reabrió 5.000 registros sintéticos en 93 ms. Los servicios nativos abrieron 5.000 filas en 1.022 ms y prepararon la respuesta de la aplicación a los 1.138 ms. La serialización se completó a los 1.326 ms y produjo 2.533.007 bytes. Son tiempos acumulados del mismo ensayo. La ventana se midió por separado en el recorrido de abajo.

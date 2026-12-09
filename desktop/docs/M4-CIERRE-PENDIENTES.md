@@ -1,10 +1,22 @@
 # M4 · Lista de cierre del motor y la cola
 
+## Cierre de M4
+
+9 de diciembre. Claude cierra M4. `tools/check.ps1 -Shell` pasó completo: 580 pruebas de Rust y 201 de interfaz y herramientas, formato, Clippy, compilación e inspección PE. Los dos fallos de la Puerta 2 quedaron corregidos con sus pruebas. Sebas decidió el 8 de diciembre incluir la ventana de inicio de sesión y las claves de sitios, y la revisión de seguridad de su entrega a los motores no encontró nada que bloquee. La paridad A13 y A14 se sigue en M7.
+
+Por corregir, sin bloquear el cierre:
+
+1. gallery-dl guarda su caché de sesiones fuera del almacén cifrado. Añadir `"cache": {"file": null}` a su configuración, también en las lecturas públicas.
+2. La tubería privada usa el permiso por defecto; limitarla al usuario actual.
+3. Si yt-dlp abre la ruta de cookies cuatro veces, la cola cancela la descarga.
+4. La ventana de inicio de sesión puede guardar cookies fijadas por un iframe del mismo sitio.
+5. Las cookies de sesión del navegador no caducan nunca en el almacén.
+
 ## Puerta 2
 
 7 de diciembre. Claude aprobó la Puerta 2 (cola, almacenes y archivos). Ejecutó `tools/check.ps1` y las pruebas nativas: 567 pruebas de Rust y 195 de interfaz y herramientas, sin fallos. La compilación final es la del 7 de diciembre registrada abajo. La galería pública con audio original y la fuente pública mixta pasan a M7 (A13 y A14).
 
-Para cerrar M4 falta que Sebas decida si la ventana de inicio de sesión y las claves de sitios salen de la 0.1.
+8 de diciembre. Sebas confirmó que la ventana de inicio de sesión y las claves de sitios entran en Windows 0.1. Claude lleva el cierre de M4. El trabajo de Windows se registra en M7. [Sesiones](evidence/M4-IMPORTACION-SESIONES.md#claves-de-sitios-y-ventana-de-acceso).
 
 Por corregir antes de cerrar M7:
 
