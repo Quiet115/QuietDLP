@@ -60,6 +60,69 @@ fn site_keys_are_encrypted_and_only_selected_for_the_exact_https_site() {
 }
 
 #[test]
+fn a_saved_browser_session_without_expiry_stops_being_usable_after_thirty_days() {
+    let root = common::directory("session-browser-expiry");
+    let store = SessionStore::open(&root).unwrap();
+    let host = "media.example.test";
+    let now = || std::time::UNIX_EPOCH.elapsed().unwrap().as_secs() as i64;
+    let before = now();
+    store
+        .save_browser_session(
+            &format!("https://{host}"),
+            vec![qdlp_engine::secrets::Cookie {
+                domain: host.into(),
+                subdomains: false,
+                path: "/".into(),
+                secure: true,
+                expires: 0,
+                name: "session".into(),
+                value: "synthetic".into(),
+            }],
+        )
+        .unwrap();
+    let after = now();
+    let thirty_days = 30 * 24 * 60 * 60;
+    let store = SessionStore::open(&root).unwrap();
+    let selected = store.cookies_for(host, true, "/", after).unwrap();
+    assert_eq!(selected.len(), 1);
+    assert!((before + thirty_days..=after + thirty_days).contains(&selected[0].expires));
+    assert!(
+        store
+            .cookies_for(host, true, "/", after + thirty_days)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_legacy_browser_session_without_a_capture_time_requires_sign_in_again() {
+    use qdlp_engine::{secrets, storage::AtomicStore};
+    let root = common::directory("session-legacy-no-expiry");
+    let plain = serde_json::json!({
+        "imported": [],
+        "browser_sessions": {"media.example.test": [
+            {"domain":"media.example.test", "subdomains":false, "path":"/", "secure":true,
+             "expires":0, "name":"session", "value":"synthetic"}
+        ]}
+    });
+    let dpapi = secrets::protect(&serde_json::to_vec(&plain).unwrap()).unwrap();
+    AtomicStore::new(&root, "sessions")
+        .unwrap()
+        .save(&serde_json::json!({"dpapi":dpapi}))
+        .unwrap();
+    let path = root.join("sessions.json");
+    let before = fs::read(&path).unwrap();
+    let store = SessionStore::open(&root).unwrap();
+    assert!(
+        store
+            .cookies_for("media.example.test", true, "/", 1)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(fs::read(path).unwrap(), before);
+}
+
+#[test]
 fn browser_sessions_leave_imports_in_place_and_accept_only_exact_secure_cookies() {
     let root = common::directory("session-browser-site");
     let store = SessionStore::open(&root).unwrap();

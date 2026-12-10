@@ -341,6 +341,8 @@ impl ProbeService {
         // Only emit the fields the preview needs, without following child extractors.
         let mut args = [
             "--config-ignore",
+            "--cache-file",
+            ":memory:",
             "--no-input",
             "--no-colors",
             "--no-download",

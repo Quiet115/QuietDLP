@@ -947,7 +947,8 @@ function announceDownload(item,note){
   if(!note)return;
   const state=note.state==='done'?rowStateText(item,t):note.state?t(note.state):'';
   const values={title:note.title,percent:note.percent,state};
-  announcements.textContent=t(note.percent===undefined?'stateAnnouncement':'progressAnnouncement').replace(/\{([a-z]+)\}/g,(_,key)=>values[key]??'');
+  const text=t(note.percent===undefined?'stateAnnouncement':'progressAnnouncement').replace(/\{([a-z]+)\}/g,(_,key)=>values[key]??'');
+  if(!jobDetails.announce(item.id,text))announcements.textContent=text;
 }
 function receiveChange(change){
   const current={sequence:queueSequence,items};

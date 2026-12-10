@@ -18,6 +18,11 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     active=null;view.dialog.remove();returnFocus(view.id);
   }
   function close(){const view=active;if(view){view.dialog.close();finish(view);}}
+  function announce(id,text){
+    if(active?.id!==id||!active.dialog.open)return false;
+    active.progressNotice.textContent=text;
+    return true;
+  }
   function update(){
     const view=active;if(!view)return;
     const item=getItem(view.id);if(!item){close();return;}
@@ -81,14 +86,15 @@ export function createJobDetails({el,button,t,getItem,runAction,append,returnFoc
     const group=el('p');
     const historyNote=el('p');
     const notice=el('p',{role:'status'});
+    const progressNotice=el('div',{class:'sr-only',role:'status','aria-live':'polite','aria-atomic':'true'});
     const chapters=el('ul',{class:'chapter-files','aria-label':t('chapterFiles'),hidden:''});
     const closeButton=button(t('close'),close);
     const dialog=el('dialog',{class:'job-details','aria-labelledby':'job-detail-title','aria-describedby':'job-detail-state job-detail-message'},[
-      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,chapters,notice,
+      closeButton,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,chapters,progressNotice,notice,
     ]);
-    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,notice,chapters,closeButton,busy:false,signature:null};
+    const view={id,dialog,title,state,message,progress,actions,feedback,trim,processing,filename,group,historyNote,notice,progressNotice,chapters,closeButton,busy:false,signature:null};
     dialog.addEventListener('close',()=>finish(view));
     active=view;update();append(dialog);dialog.showModal();closeButton.focus({preventScroll:true});
   }
-  return {open,close,update};
+  return {open,close,update,announce};
 }

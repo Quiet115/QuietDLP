@@ -312,6 +312,10 @@ fn main() {
         assert!(args.iter().any(|arg| arg == "--no-download"));
         assert!(
             args.windows(2)
+                .any(|pair| pair == ["--cache-file", ":memory:"])
+        );
+        assert!(
+            args.windows(2)
                 .any(|pair| pair == ["--child-filter", "False"])
         );
         if url.ends_with("/photo-post-embedded-videos")

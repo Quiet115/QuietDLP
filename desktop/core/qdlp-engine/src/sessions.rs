@@ -13,6 +13,7 @@ use std::{
 };
 
 const MAX_PLAINTEXT: usize = 512_000;
+const SESSION_WITHOUT_EXPIRY_SECONDS: i64 = 30 * 24 * 60 * 60;
 fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "session_invalid_data")
 }
@@ -252,7 +253,7 @@ impl SessionStore {
             .get(&host)
             .into_iter()
             .flatten()
-            .filter(|cookie| cookie.expires == 0 || cookie.expires > now)
+            .filter(|cookie| cookie.expires > now)
             .cloned()
             .collect())
     }
@@ -260,11 +261,20 @@ impl SessionStore {
     pub fn save_browser_session(
         &self,
         site: &str,
-        cookies: Vec<Cookie>,
+        mut cookies: Vec<Cookie>,
     ) -> io::Result<SessionInfo> {
         let host = site_host(site).ok_or_else(invalid)?;
         if cookies.is_empty() {
             return Err(io::Error::other("session_empty"));
+        }
+        if cookies.iter().any(|cookie| cookie.expires == 0) {
+            let now = std::time::UNIX_EPOCH
+                .elapsed()
+                .map_err(|_| io::Error::other("session_save_failed"))?
+                .as_secs() as i64;
+            for cookie in cookies.iter_mut().filter(|cookie| cookie.expires == 0) {
+                cookie.expires = now.saturating_add(SESSION_WITHOUT_EXPIRY_SECONDS);
+            }
         }
         self.change(|next| {
             next.browser_sessions.insert(host, cookies);
@@ -319,7 +329,9 @@ impl SessionStore {
             .browser_sessions
             .get(&host)
             .map_or(&[][..], Vec::as_slice);
-        let browser = secrets::cookies_for(browser, &host, https, path, now);
+        let mut browser = secrets::cookies_for(browser, &host, https, path, now);
+        // A legacy session without an expiry has no reliable capture time.
+        browser.retain(|cookie| cookie.expires != 0);
         let mut selected = secrets::cookies_for(&current.imported, &host, https, path, now);
         selected.retain(|cookie| {
             !browser.iter().any(|active| {

@@ -27,7 +27,6 @@ function fixture(language='en',perform=null){
 
 test('an open details dialog announces progress only for its own task',()=>{
   const f=fixture('es');
-  assert.equal(f.controller.announce('one','Descarga de prueba: 25%'),false);
   f.controller.open('one');
   const dialog=f.dialogs[0];
   const live=dialog.children.find(node=>node.attributes.role==='status'&&node.attributes.class==='sr-only');

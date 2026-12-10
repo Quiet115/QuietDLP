@@ -1,9 +1,26 @@
-use std::{io, os::windows::io::AsRawHandle};
+use std::{
+    io,
+    os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
+    ptr,
+};
 use tokio::{
     io::AsyncWriteExt,
     net::windows::named_pipe::{NamedPipeServer, ServerOptions},
 };
-use windows::Win32::{Foundation::HANDLE, System::Pipes::GetNamedPipeClientProcessId};
+use windows::Win32::{
+    Foundation::{GENERIC_ALL, HANDLE},
+    Security::{
+        ACCESS_ALLOWED_ACE, ACL, ACL_REVISION, AddAccessAllowedAce, GetLengthSid,
+        GetTokenInformation, InitializeAcl, InitializeSecurityDescriptor, PSECURITY_DESCRIPTOR,
+        PSID, SE_DACL_PROTECTED, SECURITY_ATTRIBUTES, SECURITY_DESCRIPTOR,
+        SetSecurityDescriptorControl, SetSecurityDescriptorDacl, TOKEN_QUERY, TOKEN_USER,
+        TokenUser,
+    },
+    System::{
+        Pipes::GetNamedPipeClientProcessId,
+        Threading::{GetCurrentProcess, OpenProcessToken},
+    },
+};
 
 const REOPENED_PIPE_INSTANCES: usize = 4;
 
@@ -98,7 +115,9 @@ impl PrivateInput {
         while let Some(result) = clients.join_next().await {
             result.map_err(|_| unavailable())??;
         }
-        Err(unavailable())
+        // The engine may still be writing the media after it closes its cookie inputs.
+        // The owning capture or queue operation drops this future when the process exits.
+        std::future::pending().await
     }
 }
 
@@ -109,15 +128,76 @@ fn client_allowed(server: &NamedPipeServer, allowed: impl Fn(u32) -> bool) -> bo
     queried.is_ok() && allowed(id)
 }
 
+struct CurrentUser(Vec<usize>);
+
+impl CurrentUser {
+    fn read() -> io::Result<Self> {
+        let mut handle = HANDLE::default();
+        unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut handle) }
+            .map_err(|_| unavailable())?;
+        // OpenProcessToken returned a real handle owned by this call.
+        let token = unsafe { OwnedHandle::from_raw_handle(handle.0) };
+        let handle = HANDLE(token.as_raw_handle());
+        let mut size = 0;
+        let _ = unsafe { GetTokenInformation(handle, TokenUser, None, 0, &mut size) };
+        if (size as usize) < size_of::<TOKEN_USER>() {
+            return Err(unavailable());
+        }
+        let mut storage = vec![0usize; (size as usize).div_ceil(size_of::<usize>())];
+        unsafe {
+            GetTokenInformation(
+                handle,
+                TokenUser,
+                Some(storage.as_mut_ptr().cast()),
+                size,
+                &mut size,
+            )
+        }
+        .map_err(|_| unavailable())?;
+        Ok(Self(storage))
+    }
+
+    fn sid(&self) -> PSID {
+        // The successful query initialized a TOKEN_USER in aligned storage.
+        unsafe { (*self.0.as_ptr().cast::<TOKEN_USER>()).User.Sid }
+    }
+}
+
 fn make_server(address: &str, first: bool, repeated: bool) -> io::Result<NamedPipeServer> {
-    ServerOptions::new()
-        .first_pipe_instance(first)
-        .max_instances(if repeated { REOPENED_PIPE_INSTANCES } else { 1 })
-        .access_inbound(repeated)
-        .out_buffer_size(512_000)
-        .reject_remote_clients(true)
-        .create(address)
-        .map_err(|_| unavailable())
+    let user = CurrentUser::read()?;
+    let sid = user.sid();
+    // An access rule ends with an inline SID. SidStart is its first word.
+    let acl_size = size_of::<ACL>() + size_of::<ACCESS_ALLOWED_ACE>() - size_of::<u32>()
+        + unsafe { GetLengthSid(sid) } as usize;
+    let mut acl_words = vec![0u32; acl_size.div_ceil(size_of::<u32>())];
+    let acl = acl_words.as_mut_ptr().cast::<ACL>();
+    let mut descriptor_storage = SECURITY_DESCRIPTOR::default();
+    let descriptor = PSECURITY_DESCRIPTOR(ptr::from_mut(&mut descriptor_storage).cast());
+    // These buffers live through CreateNamedPipe, which copies the descriptor.
+    // The token buffer keeps the SID valid until AddAccessAllowedAce copies it.
+    unsafe {
+        InitializeAcl(acl, acl_size as u32, ACL_REVISION)
+            .and_then(|_| AddAccessAllowedAce(acl, ACL_REVISION, GENERIC_ALL.0, sid))
+            .and_then(|_| InitializeSecurityDescriptor(descriptor, 1))
+            .and_then(|_| SetSecurityDescriptorDacl(descriptor, true, Some(acl), false))
+            .and_then(|_| {
+                SetSecurityDescriptorControl(descriptor, SE_DACL_PROTECTED, SE_DACL_PROTECTED)
+            })
+            .map_err(|_| unavailable())?;
+        let mut attributes = SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: descriptor.0,
+            bInheritHandle: false.into(),
+        };
+        ServerOptions::new()
+            .first_pipe_instance(first)
+            .max_instances(if repeated { REOPENED_PIPE_INSTANCES } else { 1 })
+            .access_inbound(repeated)
+            .out_buffer_size(512_000)
+            .reject_remote_clients(true)
+            .create_with_security_attributes_raw(address, ptr::from_mut(&mut attributes).cast())
+            .map_err(|_| unavailable())
+    }
 }
 
 fn unavailable() -> io::Error {
@@ -128,6 +208,71 @@ fn unavailable() -> io::Error {
 mod tests {
     use super::*;
     use std::{path::Path, time::Duration};
+
+    #[tokio::test]
+    async fn named_pipe_grants_access_to_only_the_current_account() {
+        use std::ptr;
+        use windows::Win32::Security::{
+            ACCESS_ALLOWED_ACE, ACL, DACL_SECURITY_INFORMATION, GetAce, GetKernelObjectSecurity,
+            GetSecurityDescriptorDacl, PSECURITY_DESCRIPTOR, PSID,
+        };
+        use windows::core::BOOL;
+
+        let input = PrivateInput::open(Vec::new()).unwrap();
+        let client = std::fs::File::open(input.address()).unwrap();
+        let handle = HANDLE(client.as_raw_handle());
+        let info = DACL_SECURITY_INFORMATION.0;
+        let mut size = 0;
+        unsafe {
+            let _ = GetKernelObjectSecurity(handle, info, None, 0, &mut size);
+            assert!(size > 0);
+            let mut storage = vec![0usize; (size as usize).div_ceil(size_of::<usize>())];
+            let descriptor = PSECURITY_DESCRIPTOR(storage.as_mut_ptr().cast());
+            GetKernelObjectSecurity(handle, info, Some(descriptor), size, &mut size).unwrap();
+            let mut present = BOOL(0);
+            let mut defaulted = BOOL(0);
+            let mut acl: *mut ACL = ptr::null_mut();
+            GetSecurityDescriptorDacl(descriptor, &mut present, &mut acl, &mut defaulted).unwrap();
+            assert!(present.as_bool() && !acl.is_null());
+            assert_eq!((*acl).AceCount, 1);
+            let mut entry = ptr::null_mut();
+            GetAce(acl, 0, &mut entry).unwrap();
+            let rule = &*entry.cast::<ACCESS_ALLOWED_ACE>();
+            assert_eq!(rule.Header.AceType, 0);
+            let sid = PSID(ptr::from_ref(&rule.SidStart).cast_mut().cast());
+            let user = CurrentUser::read().unwrap();
+            windows::Win32::Security::EqualSid(sid, user.sid()).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn finishing_all_cookie_pipe_reads_does_not_interrupt_the_engine() {
+        use std::io::Read as _;
+
+        let input = PrivateInput::open_repeated(b"synthetic".to_vec()).unwrap();
+        let address = input.address().to_owned();
+        let mut delivery = tokio::spawn(input.deliver_repeated(|pid| pid == std::process::id()));
+        let read = tokio::task::spawn_blocking(move || {
+            for _ in 0..REOPENED_PIPE_INSTANCES {
+                let mut bytes = Vec::new();
+                std::fs::File::open(&address)
+                    .unwrap()
+                    .read_to_end(&mut bytes)
+                    .unwrap();
+                assert_eq!(bytes, b"synthetic");
+            }
+        });
+        tokio::time::timeout(Duration::from_secs(5), read)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(150), &mut delivery)
+                .await
+                .is_err()
+        );
+        delivery.abort();
+    }
 
     #[tokio::test]
     async fn private_input_rejects_an_unrelated_process() {

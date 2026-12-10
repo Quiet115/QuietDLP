@@ -6,11 +6,11 @@
 
 Por corregir, sin bloquear el cierre:
 
-1. gallery-dl guarda su caché de sesiones fuera del almacén cifrado. Añadir `"cache": {"file": null}` a su configuración, también en las lecturas públicas.
-2. La tubería privada usa el permiso por defecto; limitarla al usuario actual.
-3. Si yt-dlp abre la ruta de cookies cuatro veces, la cola cancela la descarga.
-4. La ventana de inicio de sesión puede guardar cookies fijadas por un iframe del mismo sitio.
-5. Las cookies de sesión del navegador no caducan nunca en el almacén.
+1. Corregido en M8. gallery-dl usa una caché en memoria para las consultas públicas y las que usan credenciales. La regresión de Seguimiento falló antes del ajuste y el binario fijado confirmó que el ajuste evita crear su archivo SQLite. [Comprobación](M8-CIERRE.md#caché-del-motor-de-galerías).
+2. Corregido en M8. La lista de permisos de la tubería privada solo da acceso al usuario actual. Se mantiene la comprobación del proceso hijo antes de entregar datos.
+3. Corregido en M8. Cerrar las cuatro instancias de la tubería ya no cancela el motor. Los errores de transporte siguen cancelando el trabajo.
+4. Documentado. La ventana solo guarda cookies seguras del anfitrión elegido. WebView2 puede incluir cookies que fijó un iframe del mismo sitio y el almacén no recibe información sobre qué marco las creó. [Alcance de las sesiones](evidence/M4-IMPORTACION-SESIONES.md#claves-de-sitios-y-ventana-de-acceso).
+5. Corregido en M8. Las cookies del acceso integrado que llegan sin caducidad se pueden usar durante 30 días desde que se guardan. Las sesiones antiguas sin caducidad ni fecha de captura requieren volver a iniciar sesión.
 
 ## Puerta 2
 
