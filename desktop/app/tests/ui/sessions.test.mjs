@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSessions} from '../../ui/js/sessions.js';
-import {languages,settingsRegistry,searchSettings} from '../../ui/js/model.js';
+import {failedSignInSite,languages,rowActions,settingsRegistry,searchSettings,signInSite} from '../../ui/js/model.js';
 class Node{
   constructor(tag,attrs={},children=[]){this.tag=tag;this.attributes=attrs;this.children=children;this.textContent=attrs.text??'';this.disabled=Boolean(attrs.disabled);}
   append(...nodes){this.children.push(...nodes);}
@@ -99,6 +99,41 @@ test('closing the native sign-in window allows reopening without saving',async()
   f.controller.loginClosed(1);
   assert.ok(all(f.current,'button').some(node=>node.attributes.id==='save-session-login'));
   assert.deepEqual(f.calls.map(call=>call.args.attempt),[1,2]);
+});
+test('the native save action confirms only the current host and can be retried',async()=>{
+  const site='https://media.example.test/sign-in';
+  let saves=0;
+  const f=fixture(command=>command==='open_session_login'?{value:'media.example.test'}
+    :++saves===1?{error:'session_login_empty'}:{value:{browser_session_hosts:['media.example.test']}});
+  await f.controller.openForSite(site);
+  await f.controller.saveFromWindow('other.example.test');
+  assert.equal(f.calls.length,1);
+  await f.controller.saveFromWindow('media.example.test');
+  assert.ok(all(f.current,'p').some(node=>node.textContent===languages.en.session_login_empty));
+  await f.controller.saveFromWindow('media.example.test');
+  assert.deepEqual(f.calls.slice(1),Array.from({length:2},()=>({command:'save_session_login',args:{site:'https://media.example.test'}})));
+  assert.deepEqual(f.info.browser_session_hosts,['media.example.test']);
+});
+test('an unrelated sign-in attempt leaves the current window able to report closure',async()=>{
+  const f=fixture((_,{site})=>site.includes('media.example.test')?{value:'media.example.test'}
+    :{error:'session_login_already_open'});
+  await f.controller.openForSite('https://media.example.test/');
+  await f.controller.openForSite('https://other.example.test/');
+  f.controller.loginClosed(1);
+  assert.ok(all(f.current,'input').some(node=>node.attributes.id==='login-site-url'));
+});
+test('only HTTPS download failures that call for sign-in offer the matching origin',()=>{
+  assert.equal(signInSite('https://www.instagram.com/p/test/?secret=example#example'),'https://www.instagram.com/accounts/login/');
+  assert.equal(signInSite('https://www.facebook.com/watch/?v=sample'),'https://www.facebook.com/login/');
+  const url='https://video.example.test/media?secret=example';
+  const item={url,state:'failed',message:'errLogin'};
+  assert.equal(failedSignInSite(item),'https://video.example.test/');
+  assert.ok(rowActions(item).includes('sessionOpenLogin'));
+  assert.ok(!rowActions({...item,message:'errUnavailable'}).includes('sessionOpenLogin'));
+  assert.equal(failedSignInSite({...item,state:'canceled'}),null);
+  for(const address of ['http://www.instagram.com/','https://user@example.test/','https://127.0.0.1/','https://media.local/','https://example.test:8443/']){
+    assert.equal(signInSite(address),null);
+  }
 });
 test('a close event received during opening cannot restore the pending login controls',async()=>{
   let finishOpening;

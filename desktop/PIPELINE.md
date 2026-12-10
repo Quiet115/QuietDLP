@@ -1,10 +1,10 @@
 # PIPELINE · QuietDLP para Windows
 
-Creado: 2026-11-16 · Última actualización: 2026-12-09 (Codex)
+Creado: 2026-11-16 · Última actualización: 2026-12-10 (Codex)
 
 Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, decisiones, huecos, pendientes). Detalle de hitos: `docs/PLAN-HITOS.md`. Instrucciones de trabajo: `docs/ENCARGO-CODEX.md`.
 
-**Estado del 9 de diciembre.** M1 a M6 están cerrados, 6 de 9. Claude registró el cierre de M4. [M1](docs/M1-CIERRE.md) · [M2](docs/M2-CIERRE-PENDIENTES.md) · [M4](docs/M4-CIERRE-PENDIENTES.md#cierre-de-m4) · [M5](docs/M5-CIERRE.md#comprobación-final-en-windows) · [M6](docs/M6-ESTANDAR-COMUN.md#comprobación-final-en-windows).
+**Estado del 10 de diciembre.** M1 a M6 están cerrados, 6 de 9. Claude registró el cierre de M4. [M1](docs/M1-CIERRE.md) · [M2](docs/M2-CIERRE-PENDIENTES.md) · [M4](docs/M4-CIERRE-PENDIENTES.md#cierre-de-m4) · [M5](docs/M5-CIERRE.md#comprobación-final-en-windows) · [M6](docs/M6-ESTANDAR-COMUN.md#comprobación-final-en-windows).
 
 ## Estrategia de cierre
 
@@ -15,6 +15,8 @@ Plantilla de `app-pipeline`. Codex mantiene este archivo (casillas, fechas, deci
 27 de noviembre. Pasaron la suite completa y la Papelera de Windows con datos aislados. M5 verificó descargas en ambos modos, la confirmación por teclado y el filtro de 5.000 filas. M8 cotejó los comandos y los recursos de la compilación. Las fichas de revisión indican qué falta comprobar. [M5](docs/M5-CIERRE.md) · [M8](docs/M8-CIERRE.md).
 
 ### Inventario de cierre
+
+10 de diciembre. Pasaron 584 pruebas de Rust y 202 de interfaz y herramientas, formato, Clippy y compilación PE x64 `52d98397…0a707`. Siete ensayos dirigidos cubrieron la entrega de credenciales ficticias. Narrator emitió voz al enfocar seis controles de una copia aislada. Quedan el texto de los avisos de progreso por voz y la escala real de Windows al 200 %. M8 verificó e incorporó tres avisos de FFmpeg. [Paridad de M7](docs/evidence/M7-PARIDAD.md) · [Avisos](docs/evidence/M8-AVISOS-DE-MOTORES.md#versiones-declaradas-por-el-paquete-de-ffmpeg).
 
 9 de diciembre. M8 atendió las observaciones de caché, permisos de tubería, reaperturas, caducidad y alcance de las cookies de WebView2 de la ficha de cierre de M4. Pasaron 32 pruebas de Seguimiento, 12 del almacén y cinco de tuberías. WebView2 confirmó los avisos al 25 % y al terminar con Detalles abierto y el foco dentro del diálogo. Esa compilación comprobó también la galería con caché en memoria y precede los dos últimos cambios de sesiones. [M8](docs/M8-CIERRE.md#sesiones-y-tuberías-privadas) · [Avisos de progreso](docs/evidence/M5-TEXTO-Y-ZOOM.md#avisos-de-progreso-en-detalles).
 

@@ -190,10 +190,25 @@ export function startupFailure(snapshot){
 }
 export function incomingView(current,batch){if(!Number.isSafeInteger(batch?.sequence)||batch.sequence<current.sequence||!Array.isArray(batch.urls))return current;const pending=batch.urls.slice();return {link:current.link.trim()?current.link:(pending[0]??''),pending,error:batch.error??null,sequence:batch.sequence};}
 export const afterSubmittedLink=(current,submitted)=>current.trim()===submitted.trim()?'':current;
+export function signInSite(address){
+  if(typeof address!=='string')return null;
+  let url;try{url=new URL(address);}catch{return null;}
+  if(url.protocol!=='https:'||url.username||url.password||url.port)return null;
+  const host=url.hostname;
+  if(!host.split('.').every(Boolean)||!host.includes('.')||/^[\d.]+$/.test(host)
+    ||host.endsWith('.localhost')||host.endsWith('.local')||host==='home.arpa'||host.endsWith('.home.arpa'))return null;
+  const path=host==='www.instagram.com'||host==='instagram.com'?'/accounts/login/'
+    :host==='www.facebook.com'||host==='facebook.com'?'/login/':'/';
+  return url.origin+path;
+}
+export function failedSignInSite(item){
+  return item?.state==='failed'&&item.message==='errLogin'?signInSite(item.url):null;
+}
 export function rowActions(item){
   if(item.job?.kind==='imported')return [item.history_hidden?'show_history_entry':'hide_history_entry'];
   if(['downloading','processing','queued'].includes(item.state))return ['pause','cancel'];
   const actions=[];
+  if(failedSignInSite(item))actions.push('sessionOpenLogin');
   if(['paused','failed','canceled'].includes(item.state)&&item.message!=='follow_photo_missing'){
     const localAction={conversion:'reselectLocalFile',slideshow:'reselectSlideshow'}[item.job?.kind];
     actions.push(!item.pending_publication&&typeof localAction==='string'?localAction:'resume');

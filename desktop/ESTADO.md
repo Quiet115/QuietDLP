@@ -1,8 +1,12 @@
 # QuietDLP Windows · Estado comprobado
 
-Actualizado el 2026-12-09. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2, M3, M4, M5 y M6 cerrados (6 de 9).
+Actualizado el 2026-12-10. Rama `codex/desktop`. Objetivo: M1–M9 completos. M1, M2, M3, M4, M5 y M6 cerrados (6 de 9).
 
 ## Ejecutado
+
+- 10 de diciembre. «Guardar sesión» queda en la ventana de acceso y las descargas que requieren una cuenta ofrecen abrir el sitio. Se corrigió la selección de cookies de WebView2 para guardar las que el navegador entrega desde el dominio superior, limitadas al anfitrión elegido. Pasaron 205 pruebas de interfaz y herramientas, 66 de la aplicación nativa y la comprobación del menú en WebView2. Queda repetir el guardado y la descarga con la cuenta de prueba. El instalador anterior al cambio superó la comprobación de los 38 archivos extraídos y el ensayo de firma. [Sesiones](docs/evidence/M4-IMPORTACION-SESIONES.md#claves-de-sitios-y-ventana-de-acceso) · [Paquete de M8](docs/M8-CIERRE.md#comprobaciones-del-paquete-de-ensayo).
+
+- 10 de diciembre. Sobre `59618e3`, pasaron 584 pruebas de Rust y 202 de interfaz y herramientas, formato, Clippy y compilación PE x64 `52d98397…0a707`. También pasaron siete ensayos dirigidos con credenciales ficticias y los dos motores fijados. Narrator emitió voz mientras el foco de una copia aislada recorrió seis controles. El ensayo conservó contadores, sin grabación. Siguen pendientes la verificación del texto pronunciado, Windows al 200 %, la cuenta de prueba y los recorridos en red local y Windows limpio. M8 incorporó los avisos de LAME, libass y SRT. Pasaron las pruebas de sus recursos. [Accesibilidad](docs/evidence/M5-TEXTO-Y-ZOOM.md#narrator-y-escala-real-del-175-) · [Motores](docs/evidence/M8-AVISOS-DE-MOTORES.md#versiones-declaradas-por-el-paquete-de-ffmpeg).
 
 - 9 de diciembre. M8 atendió los cinco puntos que Claude dejó al cerrar M4. gallery-dl usa caché en memoria, las tuberías de credenciales conceden acceso al usuario actual y completar las cuatro lecturas de cookies deja trabajar al motor. Las cookies del acceso integrado sin fecha del sitio duran 30 días. Documenté el alcance de las cookies fijadas por un iframe del mismo sitio. Pasaron 32 pruebas de Seguimiento, 12 del almacén de sesiones, cinco de tuberías con ambos motores, formato y Clippy del motor. WebView2 confirmó la caché sin SQLite y el progreso de Detalles con el ejecutable anterior a los cambios de tubería y caducidad. [M8](docs/M8-CIERRE.md#sesiones-y-tuberías-privadas) · [M7](docs/evidence/M5-TEXTO-Y-ZOOM.md#avisos-de-progreso-en-detalles).
 

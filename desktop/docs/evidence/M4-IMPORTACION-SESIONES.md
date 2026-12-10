@@ -23,6 +23,12 @@ Pendiente: entrega segura de cookies al motor, WebView de sesión aislado, clave
 
 ## Claves de sitios y ventana de acceso
 
+10 de diciembre. Sebas inició sesión en un sitio de prueba. Ajustes respondió con el aviso de importación vacía cuando intentó guardar. La ventana privada ahora ofrece «Guardar sesión» en el menú de Windows con una indicación para usarlo al terminar. Las cookies seguras de un dominio superior se admiten si WebView2 las devuelve para la URL actual. El almacén las limita al anfitrión HTTPS elegido y conserva la ruta y caducidad. El aviso específico de una sesión aún vacía deja abierta la ventana para reintentar.
+
+Cuando el motor devuelve `errLogin`, la interfaz ofrece abrir el acceso en un aviso y en los detalles de la descarga fallida. La dirección de acceso conserva el origen HTTPS apto y omite ruta, parámetros y fragmento del enlace de descarga. Las rutas de acceso de los sitios reconocidos se eligen localmente. Guardar la sesión deja al usuario decidir cuándo enviar de nuevo la descarga. Siguen pendientes el guardado y la descarga con la cuenta autorizada de prueba.
+
+Pasaron 205 pruebas de interfaz y herramientas y 66 de la aplicación nativa. La prueba de Windows activó «Guardar sesión» en un menú de WebView2 aislado y comprobó que la orden llega a la ventana principal con el anfitrión esperado. La ventana externa sigue sin acceso a comandos de QuietDLP. Las pruebas de Rust con cookies sintéticas cubren un dominio superior admitido, otro dominio rechazado y el alcance exacto guardado. Registros `spikes/evidence/m7-sign-in-menu-native-20261210.log` y `m7-sign-in-shell-20261210.log`.
+
 8 de diciembre. Sebas eligió incluir las dos funciones en Windows 0.1. Ajustes permite guardar y quitar una clave por anfitrión HTTPS. La ventana de acceso usa un WebView2 privado con su propio directorio. Se limita a la dirección de origen elegida y bloquea las ventanas emergentes y las descargas del navegador. El guardado se confirma desde Ajustes. Guarda solo las cookies seguras del anfitrión seleccionado y conserva su ruta y caducidad. La importación de `cookies.txt`, las claves y las sesiones de la ventana se conservan en el almacén DPAPI como colecciones independientes.
 
 WebView2 entrega las cookies del perfil sin identificar qué marco las creó. Al confirmar el guardado se pueden incluir cookies seguras del anfitrión seleccionado que haya fijado un iframe del mismo sitio. El almacén las limita al anfitrión exacto y a su ruta.

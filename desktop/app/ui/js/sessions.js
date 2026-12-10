@@ -2,7 +2,7 @@
 export function createSessions({el,button,t,request,getInfo,onImported,requestRender}){
   let preview=null,busy=false,error=null,notice=null,generation=0,visible=false,view=null;
   let loginHost=null,loginAttempt=null,loginSequence=0;
-  const safeError=key=>['session_import_busy','session_selection_expired','session_file_unavailable','session_invalid_data','session_empty','session_too_large','session_unavailable','session_save_failed','session_lock_failed','session_site_invalid','session_site_key_invalid','session_login_unavailable','session_login_already_open'].includes(key)?key:'unknownError';
+  const safeError=key=>['session_import_busy','session_selection_expired','session_file_unavailable','session_invalid_data','session_empty','session_too_large','session_unavailable','session_save_failed','session_lock_failed','session_site_invalid','session_site_key_invalid','session_login_unavailable','session_login_already_open','session_login_empty'].includes(key)?key:'unknownError';
   async function call(command,args){try{return await request(command,args)??{error:'unknownError'};}catch{return {error:'unknownError'};}}
   async function release(value){if(value?.token){const result=await call('clear_session_import',{token:value.token});return result?.error?safeError(result.error):null;}return null;}
   function redraw(){if(visible)requestRender();}
@@ -61,7 +61,7 @@ export function createSessions({el,button,t,request,getInfo,onImported,requestRe
     const epoch=generation;
     const opening=command==='open_session_login';
     if(opening){
-      loginAttempt=++loginSequence;
+      loginAttempt??=++loginSequence;
       args={...args,attempt:loginAttempt};
     }
     busy=true;error=null;notice=null;redraw();
@@ -72,7 +72,7 @@ export function createSessions({el,button,t,request,getInfo,onImported,requestRe
         if(epoch===generation&&visible)view?.loginAddress?.focus();
         return;
       }
-      if(result.error)loginAttempt=null;
+      if(result.error){if(loginHost===null)loginAttempt=null;}
       else loginHost=result.value;
     }else if(!result.error){
       if(command==='save_session_login'||command==='close_session_login'){
@@ -152,5 +152,10 @@ export function createSessions({el,button,t,request,getInfo,onImported,requestRe
     section.append(current.feedback);
     target.append(section);
   }
-  return {render,hide,loginClosed};
+  function openForSite(site){return changeCredentials(view,'open_session_login',{site},'sessionLoginOpened');}
+  function saveFromWindow(host){
+    if(loginHost===null||host!==loginHost)return;
+    return changeCredentials(view,'save_session_login',{site:'https://'+host},'sessionLoginSaved');
+  }
+  return {render,hide,loginClosed,openForSite,saveFromWindow};
 }

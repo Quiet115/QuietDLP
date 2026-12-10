@@ -11,6 +11,7 @@ import {startupFailure} from './model.js';
 import {copyVerifiedOutputPath,createJobDetails} from './job-details.js';
 import {createShutdown} from './shutdown.js';
 import {createSessions} from './sessions.js';
+import {signInSite,failedSignInSite} from './model.js';
 import {createPhoneSettings} from './phone-settings.js';
 import {createFollowing} from './following.js';
 import {rowStateText,createFollowSummary} from './model.js';
@@ -51,6 +52,8 @@ let phoneReviewPending=false,readingPhoneReview=false,phoneReviewAgain=false;
 let incomingPending=[],incomingError=null,incomingSequence=-1,readingIncoming=false,incomingAgain=false,incomingAcknowledgements=0,submitting=false;
 const rowModels=new WeakMap();
 const root=document.querySelector('#app'),status=document.querySelector('#status');
+const loginNotice=document.querySelector('#login-notice');
+let loginNoticeSite=null,loginNoticeJob=null;
 const updateNoticeHost=document.querySelector('#update-notice');
 const updateAnnouncement=document.querySelector('#update-announcement');
 const announcements=document.createElement('div');announcements.className='sr-only';announcements.setAttribute('role','status');announcements.setAttribute('aria-live','polite');announcements.setAttribute('aria-atomic','true');document.body.append(announcements);
@@ -192,6 +195,7 @@ const recyclePrompt=createConfirmationPrompt({el,button:(...args)=>button(...arg
 const jobDetails=createJobDetails({el,button:(...args)=>button(...args),t,getItem:id=>items.find(item=>item.id===id),
   getGroupActions:(id,item)=>groupActions(items,id,settings.advanced&&item.job?.kind==='photo'),
   runAction:async (key,item)=>{
+    if(key==='sessionOpenLogin')return openSiteLogin(failedSignInSite(item));
     if(key.endsWith('_group')){
       const result=await requestGroupControl(item.group,key.slice(0,-6),
         title=>groupCancelPrompt.ask(title),args=>action('control_download_group',args));
@@ -323,7 +327,47 @@ const shutdown=createShutdown({el,button:(...args)=>button(...args),t,
 function el(tag,attributes={},children=[]){const node=document.createElement(tag);for(const [key,value]of Object.entries(attributes)){if(key==='text')node.textContent=value;else if(key.startsWith('on'))node.addEventListener(key.slice(2),value);else if(key==='checked'||key==='disabled')node[key]=Boolean(value);else node.setAttribute(key,value);}for(const child of children)node.append(child);return node;}
 const button=(text,onClick,attributes={})=>el('button',{type:'button',text,onclick:onClick,...attributes});
 const donationButton=id=>button(t('donation'),()=>action('open_donation_page'),{id});
-async function action(command,args={},keepStatus=false){try{if(!invoke)throw Error('unimplemented');const result=await invokeWithLocalAddressConsent(command,args);if(!keepStatus)status.textContent='';return result;}catch(error){const raw=String(error);status.textContent=t(raw in languages.en?raw:'unknownError');return undefined;}}
+async function action(command,args={},keepStatus=false){
+  try{
+    if(!invoke)throw Error('unimplemented');
+    const result=await invokeWithLocalAddressConsent(command,args);
+    if(!keepStatus)status.textContent='';
+    return result;
+  }catch(error){
+    const raw=String(error);
+    const site=raw==='errLogin'?signInSite(args.url??args.request?.url):null;
+    if(site){status.textContent='';showLoginNotice(site);}
+    else status.textContent=t(raw in languages.en?raw:'unknownError');
+  }
+}
+function showSessionSettings(){
+  if(page==='settings'&&settingsPage==='sessions'&&!query)return;
+  jobDetails.close();page='settings';settingsPage='sessions';query='';render();
+}
+async function openSiteLogin(site){
+  if(!site||shutdown.active())return false;
+  showLoginNotice(null);
+  showSessionSettings();
+  await sessionEditor.openForSite(site);
+  return true;
+}
+function refreshLoginNotice(){
+  if(!loginNoticeSite||shutdown.active()){loginNotice.replaceChildren();return;}
+  const message=t('sessionRequiredForSite').replace('{site}',new URL(loginNoticeSite).hostname);
+  if(loginNotice.querySelector('p')?.textContent===message)return;
+  loginNotice.replaceChildren(el('p',{text:message}),
+    button(t('sessionOpenLogin'),()=>openSiteLogin(loginNoticeSite)),
+    button(t('sessionDismissNotice'),()=>{
+      showLoginNotice(null);
+      (document.querySelector('nav [aria-current="page"]')??document.querySelector('#settings-button'))?.focus();
+    }));
+}
+function showLoginNotice(site,id=null){
+  if(shutdown.active())return;
+  loginNoticeSite=site;loginNoticeJob=id;
+  refreshLoginNotice();
+  if(site)announcements.textContent=loginNotice.querySelector('p').textContent;
+}
 function theme(){
   const palette=availablePalettes[effectivePalette(settings,matchMedia('(prefers-color-scheme:dark)').matches,availablePalettes)];
   const root=document.documentElement;
@@ -351,6 +395,7 @@ function render(){
   const mainScroll=active?.closest('main')?.scrollTop;
   renderApp();
   updateNotice.refresh();
+  refreshLoginNotice();
   const newControls=document.querySelector('.view-controls');
   if(controls&&newControls?.dataset.page===controls.dataset.page){
     newControls.scrollTop=controlsScroll;
@@ -924,7 +969,10 @@ function receiveSnapshot(snapshot,recovering=false){
       const finished=visibleRows(next.items,'history').filter(item=>activeIds.has(item.id));
       if(finished.length===1)announceDownload(finished[0],downloadAnnouncement(null,finished[0]));
       else if(finished.length>1)announcements.textContent=t('queueRecoveredTasks').replace('{count}',finished.length);
+      const gated=finished.findLast(item=>failedSignInSite(item));
+      if(gated)showLoginNotice(failedSignInSite(gated),gated.id);
     }
+    if(loginNoticeJob&&!failedSignInSite(items.find(item=>item.id===loginNoticeJob)))showLoginNotice(null);
   }
   if(invoke&&!shutdown.active())void followSummary.refresh();
 }
@@ -958,6 +1006,9 @@ function receiveChange(change){
   const item=change.item,before=items.find(row=>row.id===item.id);
   queueSequence=next.sequence;items=next.items;
   announceDownload(item,downloadAnnouncement(before,item));
+  const loginSite=failedSignInSite(item);
+  if(loginSite&&loginSite!==failedSignInSite(before))showLoginNotice(loginSite,item.id);
+  else if(!loginSite&&item.id===loginNoticeJob)showLoginNotice(null);
   updateQueueView(before,item);
   if((before?.fresh||item.fresh)&&(before?.fresh!==item.fresh||before?.follow_id!==item.follow_id))void followSummary.refresh();
 }
@@ -1202,6 +1253,11 @@ document.addEventListener('drop',event=>{
 if(invoke){
   await window.__TAURI__.event.listen('exit-state-changed',event=>shutdown.accept(event.payload));
   await window.__TAURI__.event.listen('session-login-closed',event=>sessionEditor.loginClosed(event.payload));
+  await window.__TAURI__.event.listen('session-login-save-request',event=>{
+    if(shutdown.active())return;
+    showSessionSettings();
+    void sessionEditor.saveFromWindow(event.payload);
+  });
 }
 render();
 if(invoke){

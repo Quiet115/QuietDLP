@@ -268,6 +268,8 @@ nav{min-height:0;overflow:auto}nav button{flex:none}
   to { --update-ring-angle: 0deg }
 }
 #update-notice { flex: none }
+#login-notice:not(:empty) { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 26px; background: var(--surface); border-top: 1px solid var(--line) }
+#login-notice p { flex: 1 1 20ch; margin: 0; overflow-wrap: anywhere }
 .update-notice {
   display: flex;
   flex-wrap: wrap;

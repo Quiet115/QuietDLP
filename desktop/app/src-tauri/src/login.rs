@@ -2,14 +2,17 @@ use qdlp_engine::{
     secrets::Cookie,
     sessions::{SessionInfo, SessionStore, session_site},
 };
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 use tauri::{
     Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    menu::{Menu, MenuItem},
     webview::NewWindowResponse,
 };
 
 const LABEL: &str = "site-login";
 const CLOSED_EVENT: &str = "session-login-closed";
+const SAVE_EVENT: &str = "session-login-save-request";
+const SAVE_ITEM: &str = "quietdlp-save-site-session";
 
 fn same_site(site: &Url, candidate: &Url) -> bool {
     candidate.scheme() == "https"
@@ -18,9 +21,16 @@ fn same_site(site: &Url, candidate: &Url) -> bool {
         && candidate.origin() == site.origin()
 }
 
-fn local_cookie(host: &str, source: tauri::webview::Cookie<'_>) -> Option<Cookie> {
-    let domain = source.domain()?.trim_start_matches('.');
-    if !domain.eq_ignore_ascii_case(host) || source.secure() != Some(true) {
+fn local_cookie(host: &str, source: tauri::webview::Cookie<'_>, matched: bool) -> Option<Cookie> {
+    let domain = source
+        .domain()?
+        .trim_start_matches('.')
+        .to_ascii_lowercase();
+    let parent = matched
+        && host
+            .strip_suffix(&domain)
+            .is_some_and(|prefix| prefix.ends_with('.'));
+    if (!domain.eq_ignore_ascii_case(host) && !parent) || source.secure() != Some(true) {
         return None;
     }
     Some(Cookie {
@@ -34,6 +44,23 @@ fn local_cookie(host: &str, source: tauri::webview::Cookie<'_>) -> Option<Cookie
         name: source.name().to_owned(),
         value: source.value().to_owned(),
     })
+}
+
+fn save_menu(window: &WebviewWindow, spanish: bool) -> tauri::Result<Menu<tauri::Wry>> {
+    let (save, hint) = if spanish {
+        (
+            "Guardar sesión",
+            "Pulsa Guardar sesión cuando termines de iniciar sesión",
+        )
+    } else {
+        (
+            "Save session",
+            "Choose Save session after you finish signing in",
+        )
+    };
+    let save = MenuItem::with_id(window, SAVE_ITEM, save, true, None::<&str>)?;
+    let hint = MenuItem::new(window, hint, false, None::<&str>)?;
+    Menu::with_items(window, &[&save, &hint])
 }
 
 fn notify_on_close(main: &WebviewWindow, login: &WebviewWindow, attempt: u32) {
@@ -50,6 +77,7 @@ pub fn open(
     address: &str,
     profile: PathBuf,
     attempt: u32,
+    spanish: bool,
 ) -> Result<String, String> {
     let site = session_site(address).ok_or("session_site_invalid")?;
     let host = site.host_str().ok_or("session_site_invalid")?.to_owned();
@@ -58,16 +86,26 @@ pub fn open(
         if !same_site(&site, &url) {
             return Err("session_login_already_open".into());
         }
-        notify_on_close(window, &existing, attempt);
         existing
             .set_focus()
             .map_err(|_| "session_login_unavailable")?;
         return Ok(host);
     }
     let origin = site.clone();
+    let main = window.clone();
+    let save_host = host.clone();
+    let menu = save_menu(window, spanish).map_err(|_| "session_login_unavailable")?;
     let login = WebviewWindowBuilder::new(window, LABEL, WebviewUrl::External(site))
         .title(format!("QuietDLP · {host}"))
         .inner_size(760.0, 640.0)
+        .min_inner_size(420.0, 360.0)
+        .menu(menu)
+        .on_menu_event(move |window, event| {
+            if window.label() == LABEL && event.id().as_ref() == SAVE_ITEM {
+                let _ = main.emit_to("main", SAVE_EVENT, &save_host);
+                let _ = main.set_focus();
+            }
+        })
         .visible(false)
         .incognito(true)
         .data_directory(profile)
@@ -103,15 +141,33 @@ pub async fn save(
     let read_window = login.clone();
     let info = tauri::async_runtime::spawn_blocking(move || {
         let host = site.host_str().ok_or("session_site_invalid")?;
-        let cookies = read_window
+        let exact = read_window
             .cookies()
             .map_err(|_| "session_login_unavailable")?;
-        let cookies = cookies
+        // WebView2 decides which parent-domain cookies apply to this origin and path.
+        // The store still sends them only to the selected host.
+        let matched = read_window
+            .cookies_for_url(url)
+            .map_err(|_| "session_login_unavailable")?;
+        let mut cookies = BTreeMap::new();
+        for cookie in exact
             .into_iter()
-            .filter_map(|cookie| local_cookie(host, cookie))
-            .collect();
+            .filter_map(|cookie| local_cookie(host, cookie, false))
+            .chain(
+                matched
+                    .into_iter()
+                    .filter_map(|cookie| local_cookie(host, cookie, true)),
+            )
+        {
+            cookies
+                .entry((cookie.name.clone(), cookie.path.clone()))
+                .or_insert(cookie);
+        }
+        if cookies.is_empty() {
+            return Err("session_login_empty".into());
+        }
         store
-            .save_browser_session(site.as_str(), cookies)
+            .save_browser_session(site.as_str(), cookies.into_values().collect())
             .map_err(|error| error.to_string())
     })
     .await
@@ -133,15 +189,26 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    #[ignore = "requires WebView2 and QDLP_TEST_LOGIN_URL serving the synthetic HTTPS test cookie"]
-    fn webview_saves_a_secure_http_only_cookie_and_keeps_its_scope() {
+    #[ignore = "requires interactive WebView2; QDLP_TEST_LOGIN_URL enables the HTTPS cookie fixture"]
+    fn webview_routes_the_native_save_action_to_the_trusted_window() {
         use std::{
+            ffi::c_void,
             fs,
             time::{Duration, SystemTime, UNIX_EPOCH},
         };
         use tauri::Listener;
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn GetMenu(window: *mut c_void) -> *mut c_void;
+            fn GetMenuItemID(menu: *mut c_void, position: i32) -> u32;
+            fn PostMessageW(window: *mut c_void, message: u32, wparam: usize, lparam: isize)
+            -> i32;
+        }
+        const WM_COMMAND: u32 = 0x0111;
 
-        let address = std::env::var("QDLP_TEST_LOGIN_URL").unwrap();
+        let https_fixture = std::env::var("QDLP_TEST_LOGIN_URL").ok();
+        let verify_cookie = https_fixture.is_some();
+        let address = https_fixture.unwrap_or_else(|| "https://media.example.test/".to_owned());
         let site = session_site(&address).unwrap();
         let host = site.host_str().unwrap().to_owned();
         let media = site.join("/media/sample").unwrap();
@@ -175,11 +242,15 @@ mod tests {
                 window.listen(CLOSED_EVENT, move |event| {
                     let _ = closed.send(event.payload().to_owned());
                 });
+                let (clicked, mut save_requests) = tokio::sync::mpsc::unbounded_channel();
+                window.listen(SAVE_EVENT, move |event| {
+                    let _ = clicked.send(event.payload().to_owned());
+                });
                 tauri::async_runtime::spawn(async move {
                     let check = async {
                         let profile = fixture.join("login-profile");
                         let session_file = state.join("sessions.json");
-                        open(&window, &address, profile.clone(), 1)?;
+                        open(&window, &address, profile.clone(), 1, false)?;
                         close(&window)?;
                         if closures.recv().await.as_deref() != Some("1") || session_file.exists() {
                             return Err(
@@ -187,11 +258,62 @@ mod tests {
                                     .to_owned(),
                             );
                         }
-                        open(&window, &address, profile, 2)?;
+                        open(&window, &address, profile, 2, true)?;
                         let login = window
                             .get_webview_window(LABEL)
                             .ok_or("no private window")?;
                         login.hide().map_err(|_| "failed to hide test window")?;
+                        let save_item = login.menu().and_then(|menu| menu.get(SAVE_ITEM));
+                        if save_item
+                            .and_then(|item| item.as_menuitem()?.text().ok())
+                            .as_deref()
+                            != Some("Guardar sesión")
+                        {
+                            return Err("missing localized native save action".to_owned());
+                        }
+                        crate::access::require_main(&window)?;
+                        if crate::access::require_main(&login).err().as_deref()
+                            != Some("forbidden_window")
+                        {
+                            return Err(
+                                "the private window was authorized for main commands".to_owned()
+                            );
+                        }
+                        let wrong_site =
+                            save(&window, "https://other.example.test", store.clone()).await;
+                        if wrong_site.err().as_deref() != Some("session_site_invalid")
+                            || session_file.exists()
+                        {
+                            return Err("saving another origin did not leave the store untouched"
+                                .to_owned());
+                        }
+                        let hwnd = login.hwnd().map_err(|_| "missing login window handle")?.0;
+                        // Dispatch the first command from this window's native menu.
+                        unsafe {
+                            let item = GetMenuItemID(GetMenu(hwnd), 0);
+                            if item == u32::MAX {
+                                return Err("missing Windows save command".to_owned());
+                            }
+                            if PostMessageW(hwnd, WM_COMMAND, item as usize, 0) == 0 {
+                                return Err("save command was not dispatched".to_owned());
+                            }
+                        }
+                        let expected = serde_json::to_string(&host).unwrap();
+                        if save_requests.recv().await.as_deref() != Some(expected.as_str()) {
+                            return Err("save command did not reach the trusted window".to_owned());
+                        }
+                        if !verify_cookie {
+                            close(&window)?;
+                            if closures.recv().await.as_deref() != Some("2")
+                                || session_file.exists()
+                            {
+                                return Err(
+                                    "the menu event should not write to the store by itself"
+                                        .to_owned(),
+                                );
+                            }
+                            return Ok(());
+                        }
                         loop {
                             let view = login.clone();
                             let url = media.clone();
@@ -210,22 +332,6 @@ mod tests {
                                 break;
                             }
                             tokio::time::sleep(Duration::from_millis(150)).await;
-                        }
-                        crate::access::require_main(&window)?;
-                        if crate::access::require_main(&login).err().as_deref()
-                            != Some("forbidden_window")
-                        {
-                            return Err(
-                                "the private window was authorized for main commands".to_owned()
-                            );
-                        }
-                        let wrong_site =
-                            save(&window, "https://other.example.test", store.clone()).await;
-                        if wrong_site.err().as_deref() != Some("session_site_invalid")
-                            || session_file.exists()
-                        {
-                            return Err("saving another origin did not leave the store untouched"
-                                .to_owned());
                         }
                         let saved = save(&window, &address, store).await?;
                         if closures.recv().await.as_deref() != Some("2") {
@@ -266,7 +372,8 @@ mod tests {
                     let outcome = tokio::time::timeout(Duration::from_secs(25), check)
                         .await
                         .unwrap_or_else(|_| {
-                            Err("HTTPS cookie was not received before the deadline".to_owned())
+                            Err("native sign-in check did not finish before the deadline"
+                                .to_owned())
                         });
                     let _ = report.send(outcome);
                     handle.exit(0);
@@ -307,28 +414,22 @@ mod tests {
                 .http_only(true)
                 .build()
         };
-        let cookie =
-            local_cookie("media.example.test", cookie(".media.example.test", true)).unwrap();
-        assert_eq!(cookie.domain, "media.example.test");
-        assert_eq!(cookie.path, "/media");
-        assert!(cookie.secure);
-        assert!(!cookie.subdomains);
-        for (domain, secure) in [
-            ("example.test", true),
-            ("other.test", true),
-            ("media.example.test", false),
+        let host = "media.example.test";
+        for (domain, matched) in [(".media.example.test", false), (".example.test", true)] {
+            let stored = local_cookie(host, cookie(domain, true), matched).unwrap();
+            assert_eq!(stored.domain, host);
+            assert_eq!(stored.path, "/media");
+            assert!(stored.secure);
+            assert!(!stored.subdomains);
+        }
+        for (domain, secure, matched) in [
+            ("example.test", true, false),
+            ("other.test", true, true),
+            ("edia.example.test", true, true),
+            ("sub.media.example.test", true, true),
+            ("media.example.test", false, true),
         ] {
-            assert!(
-                local_cookie(
-                    "media.example.test",
-                    tauri::webview::Cookie::build(("session", "synthetic"))
-                        .domain(domain)
-                        .path("/")
-                        .secure(secure)
-                        .build()
-                )
-                .is_none()
-            );
+            assert!(local_cookie(host, cookie(domain, secure), matched).is_none());
         }
     }
 }

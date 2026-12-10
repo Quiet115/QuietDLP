@@ -93,6 +93,8 @@ El contraste del sistema estuvo activado brevemente durante el ensayo de Windows
 
 ### Narrator y escala real del 175 %
 
+10 de diciembre. Narrator emitió audio mientras QuietDLP conservó el primer plano durante ocho segundos. El teclado enfocó Advanced mode, Buy me a kebab, Settings, Media link, Quality y Media type. Se registró el nombre de cada control desde Windows y se contaron 278.735 muestras audibles del proceso de Narrator. El ensayo conserva solo los contadores de señal. El texto pronunciado y los avisos de progreso por voz siguen pendientes. Se cerraron Narrator y la copia aislada, con el ejecutable `ae957289…1b1e4`. La pantalla de este equipo sigue sin ofrecer el 200 % como escala estándar. Registro `spikes/evidence/m7-narrator-audio-20261210.json`.
+
 29 de noviembre. Cuando el escritorio quedó libre, activé Narrator desde Configuración. Se observó su proceso y el rectángulo de lectura dentro de QuietDLP. Tab movió el foco de teclado a Ajustes y WebView2 confirmó el botón. Windows mostró el aviso de novedades de Narrator. Queda comprobar el audio de las etiquetas y los avisos de progreso. El interruptor volvió a «Off» y se comprobó que Narrator ya no estaba en ejecución.
 
 La pantalla de 1.920 × 1.080 ofreció ajustes estándar de 100, 125, 150 y 175 %. Probé el 175 % en la ventana abierta. La vista pasó de 1.120 × 760 a 1.083 × 580 píxeles CSS. Se mantuvo el foco visible en Enlace multimedia y no hubo desbordamiento horizontal. Restauré el 125 % original y WebView2 volvió a registrar 1.120 × 760. El 200 % solo se ejercitó en la emulación anterior. Registro `spikes/evidence/m5-closing-window-20261126-8M3RXO-accessibility.jsonl`.

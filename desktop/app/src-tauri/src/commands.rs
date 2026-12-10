@@ -480,7 +480,14 @@ pub async fn open_session_login(
     crate::access::require_main(&window)?;
     let state = state.ready()?;
     let _gate = state.login_gate.lock().await;
-    crate::login::open(&window, &site, state.login_profile.clone(), attempt)
+    let spanish = state.settings.lock().map_err(failure)?.values()["language"] == "es";
+    crate::login::open(
+        &window,
+        &site,
+        state.login_profile.clone(),
+        attempt,
+        spanish,
+    )
 }
 #[tauri::command]
 pub async fn save_session_login(
