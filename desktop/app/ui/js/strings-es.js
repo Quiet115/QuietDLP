@@ -327,7 +327,7 @@ export default {
   followSaveQuality:'Guardar calidad',followCurrentQuality:'Calidad actual: {quality}',followCustomQuality:'Calidad personalizada',followQualityHelp:'Guardar la calidad se aplica a las entradas todavía no aceptadas en la cola, incluidas las pendientes actuales. Las descargas en cola conservan sus opciones originales.',
   queued:'En cola',downloading:'Descargando',paused:'En pausa',canceled:'Cancelada',done:'Terminada',failed:'Fallida',pause:'Pausar',resume:'Reanudar',cancel:'Cancelar',retry:'Reintentar',
   downloads:'Descargas',sites:'Sitios',network:'Cola y red',sessions:'Sesiones',appearance:'Apariencia',language:'Idioma',updates:'Actualizaciones',features:'Funciones',feedback:'Comentarios',about:'Acerca de',backup:'Perfil de ajustes',
-  donation:'Invítame a un buñuelo',
+  donation:'Invítame un buñuelo',
   featureDonation:'Abre la página de apoyo en el navegador para hacer una donación voluntaria.',
   donation_open_failed:'No se pudo abrir la página de apoyo. Comprueba tu navegador predeterminado y reintenta.',
   searchSettings:'Buscar ajustes',noResults:'No hay ajustes coincidentes',save:'Guardar',close:'Cerrar',clear:'Limpiar',copy:'Copiar',check:'Buscar ahora',install:'Descargar e instalar',

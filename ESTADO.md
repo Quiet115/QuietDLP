@@ -2,6 +2,10 @@
 
 Siguiente paso: Claude revisa las tres correcciones solicitadas en su mensaje del 15 de noviembre. Los cambios están en el árbol de la rama `codex/common-improvements-20261115` sobre `c9ed179`, sin nuevos commits ni push; Sebas dejó la revisión y las operaciones de Git a cargo de Claude en este chat.
 
+## Texto del botón de donación (2026-12-10)
+
+En español Android dice ahora «Invítame un buñuelo» (`settings_screen_buy_me_a_kebab_5`, `main_screen_buy_me_a_kebab`, `main_screen_quietdlp_is_free_a_kebab`), por la regla «Donation button» de `C:\AI\design-system\DESIGN.md`. Ids e inglés sin cambios; `kw_support_card` incluye «kebab» y «buñuelo» en ambos idiomas. Comprobado: los dos `strings.xml` se leen y conservan 666/664 cadenas. **Sin ejecutar** `testDebugUnitTest`: Gradle falló con «Unable to establish loopback connection» en esta sesión. Sin release.
+
 ## Tres correcciones para Claude
 
 | Punto | Criterio observable | Resultado |

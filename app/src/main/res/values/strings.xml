@@ -666,7 +666,7 @@
     <string name="kw_features">list what the app does help info</string>
     <string name="kw_feedback">report bug suggestion github issue</string>
     <string name="kw_official_source">signature certificate sha-256 verify fingerprint</string>
-    <string name="kw_support_card">donate donation support kofi</string>
+    <string name="kw_support_card">donate donation support kofi kebab buñuelo</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_none">No settings match “%1$s”.</string>
     <string name="settings_search_clear">Clear search</string>

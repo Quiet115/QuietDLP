@@ -287,10 +287,10 @@ test('each feature has a unique title and a brief description in both languages'
 test('translated messages retain the same substitution fields',()=>{const fields=text=>[...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(match=>match[1]).sort();for(const key of Object.keys(languages.en))assert.deepEqual(fields(languages.en[key]),fields(languages.es[key]),key);});
 test('one registry has unique ids, valid tabs and translated labels',()=>{assert.equal(new Set(REGISTRY.map(x=>x.id)).size,REGISTRY.length);for(const x of REGISTRY){assert.ok(languages.en[x.title]);assert.ok(languages.es[x.page]);}});
 test('the donation action is searchable in About in both languages and modes',()=>{
-  assert.equal(languages.es.donation,'Invítame a un buñuelo');
+  assert.equal(languages.es.donation,'Invítame un buñuelo');
   assert.equal(languages.en.donation,'Buy me a kebab');
   for(const advanced of [false,true]){
-    for(const query of ['buy me a kebab','invitame a un buñuelo','donacion']){
+    for(const query of ['buy me a kebab','invitame un buñuelo','kebab','buñuelo','donacion']){
       const [result]=searchSettings(query,advanced);
       assert.equal(result?.id,'donation');
       assert.equal(result?.page,'about');

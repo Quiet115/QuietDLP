@@ -314,7 +314,7 @@ export const REGISTRY=[
   {id:'language',page:'language',title:'language',kind:'language',keywords:'english spanish ingles espanol'},
   {id:'app_update_check',page:'updates',title:'notifyUpdates',help:'notifyUpdatesHelp',kind:'boolean',keywords:'avisos update actualizar'},
   {id:'auto_update',page:'updates',title:'engineAutoUpdate',help:'engineAutoUpdateHelp',kind:'boolean',keywords:'motor engine descarga download actualizar update'},
-  {id:'donation',page:'about',title:'donation',kind:'donation',keywords:'support donate donation apoyar donar donación'},
+  {id:'donation',page:'about',title:'donation',kind:'donation',keywords:'support donate donation apoyar donar donación kebab buñuelo'},
 ];
 export const sponsorCategories=['sponsor','selfpromo','interaction','intro','outro','preview','filler','music_offtopic'];
 export const normalize=value=>value.toLocaleLowerCase('en').normalize('NFD').replace(/\p{Mn}/gu,'');

@@ -138,7 +138,7 @@
     <string name="settings_screen_copy">Copiar</string>
     <string name="settings_screen_clear">Borrar</string>
     <string name="settings_screen_about">Acerca de</string>
-    <string name="settings_screen_buy_me_a_kebab_5">Invítame a un kebab ($5)</string>
+    <string name="settings_screen_buy_me_a_kebab_5">Invítame un buñuelo ($5)</string>
     <string name="settings_screen_show_the_support_card">Mostrar la tarjeta de apoyo</string>
     <string name="settings_screen_on_the_main_screen_below">En la pantalla principal, debajo del cuadro del enlace.</string>
     <string name="settings_screen_free_software_gpl_3_0">Software libre (GPL-3.0). Descarga solo contenido que tengas derecho a guardar.</string>
@@ -279,8 +279,8 @@
     <string name="main_screen_no_matches">Sin resultados.</string>
     <string name="main_screen_nothing_here_yet">Aquí no hay nada todavía</string>
     <string name="main_screen_paste_a_link_or_use">Pega un enlace, o usa Compartir y elige QuietDLP.</string>
-    <string name="main_screen_buy_me_a_kebab">Invítame a un kebab</string>
-    <string name="main_screen_quietdlp_is_free_a_kebab">QuietDLP es gratis. Un kebab cuesta $5.</string>
+    <string name="main_screen_buy_me_a_kebab">Invítame un buñuelo</string>
+    <string name="main_screen_quietdlp_is_free_a_kebab">QuietDLP es gratis. Un buñuelo cuesta $5.</string>
     <string name="main_screen_ko_fi">Ko-fi</string>
     <string name="main_screen_paypal">PayPal</string>
     <string name="main_screen_all">Todo</string>
@@ -664,7 +664,7 @@
     <string name="kw_features">lista qué hace la app ayuda información</string>
     <string name="kw_feedback">reportar error sugerencia github issue</string>
     <string name="kw_official_source">firma certificado sha-256 verificar huella</string>
-    <string name="kw_support_card">donar donación apoyo kofi</string>
+    <string name="kw_support_card">donar donación apoyo kofi kebab buñuelo</string>
     <string name="settings_search_hint">Buscar en ajustes</string>
     <string name="settings_search_none">Ningún ajuste coincide con «%1$s».</string>
     <string name="settings_search_clear">Borrar búsqueda</string>
