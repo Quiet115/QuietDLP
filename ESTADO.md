@@ -4,7 +4,9 @@ Siguiente paso: Claude revisa las tres correcciones solicitadas en su mensaje de
 
 ## Texto del botón de donación (2026-12-10)
 
-En español Android dice ahora «Invítame un buñuelo» (`settings_screen_buy_me_a_kebab_5`, `main_screen_buy_me_a_kebab`, `main_screen_quietdlp_is_free_a_kebab`), por la regla «Donation button» de `C:\AI\design-system\DESIGN.md`. Ids e inglés sin cambios; `kw_support_card` incluye «kebab» y «buñuelo» en ambos idiomas. Comprobado: los dos `strings.xml` se leen y conservan 666/664 cadenas. **Sin ejecutar** `testDebugUnitTest`: Gradle falló con «Unable to establish loopback connection» en esta sesión. Sin release.
+En español Android dice ahora «Invítame un buñuelo» (`settings_screen_buy_me_a_kebab_5`, `main_screen_buy_me_a_kebab`, `main_screen_quietdlp_is_free_a_kebab`), por la regla «Donation button» de `C:\AI\design-system\DESIGN.md`. Ids e inglés sin cambios; `kw_support_card` incluye «kebab» y «buñuelo» en ambos idiomas. Comprobado: los dos `strings.xml` se leen y conservan 666/664 cadenas. `testDebugUnitTest` (2026-12-12): **320 pruebas, 46 suites, 0 fallos, 0 errores**. Sin release.
+
+En el PC nuevo, Gradle falla con el JDK 17.0.21 («Unable to establish loopback connection»: `Pipe.open` de Java no funciona, comprobado fuera de Gradle y del sandbox). Funciona con el JDK 18 solo para la orden: `$env:JAVA_HOME='C:\Program Files\Java\jdk-18.0.2.1'`. `JAVA_HOME` permanente sin cambios. La primera ejecución necesita red (sin `--offline`); las dependencias ya quedaron en caché.
 
 ## Tres correcciones para Claude
 
